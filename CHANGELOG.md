@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Project documentation skeleton: README, requirements, architecture, security, testing, roadmap, contributing guide, agent rules.
-- Architecture Decision Records ADR-0001 to ADR-0009.
+- Architecture Decision Records ADR-0001 to ADR-0009, accepted by the Product Owner on 2026-11-30.
 - Dependency licence review (`docs/licensing.md`).
 - Licence: AGPL-3.0-only.
 - Repository hygiene: `.gitignore`, `.dockerignore`, `.editorconfig`, Gitleaks configuration, issue and pull request templates, Claude Code project permissions.
