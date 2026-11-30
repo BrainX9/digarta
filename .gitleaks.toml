@@ -1,0 +1,10 @@
+title = "DIGARTA gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic placeholders in documentation and examples"
+paths = [
+  '''\.env\.example$''',
+]

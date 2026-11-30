@@ -1,0 +1,77 @@
+# Requirements
+
+Status: draft for version 1.0. Items marked **(open)** depend on a pending Product Owner decision (see [ROADMAP.md](ROADMAP.md#open-decisions)).
+
+## 1. Goal
+
+Prepare documents for Paperless-ngx quickly and under control: less manual metadata entry, with a human check before every transfer.
+
+## 2. Roles
+
+| Role | Capabilities |
+|---|---|
+| **User** | Own queue, own uploads, own API keys, own Paperless connection token **(open)**, select allowed AI models, review, approve, export. |
+| **Admin** | User management, system configuration, AI provider management, Paperless instance configuration, enable/disable external AI providers, audit log. Admins have **no automatic access** to other users' documents. |
+
+## 3. Functional requirements
+
+### Accounts and authentication
+- **FR-01** Local user accounts with secure password hashing.
+- **FR-02** Session-based web authentication with CSRF protection.
+- **FR-03** Roles `user` and `admin`.
+- **FR-04** Authentication layer prepared for OpenID Connect; Synology SSO later.
+- **FR-05** Personal, revocable API keys (shown once on creation, stored hashed, scope `upload`).
+
+### Document ingestion
+- **FR-10** Upload of PDF and EML files via the web UI.
+- **FR-11** Upload via REST API: `POST /api/v1/documents/upload`, authenticated with a personal Bearer API key or a web session. Suitable for Apple Shortcuts.
+- **FR-12** Each document belongs to exactly one user and appears in that user's personal queue.
+- **FR-13** Duplicate uploads by the same user are detected (content hash) and reported.
+- **FR-14** EML handling **(open)** — proposal: mail body rendered as one document, each attachment selectable as a separate document.
+
+### Processing
+- **FR-20** Local text extraction; existing text layers are reused per page, OCR (German and English) only where needed. Mixed PDFs are supported.
+- **FR-21** Original files remain unchanged; processing results are stored separately.
+- **FR-22** Extracted text is stored per page with its source (native/OCR).
+- **FR-23** Integrated document preview.
+
+### AI suggestions
+- **FR-30** Per-document selection of an AI model from the models an admin has enabled.
+- **FR-31** Support for local (e.g. Ollama) and external OpenAI-compatible providers; native adapters where required.
+- **FR-32** Local and external providers are clearly labelled in the UI; external providers can be disabled globally by an admin.
+- **FR-33** Suggestions for title, document date, correspondent, document type, tags and custom fields, restricted to metadata that exists in Paperless-ngx (creating new entries only with explicit user action).
+- **FR-34** AI output is validated against a schema and against known IDs; invalid parts are discarded and reported.
+- **FR-35** Chat-based refinement of suggestions with streaming responses.
+
+### Paperless-ngx integration
+- **FR-40** Retrieve existing correspondents, document types, tags and custom fields from Paperless-ngx (cached, refreshable).
+- **FR-41** Data model supports multiple Paperless-ngx instances; connection model **(open)**.
+- **FR-42** Manual editing of all metadata.
+- **FR-43** Explicit user approval before every transfer, bound to the exact document and metadata revision. Any change after approval invalidates it.
+- **FR-44** Transfer to Paperless-ngx and monitoring of the consumption task until Paperless-ngx confirms success.
+- **FR-45** No duplicate transfers. If the export state is unclear, a reconciliation with Paperless-ngx happens before any new upload attempt.
+
+### Operations
+- **FR-50** Admin system configuration (providers, Paperless instances, limits, retention).
+- **FR-51** Error handling and retry of failed processing steps from the correct stage.
+- **FR-52** Audit log for security-relevant actions (logins, key changes, approvals, exports, external AI calls, admin changes).
+- **FR-53** Docker-based operation on a Synology NAS.
+- **FR-54** Retention and deletion of originals, extracted text and chat history **(open)** — proposal: 30 days after completion, configurable.
+- **FR-55** The UI shows the version and a link to the corresponding source code (AGPL-3.0 §13); the link is configurable for modified deployments.
+
+## 4. Non-functional requirements
+
+- **NFR-01 Security by design:** OWASP Top 10 addressed, see [SECURITY.md](SECURITY.md).
+- **NFR-02 Privacy:** no document content leaves the system except to Paperless-ngx and to AI providers the user explicitly selects; external providers are visibly marked; logs contain no document content.
+- **NFR-03 Resource efficiency:** the production NAS has enough RAM (16 GB), but a small footprint is an explicit design goal because the NAS also runs Paperless-ngx and other services. Initial targets (to be measured in M1/M7): all three containers together ≤ 500 MB RAM idle and ≤ 1.5 GB peak during OCR; hard memory and CPU limits per container; OCR concurrency 1 by default; small images (no unneeded system packages); no idle polling that keeps the CPU awake.
+- **NFR-04 Robustness:** jobs survive restarts; no step is lost or executed twice with side effects; all steps have timeouts.
+- **NFR-05 Platforms:** container images for `linux/amd64` (production) and `linux/arm64` (development).
+- **NFR-06 Maintainability:** modular monolith, typed code, automated tests, ADRs.
+- **NFR-07 Internationalisation:** UI prepared for i18n; German and English **(open)**.
+- **NFR-08 Observability:** structured logs, health and readiness endpoints, visible job and document states.
+- **NFR-09 Backup and recovery:** documented backup and tested restore **(open, M7)**.
+- **NFR-10 Future RAG:** database and text storage prepared for retrieval-augmented generation (ADR-0009).
+
+## 5. Out of scope for version 1.0
+
+Rule-based automation, further formats (images, Word), notifications, RAG, invoice overview, Synology SSO. See [ROADMAP.md](ROADMAP.md) (M8).

@@ -1,0 +1,94 @@
+# Architecture
+
+Status: target architecture, Phase 0. Decisions are recorded in [docs/adr/](docs/adr/).
+
+## 1. Context
+
+```
+            ┌────────────────┐   HTTPS   ┌──────────────────────┐
+ Browser ──►│ NAS reverse    │──────────►│       DIGARTA        │
+ Shortcuts ►│ proxy (TLS)    │           │  (3 containers)      │
+            └────────────────┘           └──────┬───────┬───────┘
+                                                │       │
+                                  REST API      │       │  OpenAI-compatible / Ollama API
+                                                ▼       ▼
+                                      ┌──────────────┐ ┌──────────────────┐
+                                      │ Paperless-ngx│ │ AI providers     │
+                                      │ (external)   │ │ local / external │
+                                      └──────────────┘ └──────────────────┘
+```
+
+Paperless-ngx and Ollama are operated independently and are not part of this stack.
+
+## 2. Containers (ADR-0006)
+
+| Container | Image | Responsibility |
+|---|---|---|
+| `db` | `pgvector/pgvector` | PostgreSQL: users, documents, states, text, revisions, chat, job queue, audit log; later embeddings |
+| `app` | project image | FastAPI (uvicorn): REST API under `/api/v1`, serves the built React frontend, security headers, sessions |
+| `worker` | project image (other command) | Procrastinate worker: text extraction, OCR (sandboxed subprocess), AI calls, Paperless export and task tracking, reconciliation, retention |
+
+Volumes: `db-data`, `originals` (write-once, mounted read-only into processing), `derived` (processing results), `tmp` (per-job scratch). TLS is terminated by the NAS reverse proxy.
+
+## 3. Technology
+
+| Area | Choice |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, PDF.js |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic, OpenAPI → generated TypeScript client |
+| Jobs | Procrastinate on PostgreSQL (ADR-0002) |
+| Processing | pypdf, OCRmyPDF, Tesseract (deu, eng), Python `email`; Docling optional later |
+| AI | Own provider abstraction; OpenAI-compatible, Ollama, native adapters if needed; LiteLLM optional as a library (ADR-0008) |
+| Infrastructure | Docker, Docker Compose, GitHub Actions, GHCR, multi-arch images |
+
+Concrete versions are verified and pinned in milestone M1.
+
+## 4. Backend modules
+
+```
+backend/src/digarta/
+  core/        configuration, database, crypto, security primitives, logging
+  auth/        sessions, CSRF, password hashing, OIDC-ready interface
+  users/       users, roles, API keys
+  ingestion/   upload endpoints, validation, storage
+  processing/  text extraction, OCR, EML parsing
+  jobs/        document state machine, job definitions, reconciler
+  ai/          provider abstraction, adapters, prompts, output schemas
+  paperless/   API client, metadata cache, export, task tracking
+  review/      metadata revisions, chat, approval
+  audit/       audit log
+  admin/       system configuration
+  api/         FastAPI routers (v1) and dependencies
+```
+
+Rules: modules communicate through explicit service interfaces; routers contain no business logic; every repository function that returns user data takes the acting user and enforces ownership.
+
+## 5. Document workflow (ADR-0003)
+
+```
+RECEIVED → OCR_PENDING → OCR_PROCESSING → READY_FOR_ANALYSIS → AI_PROCESSING → REVIEW_REQUIRED
+   → APPROVED → EXPORTING → EXPORT_VERIFYING → COMPLETED
+
+Side states: FAILED (with failed_stage), RECONCILING (export state unclear), DISCARDED (by user)
+```
+
+Key rules:
+
+- Manual metadata entry may go from `READY_FOR_ANALYSIS` directly to `REVIEW_REQUIRED` (no AI required).
+- Every metadata change creates a new revision; approval references `(document hash, revision id, user)`. A change after approval returns the document to `REVIEW_REQUIRED`.
+- `COMPLETED` only after Paperless-ngx reports successful consumption.
+- Retry from `FAILED` returns to the entry state of the failed stage; export retries always go through `RECONCILING`, never directly to `EXPORTING`.
+- State changes are performed by one pure transition function and persisted with optimistic locking.
+
+## 6. Data model outline
+
+Core tables (indicative): `users`, `sessions`, `api_keys`, `documents`, `document_files`, `document_texts` (per page), `metadata_revisions`, `approvals`, `chat_messages`, `ai_providers`, `ai_models`, `paperless_instances`, `paperless_connections`, `paperless_metadata_cache`, `exports`, `audit_log`, plus the Procrastinate schema.
+
+Prepared for RAG (ADR-0009): `embedding_models`, `document_chunks`, `chunk_embeddings` — not created before milestone M8.
+
+## 7. Cross-cutting concerns
+
+- **Security:** see [SECURITY.md](SECURITY.md).
+- **Configuration:** environment variables for bootstrap (database URL, encryption key file); everything else in admin settings.
+- **Observability:** JSON logs without document content, `/healthz`, `/readyz`, job state visible in the UI.
+- **Internationalisation:** UI strings externalised from the start.
