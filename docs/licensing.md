@@ -1,15 +1,28 @@
-# Dependency licence review
+# Dependency versions and licence review
 
-Status: review of the **planned** dependencies on 2026-11-30, based on PyPI and npm metadata of the then-current releases. Versions are verified and pinned in milestone M1; this review is repeated whenever dependencies change. Not legal advice.
+Status: verified on 2026-11-30 (issue #3) against PyPI, npm, Docker Hub, endoflife.date and the OSV vulnerability database. This review is repeated whenever dependencies change. Not legal advice.
+
+The versions below are the **baseline** for milestone M1. Exact pins live in the lock files (`uv.lock`, `pnpm-lock.yaml`) and in image digests once the corresponding skeleton issues create them; Dependabot keeps them current afterwards.
 
 ## Summary
 
 - DIGARTA is licensed under **AGPL-3.0-only** (decided by the Product Owner on 2026-11-30).
-- All planned runtime dependencies are compatible with AGPL-3.0 and GPL-3.0.
-- No planned runtime dependency is GPL-2.0-only.
-- **Ghostscript (AGPL-3.0) is not required**: OCRmyPDF 17 rasterises with pypdfium2 by default, and DIGARTA does not need PDF/A output. Target: no Ghostscript in the image (to be verified in M1, see ADR-0006).
-- Optional OCRmyPDF helpers `unpaper` (GPL-2.0) and `pngquant` (GPL-3.0) are not needed and will not be installed.
+- All planned runtime dependencies are compatible with AGPL-3.0 and GPL-3.0. None is GPL-2.0-only.
+- **No known vulnerabilities**: OSV reported no advisories for any of the 44 listed Python and npm package versions on 2026-11-30.
+- **Ghostscript (AGPL-3.0) is not required.** Verified: OCRmyPDF 17.14.2 runs and even produces PDF/A-2b without Ghostscript, unpaper or pngquant (see [Verification results](#verification-results)).
+- **Procrastinate verified** with psycopg 3, SQLAlchemy 2.1 (async) and Alembic on PostgreSQL 18 (see [Verification results](#verification-results)).
+- **LiteLLM is not recommended** (see [LiteLLM](#litellm)).
 - Paperless-ngx (GPL-3.0) is used only through its REST API; no code is copied.
+
+## Runtimes and base images
+
+| Component | Baseline | Support until | Reason |
+|---|---|---|---|
+| Python | **3.14** (`.python-version`; base image `python:3.14-slim-trixie`) | 2030-10 | All runtime dependencies declare 3.14 support and ship wheels for amd64 and arm64. Python 3.15 (released 2026-10) is not yet declared by several dependencies (httpx, openai, argon2-cffi, pdfminer.six); re-evaluate before v1.0. |
+| Node.js | **26 LTS** (`.nvmrc`; build stage only, not in the runtime image) | 2029-04 | Active LTS since 2026-10-28; satisfies the engine ranges of all frontend tools. |
+| pnpm | **12.23.0** | – | Recorded in `frontend/package.json` (`packageManager`) when the frontend skeleton is created. |
+| PostgreSQL + pgvector | **18** with pgvector 0.8.7: `pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa` (multi-arch index) | 2030-11 | 18.7 is mature. PostgreSQL 19.0 (released 2026-11-19) is too new for the start. Re-evaluate before v1.0, because switching the major version before the first release costs nothing. |
+| Debian | trixie (13) for the Python and PostgreSQL images | – | Same Debian release in all images. |
 
 ## Compatibility rules applied
 
@@ -24,66 +37,112 @@ Status: review of the **planned** dependencies on 2026-11-30, based on PyPI and 
 
 ## Backend (Python, distributed in the image)
 
-| Package | Version checked | Licence |
-|---|---|---|
-| fastapi | 0.165.0 | MIT |
-| starlette | 1.10.0 | BSD-3-Clause |
-| uvicorn | 0.55.0 | BSD-3-Clause |
-| pydantic | 2.14.4 | MIT |
-| SQLAlchemy | 2.1.9 | MIT |
-| alembic | 1.20.1 | MIT |
-| psycopg | 3.3.9 | LGPL-3.0-only |
-| procrastinate | 3.12.0 | MIT |
-| pypdf | 7.2.0 | BSD-3-Clause |
-| ocrmypdf | 17.14.2 | MPL-2.0 |
-| pikepdf | 10.18.3 | MPL-2.0 |
-| pypdfium2 | 5.15.2 | BSD-3-Clause / Apache-2.0 (bundled PDFium: BSD-style) |
-| img2pdf | 0.6.3 | LGPL-3.0 |
-| fpdf2 | 2.9.0 | LGPL-3.0-only |
-| pdfminer.six | 20260107 | MIT |
-| pillow | 13.0.0 | MIT-CMU |
-| uharfbuzz | 0.57.0 | Apache-2.0 |
-| fonttools, pluggy, rich | – | MIT |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause |
-| argon2-cffi | 25.1.0 | MIT |
-| httpx | 0.29.0 | BSD-3-Clause |
-| python-multipart | 0.0.34 | Apache-2.0 |
-| structlog | 26.1.0 | MIT OR Apache-2.0 |
-| openai (optional adapter) | 3.60.0 | Apache-2.0 |
-| litellm (optional) | 1.111.1 | MIT — verify in M1 that no separately licensed enterprise components are used |
-| pgvector (M8) | 0.5.1 | MIT |
-| docling (optional, later) | 2.154.0 | MIT — transitive ML dependencies to be reviewed before adoption |
+"Released" is the release date of the baseline version. OSV: no advisories for every listed version (2026-11-30).
+
+| Package | Baseline | Released | Licence | Note |
+|---|---|---|---|---|
+| fastapi | 0.165.0 | 2026-11-18 | MIT | |
+| starlette | 1.10.0 | 2026-10-24 | BSD-3-Clause | |
+| uvicorn | 0.55.0 | 2026-11-28 | BSD-3-Clause | |
+| pydantic | 2.14.4 | 2026-11-19 | MIT | |
+| pydantic-settings | 2.16.3 | 2026-11-13 | MIT | |
+| SQLAlchemy | 2.1.9 | 2026-11-16 | MIT | async via psycopg |
+| alembic | 1.20.1 | 2026-10-22 | MIT | |
+| psycopg (`binary`, `pool`) | 3.3.9 | 2026-11-12 | LGPL-3.0-only | |
+| procrastinate | 3.12.0 | 2026-11-19 | MIT | |
+| pypdf | 7.2.0 | 2026-11-26 | BSD-3-Clause | |
+| ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | |
+| pikepdf | 10.18.3 | 2026-11-26 | MPL-2.0 | OCRmyPDF dependency |
+| pypdfium2 | 5.15.2 | 2026-11-09 | BSD-3-Clause / Apache-2.0 (bundled PDFium: BSD-style) | OCRmyPDF rasteriser |
+| img2pdf | 0.6.3 | 2025-11-05 | LGPL-3.0 | OCRmyPDF dependency; low release cadence |
+| fpdf2 | 2.9.0 | 2026-10-29 | LGPL-3.0-only | OCRmyPDF dependency |
+| pdfminer.six | 20260107 | 2026-01-07 | MIT | OCRmyPDF dependency |
+| pillow | 13.0.0 | 2026-10-16 | MIT-CMU | |
+| uharfbuzz | 0.57.0 | – | Apache-2.0 | OCRmyPDF dependency |
+| fonttools, pluggy, rich | – | – | MIT | OCRmyPDF dependencies |
+| packaging | 26.4 | 2026-11-23 | Apache-2.0 OR BSD-2-Clause | |
+| cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | |
+| argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence |
+| httpx | 0.29.0 | 2026-11-26 | BSD-3-Clause | Paperless and AI provider clients |
+| python-multipart | 0.0.34 | 2026-11-16 | Apache-2.0 | |
+| structlog | 26.1.0 | 2026-06-06 | MIT OR Apache-2.0 | |
+| openai (optional adapter) | 3.60.0 | 2026-11-26 | Apache-2.0 | only if a thin httpx adapter is not enough (ADR-0008) |
+| pgvector (M8) | 0.5.1 | 2026-10-09 | MIT | |
+| docling (optional, later) | – | – | MIT | transitive ML dependencies to be reviewed before adoption |
 
 ## Frontend (npm, bundled into the image)
 
-| Package | Version checked | Licence |
-|---|---|---|
-| react, react-dom | 19.3.1 | MIT |
-| vite | 8.4.0 | MIT |
-| tailwindcss | 4.3.5 | MIT |
-| @tanstack/react-query | 5.108.4 | MIT |
-| react-hook-form | 7.92.0 | MIT |
-| zod | 4.6.7 | MIT |
-| pdfjs-dist | 6.5.438 | Apache-2.0 |
-| i18next / react-i18next | 27.2.10 / 18.0.3 | MIT |
-| @radix-ui/* (shadcn/ui) | – | MIT |
-| lucide-react | 1.84.0 | ISC |
-| class-variance-authority | 0.7.1 | Apache-2.0 |
-| tailwind-merge | 3.7.1 | MIT |
-| @hey-api/openapi-ts or openapi-typescript | 0.99.0 / 7.13.0 | MIT |
+OSV: no advisories for every listed version (2026-11-30).
+
+| Package | Baseline | Released | Licence | Note |
+|---|---|---|---|---|
+| react, react-dom | 19.3.1 | 2026-10-14 | MIT | |
+| vite | 8.4.0 | 2026-11-26 | MIT | |
+| tailwindcss | 4.3.5 | 2026-11-06 | MIT | |
+| @tanstack/react-query | 5.108.4 | 2026-11-23 | MIT | |
+| react-hook-form | 7.92.0 | 2026-11-11 | MIT | |
+| zod | 4.6.7 | 2026-10-12 | MIT | |
+| pdfjs-dist | 6.5.438 | 2026-11-01 | Apache-2.0 | |
+| i18next / react-i18next | 27.2.10 / 18.0.3 | 2026-11-27 / 2026-11-19 | MIT | |
+| @radix-ui/* (shadcn/ui) | – | – | MIT | |
+| lucide-react | 1.84.0 | 2026-11-29 | ISC | |
+| class-variance-authority | 0.7.1 | 2024-11-26 | Apache-2.0 | stable, low release cadence |
+| tailwind-merge | 3.7.1 | 2026-11-19 | MIT | |
+| @hey-api/openapi-ts or openapi-typescript | 0.99.0 / 7.13.0 | 2026-06-22 / 2026-02-11 | MIT | choice made in the frontend skeleton issue |
+
+Development only (not bundled): typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT), @playwright/test 1.65.1 (Apache-2.0), eslint 10.16.0 (MIT), prettier 3.10.1 (MIT); OSV: no advisories.
 
 ## System packages in the image
 
 | Component | Licence | Status |
 |---|---|---|
-| Tesseract OCR + tessdata (deu, eng) | Apache-2.0 | required |
+| Tesseract OCR 5.5.0 + tessdata (deu, eng) | Apache-2.0 | required (Debian trixie package) |
 | Leptonica | BSD-2-Clause | required (Tesseract) |
-| Ghostscript | AGPL-3.0 | **avoided** (pypdfium2 rasteriser) |
+| Ghostscript | AGPL-3.0 | **not installed** (verified unnecessary) |
 | unpaper | GPL-2.0 | not installed |
 | pngquant | GPL-3.0 | not installed |
 | jbig2enc | Apache-2.0 | not installed |
 | Debian base image packages | various | mere aggregation; licence texts shipped in the image |
+
+## Verification results
+
+Both checks ran on 2026-11-30 on the arm64 development VM in temporary containers, which were removed afterwards. Only synthetic data was used.
+
+### OCR without Ghostscript (ADR-0006)
+
+Setup: `python:3.14-slim-trixie` with `tesseract-ocr`, `tesseract-ocr-deu` and `tesseract-ocr-eng` (`--no-install-recommends`) plus `ocrmypdf==17.14.2`. Ghostscript, unpaper and pngquant were not installed (checked with `which`). The container ran as a non-root user, with a read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, a 1 GB memory limit and no network.
+
+| Check | Result |
+|---|---|
+| `ocrmypdf -l deu+eng --output-type pdf` on a synthetic 3-page image-only A4 PDF (300 dpi) | exit code 0; German text including umlauts and ß was recognised correctly and could be extracted with pypdf |
+| Default output type (PDF/A) | exit code 0, "Output file is a PDF/A-2b", no Ghostscript needed |
+| Duration / peak RSS of OCR child processes | 1.3 s / 173 MB (3 workers, simple synthetic pages) |
+| Image size (unoptimised spike image without the app) | 598 MB |
+
+Consequence: the image ships without Ghostscript. OCR jobs use `--jobs 1` by default to keep memory usage low; real-world timing and memory use are measured in M3 and M7.
+
+### Procrastinate with psycopg 3, SQLAlchemy and Alembic (ADR-0002)
+
+Setup: procrastinate 3.12.0, psycopg 3.3.9, SQLAlchemy 2.1.9 (asyncio), alembic 1.20.1, PostgreSQL 18.7 from the pinned pgvector image.
+
+| Check | Result |
+|---|---|
+| Procrastinate schema via Alembic | works: Procrastinate ships Alembic revisions (`procrastinate:contrib/alembic/versions`, branch label `procrastinate`); the app branch declares `depends_on` on the latest Procrastinate revision; `alembic upgrade heads` succeeds |
+| Enqueue in the same transaction as the state change | works: the raw psycopg connection of the SQLAlchemy `AsyncSession` is passed via `task.configure(connection=…)`; rollback leaves neither the document row nor the job, commit persists both |
+| Duplicate enqueue | prevented by `queueing_lock` (`AlreadyEnqueued`) |
+| Retry | first attempt fails on purpose, retry succeeds (`RetryStrategy`) |
+| Worker killed with SIGKILL during a job | the job stays `doing`; after the heartbeat timeout `get_stalled_jobs()` finds it, `retry_job()` re-queues it, and a new worker completes it |
+
+Consequences for the implementation:
+
+- Delivery is **at-least-once**: every task must be idempotent and check the document state before acting (ADR-0003).
+- Procrastinate has no built-in hard job timeout: OCR enforces it through the subprocess timeout, and other tasks use `asyncio` timeouts.
+- The reconciler (ADR-0002) uses `get_stalled_jobs()` and `retry_job()` and configures `update_heartbeat_interval` and `stalled_worker_timeout`.
+- Procrastinate's Alembic revisions cannot be downgraded. The "migration up/down" test in M1 therefore covers the app's own revisions only.
+
+### LiteLLM
+
+The repository licence is MIT except for the `litellm/enterprise/` directory, which has its own commercial licence. The PyPI wheel (1.111.1) contains files from that directory, is about 46 MB and declares 121 dependencies. **Recommendation: do not use LiteLLM.** Thin adapters based on httpx (OpenAI-compatible API, Ollama), as ADR-0008 plans, keep the image small and avoid the mixed licence. ADR-0008 still allows LiteLLM as an optional library; if it is ever adopted, only MIT-licensed parts may be used and the enterprise files must be excluded from the image.
 
 ## Separate services (not distributed with DIGARTA)
 
