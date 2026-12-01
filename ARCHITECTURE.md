@@ -84,6 +84,12 @@ Key rules:
 
 Core tables (indicative): `users`, `sessions`, `api_keys`, `documents`, `document_files`, `document_texts` (per page), `metadata_revisions`, `approvals`, `chat_messages`, `ai_providers`, `ai_models`, `paperless_instances`, `paperless_connections`, `paperless_metadata_cache`, `exports`, `audit_log`, plus the Procrastinate schema.
 
+Implemented so far (#6):
+
+- `users`: roles are stored in the `role` column (`user` or `admin`, enforced by a CHECK constraint) instead of a separate roles table (FR-03, ADR-0004).
+- `audit_log`: append-only, enforced by a trigger. The only permitted change is clearing `actor_user_id` when a user is deleted. Details are restricted to allowlisted scalar keys and at most 4 KB. It never stores document content.
+- Primary keys are UUIDv7. Mutable tables carry a `version` column for optimistic locking.
+
 Prepared for RAG (ADR-0009): `embedding_models`, `document_chunks`, `chunk_embeddings` — not created before milestone M8.
 
 ## 7. Cross-cutting concerns
