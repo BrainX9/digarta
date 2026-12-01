@@ -18,3 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 #### Backend
 
 - Backend skeleton (`backend/`, uv, Python 3.14): FastAPI application factory, validated settings (`DIGARTA_*`, secrets masked, inputs hidden in validation errors), JSON logging without bodies, query strings or HTTP client URLs, request IDs, `/healthz` and `/readyz` (#5).
+- Database layer (#6):
+  - Alembic migrations (async).
+  - Declarative base with constraint naming convention, UUIDv7 primary keys, timestamps and optimistic locking (`version`).
+  - `users` table with a case-insensitive unique username and a role column.
+  - Append-only `audit_log` with allowlisted details.
+  - Session dependency.

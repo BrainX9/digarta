@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from digarta import __version__
 from digarta.api import health
 from digarta.core.config import Settings, get_settings
-from digarta.core.db import create_engine
+from digarta.core.db import create_engine, create_session_factory
 from digarta.core.logging import RequestLoggingMiddleware, configure_logging
 
 
@@ -20,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings)
         app.state.engine = engine
+        app.state.session_factory = create_session_factory(engine)
         try:
             yield
         finally:

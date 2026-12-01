@@ -15,6 +15,10 @@ Users sign in via the web UI; automations (Apple Shortcuts) upload with a person
 - Authentication is behind an interface so an OIDC provider can be added without changing authorisation logic. Roles: `user`, `admin`; admins have no implicit document access.
 - Rate limiting on login and upload.
 
+## Amendment (2026-12-01, #6)
+
+Roles are stored as a column `users.role` (`user`, `admin`, enforced by a CHECK constraint) instead of a separate roles table, as approved by the Product Owner. A roles or permissions table can be added by migration if finer-grained permissions are ever needed.
+
 ## Consequences
 
 - No JWTs in the browser, simple revocation.
