@@ -1,6 +1,6 @@
 # ADR-0005: Encryption of external credentials
 
-- Status: proposed
+- Status: accepted (Product Owner, 2026-11-30)
 - Date: 2026-11-30
 - Deciders: Product Owner
 

@@ -1,6 +1,6 @@
 # ADR-0002: PostgreSQL-based job queue (Procrastinate) instead of Celery and Valkey
 
-- Status: proposed (option chosen by the Product Owner on 2026-11-30; library verification pending in M1)
+- Status: accepted (Product Owner, 2026-11-30; library verification in #3)
 - Date: 2026-11-30
 - Deciders: Product Owner
 

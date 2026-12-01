@@ -1,6 +1,6 @@
 # ADR-0004: Session-based authentication, API keys and OIDC readiness
 
-- Status: proposed
+- Status: accepted (Product Owner, 2026-11-30)
 - Date: 2026-11-30
 - Deciders: Product Owner
 
