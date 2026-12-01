@@ -1,0 +1,38 @@
+/// <reference types="vitest/config" />
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { "@": "/src" }, // relative to the project root
+  },
+  build: {
+    // No inline scripts: the strict Content-Security-Policy forbids them.
+    modulePreload: { polyfill: false },
+    assetsInlineLimit: 0,
+    sourcemap: false,
+    // React, React Router, TanStack Query, i18next and zod together; split further when it grows.
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      // Libraries change less often than app code: a separate chunk stays cached across releases.
+      output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] } },
+    },
+  },
+  server: {
+    // `pnpm dev`: the backend runs on 127.0.0.1:8030 (see frontend/README.md).
+    proxy: { "/api": "http://127.0.0.1:8030" },
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["src/test/setup.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/api/schema.d.ts", "src/main.tsx", "src/test/**"],
+      thresholds: { lines: 70, statements: 70, functions: 70, branches: 70 },
+    },
+  },
+});

@@ -2,6 +2,10 @@
 
 Target: all three containers together ≤ 500 MB RAM when idle and ≤ 1.5 GB during OCR; no idle polling that keeps the CPU awake.
 
+## 2026-12-01: idle stack with the frontend (#8)
+
+Same environment and method as below. Image `digarta:dev` 478 MB (the built frontend adds about 1 MB; Node.js stays in the build stage). Idle after 1 minute: `db` 51 MiB, `app` 85 MiB, `worker` 71 MiB, **≈ 206 MiB** in total.
+
 ## 2026-12-01: idle stack (#10)
 
 Environment: development VM, arm64, 6 vCPU. The image was built locally from `compose.dev.yaml` (`DIGARTA_LOG_LEVEL=DEBUG`). Values were taken after 2 minutes idle (`docker stats`), with CPU averaged over 10 samples, 2 s apart.

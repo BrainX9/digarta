@@ -3,6 +3,7 @@
 - ``digarta serve``: apply migrations (unless disabled) and run the API server.
 - ``digarta worker``: run the background workers.
 - ``digarta healthcheck app|worker``: container health checks.
+- ``digarta openapi``: print the OpenAPI schema (input for the generated frontend client).
 - ``digarta create-user``: create a local account. There is no default administrator
   and no default password; the first admin is created with ``--admin``.
 """
@@ -177,6 +178,19 @@ def _cmd_healthcheck(args: argparse.Namespace) -> int:
     return 0 if healthy else 1
 
 
+def _cmd_openapi(_args: argparse.Namespace) -> int:
+    import json
+
+    from digarta.core.config import Settings
+    from digarta.main import create_app
+
+    # The schema does not depend on runtime settings; no database connection is made.
+    settings = Settings(database_url="postgresql+psycopg://openapi@localhost/openapi")
+    schema = create_app(settings).openapi()
+    sys.stdout.write(json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="digarta", description="DIGARTA administration")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -196,6 +210,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     worker = commands.add_parser("worker", help="run the background workers")
     worker.set_defaults(handler=_cmd_worker)
+
+    openapi = commands.add_parser("openapi", help="print the OpenAPI schema as JSON")
+    openapi.set_defaults(handler=_cmd_openapi)
 
     health = commands.add_parser("healthcheck", help="container health check (exit code)")
     health.add_argument("target", choices=["app", "worker"])

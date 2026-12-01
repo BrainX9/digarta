@@ -79,15 +79,18 @@ scripts/checks.sh all        # or: lint | test | sast | audit | secrets | workfl
 | SAST (Bandit, Semgrep) | `sast` | Bandit on `backend/src`; Semgrep rulesets `p/python`, `p/dockerfile`, `p/github-actions` |
 | Dependency audit (pip-audit) | `audit` | Locked runtime dependencies with hashes |
 | Secret scan (Gitleaks) | `secrets` | Whole Git history, `.gitleaks.toml` |
+| Frontend (lint, types, tests, audit) | `frontend` | ESLint (typescript-eslint strict, react-hooks, jsx-a11y), Prettier check, `tsc --noEmit`, Vitest with coverage ≥ 70 %, `pnpm audit --prod` |
+| API client up to date | `api-client` | Regenerates `frontend/src/api/openapi.json` and `schema.d.ts` from the backend and fails on any difference |
 | Workflow audit (zizmor) | `workflows` | GitHub Actions security issues |
 | Image (amd64), Image (arm64) | `image` | Hadolint, build on native runners, smoke test (UID 10001, no Ghostscript/unpaper/pngquant), Trivy image and config scan |
 
-All of these are required status checks in the `protect-main` ruleset. Frontend gates (ESLint, Prettier, `tsc`, Vitest, `pnpm audit`) follow with the frontend.
+All of these are required status checks in the `protect-main` ruleset. End-to-end tests with Playwright follow with the first complete document flow.
 
 Supply chain rules for CI:
 - Third-party actions are pinned by commit SHA, tool images by digest (`ci/tools/*.Dockerfile`, a single `FROM` line that Dependabot keeps current). Prefer a pinned container over a marketplace action.
 - Workflows start with `permissions: {}` and grant each job only what it needs; checkout does not persist credentials.
 - Dependabot proposes updates weekly after a 7-day cooldown; security updates are not delayed.
+- pnpm itself is installed from a lockfile with integrity hashes (`ci/tools/pnpm`), never ad hoc. The frontend refuses packages younger than 7 days (`minimumReleaseAge` in `frontend/pnpm-workspace.yaml`) and runs no dependency install scripts.
 
 **Trivy exception rule.** A HIGH or CRITICAL finding blocks only when a fixed version exists (`--ignore-unfixed`). Findings without a fix (typically in Debian packages of the base image) cannot be resolved by the project; the nightly run lists them so they are picked up as soon as a fix is released. Any other exception needs a documented PO decision.
 

@@ -1,0 +1,44 @@
+{
+  "app": {
+    "name": "DIGARTA",
+    "tagline": "Prepare documents for Paperless-ngx"
+  },
+  "language": {
+    "label": "Language",
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "login": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "usernameRequired": "Please enter your username.",
+    "passwordRequired": "Please enter your password.",
+    "invalid": "Username or password is incorrect.",
+    "throttled_one": "Too many failed attempts. Please try again in {{count}} minute.",
+    "throttled_other": "Too many failed attempts. Please try again in {{count}} minutes.",
+    "error": "Sign-in is currently not possible. Please try again later."
+  },
+  "home": {
+    "title": "Welcome",
+    "signedInAs": "Signed in as {{name}}",
+    "role": "Role: {{role}}",
+    "roles": {
+      "admin": "Administrator",
+      "user": "User"
+    },
+    "nextSteps": "Document upload and review follow in the next milestones."
+  },
+  "nav": {
+    "logout": "Sign out"
+  },
+  "status": {
+    "loading": "Loading…"
+  },
+  "footer": {
+    "version": "Version {{version}}",
+    "source": "Source code (AGPL-3.0)"
+  }
+}

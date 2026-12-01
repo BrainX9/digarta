@@ -1,0 +1,4 @@
+# Supply chain: do not install releases younger than 7 days, and do not run install scripts
+# of dependencies unless allowed here.
+minimumReleaseAge: 10080
+onlyBuiltDependencies: []

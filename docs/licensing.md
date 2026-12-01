@@ -92,6 +92,12 @@ OSV: no advisories for every listed version (2026-11-30).
 
 Development only (not bundled): typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT), @playwright/test 1.65.1 (Apache-2.0), eslint 10.16.0 (MIT), prettier 3.10.1 (MIT); OSV: no advisories.
 
+**Frontend skeleton (#8, 2026-12-01): versions actually used** (`frontend/package.json`, exact pins; pnpm refuses releases younger than 7 days, so some are one patch behind the baseline above). All bundled (production) dependencies, including transitive ones, are MIT or Apache-2.0 (`pnpm licenses list --prod`); `pnpm audit --prod` reports no known vulnerabilities.
+
+- Bundled: react/react-dom 19.3.1, react-router 8.5.2 (MIT; version 8 is current, the plan said 7), @tanstack/react-query 5.108.4, react-hook-form 7.92.0, @hookform/resolvers 7.0.9 (MIT), zod 4.6.7, i18next 27.2.7, react-i18next 18.0.3, i18next-browser-languagedetector 8.3.1 (MIT), openapi-fetch 0.17.0 (MIT), @radix-ui/react-slot 1.5.0 and react-label 2.1.17 (MIT), class-variance-authority 0.7.1, clsx 2.1.1 (MIT), tailwind-merge 3.7.1.
+- Build and development only: vite 8.3.8, @vitejs/plugin-react 6.3.0, tailwindcss and @tailwindcss/vite 4.3.5, **typescript 6.0.3** (typescript-eslint 8.74 supports TypeScript < 6.1, so TypeScript 7 waits for it), openapi-typescript 7.13.0, eslint 10.15.0, @eslint/js 10.0.1, typescript-eslint 8.74.0, eslint-plugin-react-hooks 7.1.1, eslint-plugin-jsx-a11y 6.10.2 (declares ESLint ≤ 9 as peer but works with ESLint 10 flat config; verified by the lint run), globals 17.14.0, prettier 3.10.1, vitest and @vitest/coverage-v8 5.1.1, jsdom 31.0.1, @testing-library/react 16.3.3, dom 10.4.2, user-event 14.6.13, jest-dom 8.0.0, @types/react 19.3.0, @types/react-dom 19.3.0 (all MIT or Apache-2.0).
+- pnpm 12.23.0 (MIT) is installed from `ci/tools/pnpm/package-lock.json` in CI and in the image build. Node.js 26.13.1 (`node:26.13.1-trixie-slim`, pinned by digest) is used in the image's build stage only.
+
 ## System packages in the image
 
 | Component | Licence | Status |
@@ -164,7 +170,7 @@ CI tools (2026-12-01). They run as separate containers pinned by digest (`ci/too
 | pip-audit | 2.10.1 | Apache-2.0 | uv group `security` |
 | zizmor | 1.33.1 | MIT | uv group `security` |
 
-GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-sh/setup-uv` 10.4.0 (MIT), `actions/upload-artifact` 7.0.2 (MIT), `actions/download-artifact` 8.0.2 (MIT), `actions/attest-build-provenance` 4.2.2 (MIT; release workflow). Images are built and merged with the `docker buildx` CLI preinstalled on the runners.
+GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-sh/setup-uv` 10.4.0 (MIT), `actions/setup-node` 7.1.0 (MIT), `actions/upload-artifact` 7.0.2 (MIT), `actions/download-artifact` 8.0.2 (MIT), `actions/attest-build-provenance` 4.2.2 (MIT; release workflow). Images are built and merged with the `docker buildx` CLI preinstalled on the runners.
 
 ## Development tools (not distributed)
 

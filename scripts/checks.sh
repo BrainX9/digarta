@@ -2,13 +2,14 @@
 # Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
 # subcommands, so a local run checks exactly what CI checks. See TESTING.md.
 #
-# Usage: scripts/checks.sh <lint|test|sast|audit|secrets|workflows|image|all>
+# Usage: scripts/checks.sh <lint|test|frontend|api-client|sast|audit|secrets|workflows|image|all>
 #
-# Needs uv and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
+# Needs uv, Node.js with pnpm, and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND="$ROOT/backend"
+FRONTEND="$ROOT/frontend"
 IMAGE_TAG="${DIGARTA_CHECK_IMAGE:-digarta:ci}"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -28,6 +29,27 @@ check_lint() {
 check_test() {
   cd "$BACKEND"
   uv run --frozen pytest --cov --cov-report=term-missing
+}
+
+check_frontend() {
+  cd "$FRONTEND"
+  pnpm install --frozen-lockfile
+  pnpm lint
+  pnpm format:check
+  pnpm typecheck
+  pnpm coverage
+  pnpm audit --prod
+}
+
+check_api_client() {
+  # The checked-in schema and TypeScript client must match the backend exactly.
+  cd "$FRONTEND"
+  pnpm install --frozen-lockfile
+  pnpm api:generate
+  if ! git -C "$ROOT" diff --exit-code -- frontend/src/api/openapi.json frontend/src/api/schema.d.ts; then
+    echo "API client is outdated: run 'pnpm api:generate' in frontend/ and commit the result." >&2
+    return 1
+  fi
 }
 
 check_sast() {
@@ -97,11 +119,14 @@ check_image() {
 main() {
   local command="${1:-}"
   case "$command" in
-    lint | test | sast | audit | secrets | workflows | image) "check_$command" ;;
+    lint | test | frontend | sast | audit | secrets | workflows | image) "check_$command" ;;
+    api-client) check_api_client ;;
     all)
       # One call per line: errexit is suspended inside functions chained with &&.
       check_lint
       check_test
+      check_frontend
+      check_api_client
       check_sast
       check_audit
       check_secrets
@@ -109,7 +134,7 @@ main() {
       check_image
       ;;
     *)
-      echo "usage: $0 <lint|test|sast|audit|secrets|workflows|image|all>" >&2
+      echo "usage: $0 <lint|test|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
       exit 2
       ;;
   esac

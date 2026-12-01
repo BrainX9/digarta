@@ -3,6 +3,7 @@
 from enum import StrEnum
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -32,6 +33,15 @@ class Settings(BaseSettings):
     trusted_proxies: list[IPv4Network | IPv6Network] = Field(default_factory=list)
     enable_api_docs: bool = False
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+
+    # Web frontend
+    # Built frontend (index.html + assets/); relative to the working directory (/app in the image).
+    # Serving is disabled when the directory has no index.html (backend-only development).
+    static_dir: Path = Path("static")
+    # AGPL-3.0 §13: link to the source of the running version; change it for modified deployments.
+    source_url: str = Field(
+        default="https://github.com/BrainX9/digarta", pattern=r"^https?://", max_length=512
+    )
 
     # Sessions and login protection (ADR-0004)
     session_idle_minutes: int = Field(default=120, ge=5, le=24 * 60)

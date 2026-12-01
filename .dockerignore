@@ -1,5 +1,5 @@
-# Only the backend sources, lock file, README (needed by the build backend) and migrations
-# go into the build context.
+# Only the backend sources, lock file, README (needed by the build backend), migrations and the
+# frontend sources go into the build context.
 *
 !backend/pyproject.toml
 !backend/uv.lock
@@ -7,5 +7,11 @@
 !backend/alembic.ini
 !backend/src/
 !backend/migrations/
+!frontend/
+!ci/tools/pnpm/package.json
+!ci/tools/pnpm/package-lock.json
+frontend/node_modules
+frontend/dist
+frontend/coverage
 **/__pycache__
 **/*.pyc

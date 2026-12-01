@@ -1,0 +1,6 @@
+dist
+coverage
+pnpm-lock.yaml
+# Generated from the backend (pnpm api:generate); checked by CI, never edited by hand.
+src/api/openapi.json
+src/api/schema.d.ts

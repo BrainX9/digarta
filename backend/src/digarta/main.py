@@ -8,9 +8,12 @@ from fastapi import FastAPI
 from digarta import __version__
 from digarta.api import health
 from digarta.api.v1 import auth as auth_api
+from digarta.api.v1 import meta as meta_api
 from digarta.core.config import Settings, get_settings
 from digarta.core.db import create_engine, create_session_factory
 from digarta.core.logging import RequestLoggingMiddleware, configure_logging
+from digarta.core.security_headers import SecurityHeadersMiddleware
+from digarta.web.static import mount_frontend
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +41,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router)
     app.include_router(auth_api.router)
+    app.include_router(meta_api.router)
+    # Last: the frontend's catch-all route must not shadow API routes.
+    mount_frontend(app, settings.static_dir)
     return app

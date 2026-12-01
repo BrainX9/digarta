@@ -54,6 +54,47 @@ jobs:
       # Unit, API and integration tests; Testcontainers uses the runner's Docker.
       - run: scripts/checks.sh test
 
+  frontend:
+    name: Frontend (lint, types, tests, audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # pnpm from a lockfile with integrity hashes (ci/tools/pnpm), no install scripts.
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix ci/tools/pnpm
+          echo "$GITHUB_WORKSPACE/ci/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: scripts/checks.sh frontend
+
+  api-client:
+    name: API client up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # pnpm from a lockfile with integrity hashes (ci/tools/pnpm), no install scripts.
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix ci/tools/pnpm
+          echo "$GITHUB_WORKSPACE/ci/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: scripts/checks.sh api-client
+
   sast:
     name: SAST (Bandit, Semgrep)
     runs-on: ubuntu-24.04
@@ -135,4 +176,3 @@ jobs:
         env:
           CHECKS_REPORT_UNFIXED: ${{ github.event_name == 'schedule' }}
 
-  # Frontend gates (ESLint, Prettier, tsc, Vitest, pnpm audit) are added with the frontend (#8).

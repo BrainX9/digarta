@@ -34,8 +34,8 @@ Volumes: `db-data`, `originals` (write-once, mounted read-only into processing),
 
 | Area | Choice |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod, PDF.js |
-| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic, OpenAPI → generated TypeScript client |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Router, React Hook Form, Zod, i18next, PDF.js |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic, OpenAPI → generated TypeScript types (`openapi-typescript`) used with `openapi-fetch`; CI rejects an outdated client |
 | Jobs | Procrastinate on PostgreSQL (ADR-0002) |
 | Processing | pypdf, OCRmyPDF, Tesseract (deu, eng), Python `email`; Docling optional later |
 | AI | Own provider abstraction; OpenAI-compatible, Ollama, native adapters if needed; LiteLLM optional as a library (ADR-0008) |

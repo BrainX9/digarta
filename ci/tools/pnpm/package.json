@@ -1,0 +1,9 @@
+{
+  "name": "digarta-ci-pnpm",
+  "private": true,
+  "description": "Pins pnpm with a lockfile for CI and the image build; updated by Dependabot.",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "pnpm": "12.23.0"
+  }
+}
