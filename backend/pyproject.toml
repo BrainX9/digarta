@@ -14,7 +14,12 @@ dependencies = [
     "sqlalchemy[asyncio]==2.1.9",
     "psycopg[binary,pool]==3.3.9",
     "alembic==1.20.1",
+    "argon2-cffi==25.1.0",
+    "procrastinate==3.12.0",
 ]
+
+[project.scripts]
+digarta = "digarta.cli:main"
 
 [dependency-groups]
 dev = [
@@ -39,7 +44,7 @@ target-version = "py314"
 select = ["E", "W", "F", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF", "N", "PT"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]  # asserts and synthetic test passwords
 
 [tool.mypy]
 strict = true
@@ -60,6 +65,7 @@ markers = ["integration: needs Docker (Testcontainers)"]
 [tool.coverage.run]
 branch = true
 source = ["digarta"]
+patch = ["subprocess"]  # also measure worker subprocesses started by tests
 
 [tool.coverage.report]
 fail_under = 85

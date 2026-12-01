@@ -49,7 +49,7 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | SQLAlchemy | 2.1.9 | 2026-11-16 | MIT | async via psycopg |
 | alembic | 1.20.1 | 2026-10-22 | MIT | |
 | psycopg (`binary`, `pool`) | 3.3.9 | 2026-11-12 | LGPL-3.0-only | |
-| procrastinate | 3.12.0 | 2026-11-19 | MIT | |
+| procrastinate | 3.12.0 | 2026-11-19 | MIT | brings attrs (MIT), croniter (MIT), python-dateutil (BSD-3-Clause), asgiref (BSD-3-Clause) |
 | pypdf | 7.2.0 | 2026-11-26 | BSD-3-Clause | |
 | ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | |
 | pikepdf | 10.18.3 | 2026-11-26 | MPL-2.0 | OCRmyPDF dependency |
@@ -62,7 +62,7 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | fonttools, pluggy, rich | – | – | MIT | OCRmyPDF dependencies |
 | packaging | 26.4 | 2026-11-23 | Apache-2.0 OR BSD-2-Clause | |
 | cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | |
-| argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence |
+| argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence; brings argon2-cffi-bindings 26.2.0 (MIT), cffi (MIT-0) and pycparser (BSD-3-Clause) |
 | httpx | 0.29.0 | 2026-11-26 | BSD-3-Clause | Paperless and AI provider clients |
 | python-multipart | 0.0.34 | 2026-11-16 | Apache-2.0 | |
 | structlog | 26.1.0 | 2026-06-06 | MIT OR Apache-2.0 | |

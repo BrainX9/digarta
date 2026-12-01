@@ -27,7 +27,7 @@ Migrations live in `migrations/` (Alembic, async engine). The database URL comes
 
 ```sh
 uv run alembic upgrade head                          # apply all migrations
-uv run alembic downgrade -1                          # revert the last migration
+uv run alembic downgrade 0001@base                   # revert all app migrations (the queue schema stays)
 uv run alembic revision --autogenerate -m "add x"    # new revision from model changes; review it!
 ```
 
@@ -50,6 +50,66 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_TRUSTED_PROXIES` | `[]` | JSON list of networks whose `X-Forwarded-*` headers are trusted (used from #7 on) |
 | `DIGARTA_ENABLE_API_DOCS` | `false` | Serve `/docs`, `/redoc` and `/openapi.json` |
 | `DIGARTA_READINESS_TIMEOUT_SECONDS` | `2.0` | Timeout of the database check in `/readyz` |
+| `DIGARTA_SESSION_IDLE_MINUTES` | `120` | Session ends after this much inactivity |
+| `DIGARTA_SESSION_MAX_HOURS` | `24` | Absolute session lifetime |
+| `DIGARTA_COOKIE_SECURE` | `true` | `false` only for local development over plain HTTP (rejected in `production`); cookies then lose the `__Host-` prefix |
+| `DIGARTA_LOGIN_MAX_FAILURES_PER_USER` | `5` | Failed logins per username within the window before a temporary lock |
+| `DIGARTA_LOGIN_MAX_FAILURES_PER_IP` | `20` | Failed logins per client IP within the window before a temporary lock |
+| `DIGARTA_LOGIN_WINDOW_MINUTES` | `15` | Counting window for failed logins |
+| `DIGARTA_LOGIN_LOCKOUT_MINUTES` | `15` | Duration of a lock |
+| `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |
+| `DIGARTA_JOB_RETENTION_DAYS` | `7` | Finished jobs are deleted after this many days |
+
+## Authentication
+
+Session-based (ADR-0004): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`. After login, the frontend reads the CSRF cookie (`__Host-digarta_csrf`, or `digarta_csrf` with insecure cookies) and sends its value in the `X-CSRF-Token` header with every POST, PUT, PATCH and DELETE request.
+
+Protected endpoints use the `CurrentPrincipal` or `AdminPrincipal` dependency (`digarta.auth.dependencies`). Object access goes through `digarta.auth.permissions.ensure_owner()`, which has no admin bypass.
+
+### Creating the first administrator
+
+There is no default account and no default password. Create the first admin with the CLI (inside the `app` container once the Docker setup from #10 exists):
+
+```sh
+uv run digarta create-user --username <name> --admin            # prompts for the password twice
+printf '%s\n' "$PASSWORD" | uv run digarta create-user --username <name> --password-stdin
+```
+
+Passwords need 12 to 256 characters.
+
+## Background jobs
+
+PostgreSQL is the job queue (Procrastinate, ADR-0002). Start the worker with:
+
+```sh
+uv run digarta worker          # stops gracefully on SIGTERM/SIGINT
+```
+
+The worker process runs two loops:
+
+- `ocr`: one job at a time, to bound CPU and memory use.
+- `ai`, `export` and `maintenance`: up to `DIGARTA_WORKER_CONCURRENCY` jobs at a time.
+
+The worker is woken by LISTEN/NOTIFY and does not poll continuously. Polling every 30 s and a heartbeat every 10 s are only a safety net. Measured idle use on the arm64 development VM (2026-12-01): about 0.5 % of one core and about 92 MiB RSS.
+
+Periodic maintenance tasks (`src/digarta/jobs/maintenance.py`):
+
+| Task | Schedule | Purpose |
+|---|---|---|
+| `cleanup_auth_state` | every 15 min | delete expired sessions and stale login throttling rows (5 attempts, backoff 2/4/8/16 s, 60 s timeout) |
+| `recover_stalled_jobs` | every 5 min | re-queue jobs of workers that died without a heartbeat for 60 s (basis of the reconciler) |
+| `remove_old_jobs` | daily 03:17 | delete finished jobs older than `DIGARTA_JOB_RETENTION_DAYS` |
+
+Rules for tasks:
+
+- **At-least-once delivery.** A job can run again after a crash, so every task must be idempotent and check the current state before acting (ADR-0003).
+- **Always set a time limit.** Procrastinate has no hard timeout; decorate tasks with `@with_timeout(seconds)` (`digarta.jobs.timeouts`).
+- **Enqueue together with the state change.** `defer_in_transaction(session, task, ...)` (`digarta.jobs.enqueue`) inserts the job in the caller's transaction, so a rollback removes it too.
+- Use `queueing_lock` to prevent duplicate jobs for the same object, and `lock` to serialise jobs for the same object.
+- Procrastinate's `RetryStrategy(max_attempts=n)` counts **retries**: `n` retries means `n + 1` attempts.
+- If the database becomes unreachable, the worker exits with code 1 after about 30 s, and the container restart policy (#10) starts it again.
+
+Procrastinate's schema is managed by its own Alembic revisions (`version_locations` in `alembic.ini`), joined to the app history by the merge revision `0003`. These revisions cannot be downgraded. After upgrading Procrastinate, run `uv run alembic merge heads` if `tests/integration/test_migrations.py::test_single_head` fails.
 
 ## Health endpoints
 

@@ -28,13 +28,14 @@ Assets: original documents and their content, extracted text, metadata, user cre
 - **Access control / IDOR:** every query is scoped to the acting user; cross-user tests are mandatory for every endpoint.
 - **Injection:** SQLAlchemy with bound parameters only; no shell invocation with user-controlled strings (subprocess with argument lists).
 - **XSS:** React escaping, strict Content Security Policy, sanitised e-mail HTML, PDF preview without script execution.
-- **CSRF:** SameSite cookies plus double-submit CSRF token for all state-changing session requests; API-key requests are not cookie-authenticated.
+- **CSRF:** `SameSite=Lax` cookies plus a per-session CSRF token. The token is delivered in a readable cookie, must be echoed in the `X-CSRF-Token` header on every state-changing session request (POST, PUT, PATCH, DELETE), and is compared in constant time against its stored hash. API-key requests are not cookie-authenticated.
 - **SSRF:** outbound targets (AI providers, Paperless) validated against an admin allowlist after DNS resolution; private address ranges only when explicitly allowed; no redirects followed.
 - **Path traversal / uploads:** server-generated UUID paths, magic-byte checks, size and page limits, encrypted or malformed PDFs handled safely.
 - **Prompt injection:** document text is passed as clearly delimited data; the model has no tools; output must match a JSON schema and known Paperless IDs; approval and export are never triggered by AI output.
 - **Secrets:** API keys hashed; external credentials encrypted at rest; the encryption key is provided as a separate file/secret, never stored in the database or the repository.
-- **Sessions:** `HttpOnly`, `Secure`, `SameSite=Lax`, rotation on login, idle and absolute timeouts.
-- **Rate limiting:** login, upload and AI endpoints.
+- **Passwords:** Argon2id with the RFC 9106 low-memory profile (t=3, m=64 MiB, p=4). Hashes are upgraded on login when parameters change. Passwords must have 12 to 256 characters, with no composition rules (NIST SP 800-63B). Unknown users are verified against a dummy hash so response times do not reveal whether an account exists, and all failures return the same message. There is no default account or password; the first admin is created with the CLI.
+- **Sessions:** server-side in PostgreSQL, and only the SHA-256 of the 256-bit session token is stored. Cookie `__Host-digarta_session` is `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, without `Domain`. A new session is created at every login (rotation). Idle timeout is 2 h and absolute timeout 24 h (configurable). Sessions end immediately when the account is deactivated. Insecure cookies are only possible outside production.
+- **Rate limiting:** login is limited per username (5 failures in 15 min → 15 min lock) and per client IP (20 failures in 15 min → 15 min lock). Locks are temporary, so attackers cannot permanently lock out users. The limits are stored in PostgreSQL and therefore work across processes. `X-Forwarded-For` is honoured only from `DIGARTA_TRUSTED_PROXIES`. Upload and AI endpoints follow in later milestones.
 - **Dependencies and containers:** lockfiles, automated updates, pip-audit, pnpm audit, Trivy; images run as non-root with minimal capabilities.
 - **Privacy with external AI:** explicit per-document model choice, visible labelling, global admin switch, audit entry for every external call.
 - **Audit logging:** security-relevant events without document content.
