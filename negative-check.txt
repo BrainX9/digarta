@@ -1,0 +1,1 @@
+negative_check_api_key = "Zx8Kq2Lm9Pr4Tv7Wy1Bn5Cd3Fg6Hj0Qs"
