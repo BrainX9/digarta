@@ -13,3 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dependency licence review (`docs/licensing.md`).
 - Licence: AGPL-3.0-only.
 - Repository hygiene: `.gitignore`, `.dockerignore`, `.editorconfig`, Gitleaks configuration, issue and pull request templates, Claude Code project permissions.
+
+#### Backend
+
+- Backend skeleton (`backend/`, uv, Python 3.14): FastAPI application factory, validated settings (`DIGARTA_*`, secrets masked, inputs hidden in validation errors), JSON logging without bodies, query strings or HTTP client URLs, request IDs, `/healthz` and `/readyz` (#5).

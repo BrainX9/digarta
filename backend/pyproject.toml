@@ -1,0 +1,64 @@
+[project]
+name = "digarta"
+version = "0.1.0"
+description = "Prepares documents for Paperless-ngx with local OCR, AI metadata suggestions and explicit user approval."
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi==0.165.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    "uvicorn==0.55.0",
+    "structlog==26.1.0",
+    "sqlalchemy[asyncio]==2.1.9",
+    "psycopg[binary,pool]==3.3.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "testcontainers[postgres]==4.15.0",
+    "httpx2==2.17.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF", "N", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "--strict-markers"
+markers = ["integration: needs Docker (Testcontainers)"]
+
+[tool.coverage.run]
+branch = true
+source = ["digarta"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

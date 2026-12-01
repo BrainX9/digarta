@@ -92,3 +92,5 @@ PostgreSQL (PostgreSQL License), pgvector (PostgreSQL License), Paperless-ngx (G
 ## Development tools (not distributed)
 
 pytest, Ruff, mypy, Vitest, Playwright, ESLint, Prettier, Testcontainers, Bandit, pip-audit, Trivy, Gitleaks, OWASP ZAP (MIT/Apache-2.0/BSD), Semgrep CE (LGPL-2.1; registry rules have their own terms, used in CI only). Their licences do not affect the project licence.
+
+Backend development dependencies (`backend/pyproject.toml`, 2026-12-01): pytest 9.2.0 (MIT), pytest-asyncio 1.5.0 (Apache-2.0), pytest-cov 7.1.0 (MIT), ruff 0.17.6 (MIT), mypy 2.4.1 (MIT), testcontainers 4.15.0 (Apache-2.0), httpx2 2.17.0 (BSD-3-Clause; required by the Starlette test client, which deprecated httpx). The runtime HTTP client for Paperless-ngx and AI providers (httpx or httpx2) is chosen in M4.
