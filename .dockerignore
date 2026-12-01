@@ -1,24 +1,11 @@
-.git
-.github
-.claude
-.env
-.env.*
-!.env.example
-secrets/
-data/
-media/
-uploads/
-backups/
+# Only the backend sources, lock file, README (needed by the build backend) and migrations
+# go into the build context.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/README.md
+!backend/alembic.ini
+!backend/src/
+!backend/migrations/
 **/__pycache__
-**/.venv
-**/.mypy_cache
-**/.ruff_cache
-**/.pytest_cache
-**/node_modules
-**/dist
-**/coverage
-**/playwright-report
-**/test-results
-docs/
-tests/
-*.md
+**/*.pyc

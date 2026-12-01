@@ -148,6 +148,10 @@ The repository licence is MIT except for the `litellm/enterprise/` directory, wh
 
 PostgreSQL (PostgreSQL License), pgvector (PostgreSQL License), Paperless-ngx (GPL-3.0, API only), Ollama (MIT, external).
 
+## Build-time tools (not in the runtime image)
+
+uv 0.13.10 (Apache-2.0 OR MIT; builder stage only), hadolint (GPL-3.0; Dockerfile linter, run as a separate container), Trivy (Apache-2.0; image scanner).
+
 ## Development tools (not distributed)
 
 pytest, Ruff, mypy, Vitest, Playwright, ESLint, Prettier, Testcontainers, Bandit, pip-audit, Trivy, Gitleaks, OWASP ZAP (MIT/Apache-2.0/BSD), Semgrep CE (LGPL-2.1; registry rules have their own terms, used in CI only). Their licences do not affect the project licence.

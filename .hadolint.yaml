@@ -1,0 +1,5 @@
+# DL3008 (pin apt package versions) is ignored on purpose: the base image is pinned by digest,
+# and pinned Debian package versions disappear from the mirrors after security updates,
+# which would break builds. Security updates come through base image updates (Dependabot).
+ignored:
+  - DL3008

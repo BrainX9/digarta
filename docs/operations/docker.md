@@ -1,0 +1,77 @@
+# Running DIGARTA with Docker Compose
+
+DIGARTA runs as exactly three containers (ADR-0006):
+
+| Service | Image | Purpose |
+|---|---|---|
+| `db` | `pgvector/pgvector` (PostgreSQL 18, pinned by digest) | data and job queue |
+| `app` | `ghcr.io/brainx9/digarta` | API (later also the web UI); applies database migrations at start-up |
+| `worker` | `ghcr.io/brainx9/digarta` (same image, command `worker`) | background jobs incl. OCR |
+
+TLS is terminated by your reverse proxy (for example the Synology reverse proxy); DIGARTA itself speaks plain HTTP on the published port. PostgreSQL is never published.
+
+## Production
+
+1. Put `compose.yaml` and a `.env` file (from `.env.example`) into one directory.
+2. Set `DIGARTA_DB_PASSWORD` to a URL-safe random value: `openssl rand -hex 24`.
+3. Start the stack:
+
+   ```sh
+   docker compose up -d
+   docker compose ps          # all three services become "healthy"
+   ```
+
+4. Create the first administrator. There is no default account and no default password:
+
+   ```sh
+   docker compose exec app digarta create-user --username <name> --admin
+   ```
+
+5. Point your reverse proxy at `http://<host>:${DIGARTA_PORT}` (default 8030). Add the proxy's network to `DIGARTA_TRUSTED_PROXIES`, so client IPs for login throttling come from `X-Forwarded-For`.
+
+Synology-specific instructions, backup and restore follow in milestone M7.
+
+### Updating
+
+```sh
+docker compose pull
+docker compose up -d       # app applies new migrations before it reports healthy
+```
+
+To run migrations manually instead (not recommended), set `DIGARTA_AUTO_MIGRATE=false` in `.env` and run `docker compose run --rm --entrypoint alembic app upgrade head` before starting the stack.
+
+## Development
+
+```sh
+export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)   # or use a .env file
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+```
+
+The dev override builds the image locally (`digarta:dev`), publishes the app on `127.0.0.1:8030` only, enables the API docs at `/docs`, allows cookies over plain HTTP and logs at `DEBUG` level. `docker compose -f compose.yaml -f compose.dev.yaml down -v` removes the stack including the database volume.
+
+The Compose project name `digarta` isolates networks (`digarta_default`) and volumes (`digarta_db`) from other projects on the same host.
+
+## Hardening
+
+All three containers run with:
+
+- a non-root user (`app` and `worker`: UID 10001; `db`: `postgres`, UID 999);
+- a read-only root filesystem; only `/tmp` (and `/var/run/postgresql` for `db`) are writable tmpfs mounts, plus the database volume;
+- `cap_drop: [ALL]` and `no-new-privileges`;
+- memory, CPU and PID limits, health checks, `restart: unless-stopped`, log rotation (3 × 10 MB).
+
+The image contains Tesseract (German and English) but no Ghostscript, unpaper or pngquant, and no pip. It is built from digest-pinned base images, and `apt-get upgrade` is applied at build time for Debian security fixes.
+
+| Limit | `db` | `app` | `worker` |
+|---|---|---|---|
+| Memory | 512 MB | 384 MB | 1 GB (reserve for OCR) |
+| CPUs | 1.0 | 1.0 | 1.5 |
+| PIDs | 200 | 100 | 200 |
+
+## Health checks and failure behaviour
+
+- `app`: `digarta healthcheck app` calls `/healthz` (liveness). `/readyz` additionally checks the database.
+- `worker`: `digarta healthcheck worker` requires a database connection and a worker heartbeat younger than 60 s.
+- `db`: `pg_isready`.
+
+If the database becomes unavailable, `app` stays up and `/readyz` returns 503. The `worker` exits after about 30 s and is restarted by Docker. In a test on 2026-12-01, all services were healthy again 13 s after the database came back.

@@ -19,6 +19,16 @@ Self-hosted, multi-user web application that prepares documents for [Paperless-n
 
 Modular monolith, three containers: `db` (PostgreSQL with pgvector), `app` (FastAPI API + React frontend), `worker` (background jobs incl. OCR). Paperless-ngx and Ollama run independently. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Quick start (development)
+
+```sh
+export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+docker compose -f compose.yaml -f compose.dev.yaml exec app digarta create-user --username admin --admin
+```
+
+The API is then available at `http://127.0.0.1:8030` (docs at `/docs`). See [docs/operations/docker.md](docs/operations/docker.md) for production and [backend/README.md](backend/README.md) for backend development.
+
 ## Documentation
 
 | Document | Content |
@@ -32,6 +42,7 @@ Modular monolith, three containers: `db` (PostgreSQL with pgvector), `app` (Fast
 | [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) | Rules for coding agents |
 | [docs/adr/](docs/adr/) | Architecture Decision Records |
 | [docs/licensing.md](docs/licensing.md) | Dependency licence review |
+| [docs/operations/](docs/operations/) | Docker Compose operation, resource measurements |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Licence

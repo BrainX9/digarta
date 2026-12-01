@@ -1,26 +1,37 @@
-"""Command line interface: ``digarta create-user``.
+"""Command line interface.
 
-There is no default administrator and no default password. The first admin is created
-with ``digarta create-user --username <name> --admin``.
+- ``digarta serve``: apply migrations (unless disabled) and run the API server.
+- ``digarta worker``: run the background workers.
+- ``digarta healthcheck app|worker``: container health checks.
+- ``digarta create-user``: create a local account. There is no default administrator
+  and no default password; the first admin is created with ``--admin``.
 """
 
 import argparse
 import asyncio
 import getpass
+import logging
+import os
 import sys
+import urllib.request
 from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
 
-from sqlalchemy.ext.asyncio import create_async_engine
+# Heavy imports happen inside the commands: `digarta healthcheck` runs every 30 s and must
+# stay cheap (standard library plus psycopg only).
+if TYPE_CHECKING:
+    from digarta.core.config import Settings
 
-from digarta.audit.service import Outcome, record_event
-from digarta.auth.passwords import PasswordPolicyError, check_policy, hash_password
-from digarta.auth.service import find_user
-from digarta.core.config import Settings
-from digarta.core.db import create_session_factory
-from digarta.users.models import Role, User
+# Relative to the working directory: /app in the image, backend/ during development.
+ALEMBIC_INI: Final = Path("alembic.ini")
+HEALTH_TIMEOUT_SECONDS: Final = 3
+WORKER_HEARTBEAT_MAX_AGE_SECONDS: Final = 60
 
 
 def _read_password(from_stdin: bool) -> str:
+    from digarta.auth.passwords import PasswordPolicyError
+
     if from_stdin:
         return sys.stdin.readline().rstrip("\n")
     first = getpass.getpass("Password: ")
@@ -31,6 +42,14 @@ def _read_password(from_stdin: bool) -> str:
 
 
 async def _create_user(settings: Settings, args: argparse.Namespace, password: str) -> int:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from digarta.audit.service import Outcome, record_event
+    from digarta.auth.passwords import hash_password
+    from digarta.auth.service import find_user
+    from digarta.core.db import create_session_factory
+    from digarta.users.models import Role, User
+
     engine = create_async_engine(settings.database_url.get_secret_value())
     try:
         async with create_session_factory(engine)() as db:
@@ -62,32 +81,10 @@ async def _create_user(settings: Settings, args: argparse.Namespace, password: s
         await engine.dispose()
 
 
-def _run_worker() -> int:
-    from digarta.core.logging import configure_logging
-    from digarta.jobs.worker import run_workers
+def _cmd_create_user(args: argparse.Namespace) -> int:
+    from digarta.auth.passwords import PasswordPolicyError, check_policy
+    from digarta.core.config import Settings
 
-    settings = Settings()  # values come from the environment
-    configure_logging(settings.log_level)
-    asyncio.run(run_workers(settings))
-    return 0
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="digarta", description="DIGARTA administration")
-    commands = parser.add_subparsers(dest="command", required=True)
-    create = commands.add_parser("create-user", help="create a local user account")
-    create.add_argument("--username", required=True)
-    create.add_argument("--display-name")
-    create.add_argument("--email")
-    create.add_argument("--admin", action="store_true", help="grant the admin role")
-    create.add_argument(
-        "--password-stdin", action="store_true", help="read the password from standard input"
-    )
-    commands.add_parser("worker", help="run the background workers (OCR, AI, export, maintenance)")
-    args = parser.parse_args(argv)
-
-    if args.command == "worker":
-        return _run_worker()
     if not 1 <= len(args.username.strip()) <= 64:
         print("error: username must have 1 to 64 characters", file=sys.stderr)
         return 2
@@ -98,6 +95,114 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return asyncio.run(_create_user(Settings(), args, password))  # settings from the environment
+
+
+def _migrate() -> None:
+    # Alembic logs one INFO line per built-in plugin when it is imported.
+    logging.getLogger("alembic.runtime.plugins").setLevel(logging.WARNING)
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["configure_logger"] = False  # keep our JSON logging
+    command.upgrade(config, "head")
+
+
+def _cmd_serve(_: argparse.Namespace) -> int:
+    import uvicorn
+
+    from digarta.core.config import Settings
+    from digarta.core.logging import configure_logging
+    from digarta.main import create_app
+
+    settings = Settings()  # values come from the environment
+    configure_logging(settings.log_level)
+    if settings.auto_migrate:
+        _migrate()
+    uvicorn.run(
+        create_app(settings),
+        host=settings.listen_host,
+        port=settings.listen_port,
+        proxy_headers=False,  # client IPs are resolved with DIGARTA_TRUSTED_PROXIES
+        server_header=False,
+        access_log=False,  # our middleware logs requests without query strings
+        log_config=None,  # keep the JSON logging configured above
+    )
+    return 0
+
+
+def _cmd_worker(_: argparse.Namespace) -> int:
+    from digarta.core.config import Settings
+    from digarta.core.logging import configure_logging
+    from digarta.jobs.worker import run_workers
+
+    settings = Settings()  # values come from the environment
+    configure_logging(settings.log_level)
+    asyncio.run(run_workers(settings))
+    return 0
+
+
+def _check_app() -> bool:
+    port = int(os.environ.get("DIGARTA_LISTEN_PORT", "8000"))
+    url = f"http://127.0.0.1:{port}/healthz"
+    try:
+        with urllib.request.urlopen(url, timeout=HEALTH_TIMEOUT_SECONDS) as response:
+            return bool(response.status == 200)
+    except OSError:
+        return False
+
+
+def _check_worker() -> bool:
+    """The database is reachable and at least one worker sent a recent heartbeat."""
+    import psycopg
+
+    url = os.environ.get("DIGARTA_DATABASE_URL", "").replace(
+        "postgresql+psycopg://", "postgresql://", 1
+    )
+    try:
+        with psycopg.connect(url, connect_timeout=HEALTH_TIMEOUT_SECONDS) as connection:
+            row = connection.execute(
+                "SELECT count(*) FROM procrastinate_workers "
+                "WHERE last_heartbeat > now() - make_interval(secs => %s)",
+                (WORKER_HEARTBEAT_MAX_AGE_SECONDS,),
+            ).fetchone()
+            return bool(row and row[0])
+    except psycopg.Error:
+        return False
+
+
+def _cmd_healthcheck(args: argparse.Namespace) -> int:
+    healthy = _check_app() if args.target == "app" else _check_worker()
+    return 0 if healthy else 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="digarta", description="DIGARTA administration")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    create = commands.add_parser("create-user", help="create a local user account")
+    create.add_argument("--username", required=True)
+    create.add_argument("--display-name")
+    create.add_argument("--email")
+    create.add_argument("--admin", action="store_true", help="grant the admin role")
+    create.add_argument(
+        "--password-stdin", action="store_true", help="read the password from standard input"
+    )
+    create.set_defaults(handler=_cmd_create_user)
+
+    serve = commands.add_parser("serve", help="apply migrations and run the API server")
+    serve.set_defaults(handler=_cmd_serve)
+
+    worker = commands.add_parser("worker", help="run the background workers")
+    worker.set_defaults(handler=_cmd_worker)
+
+    health = commands.add_parser("healthcheck", help="container health check (exit code)")
+    health.add_argument("target", choices=["app", "worker"])
+    health.set_defaults(handler=_cmd_healthcheck)
+
+    args = parser.parse_args(argv)
+    result: int = args.handler(args)
+    return result
 
 
 if __name__ == "__main__":
