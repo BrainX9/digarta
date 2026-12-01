@@ -12,4 +12,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Architecture Decision Records ADR-0001 to ADR-0009, accepted by the Product Owner on 2026-11-30.
 - Dependency licence review (`docs/licensing.md`).
 - Licence: AGPL-3.0-only.
+- Verified dependency baseline: Python 3.14 (`.python-version`), Node.js 26 LTS (`.nvmrc`), pnpm 12.23.0 and PostgreSQL 18 with pgvector 0.8.7. Version table with licences, release dates and OSV status; verification of OCR without Ghostscript and of Procrastinate with psycopg 3, SQLAlchemy and Alembic (#3).
 - Repository hygiene: `.gitignore`, `.dockerignore`, `.editorconfig`, Gitleaks configuration, issue and pull request templates, Claude Code project permissions.

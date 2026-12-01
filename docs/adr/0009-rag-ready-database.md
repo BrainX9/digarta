@@ -16,6 +16,10 @@ RAG is planned for a later milestone (M8). Switching database images or re-proce
 - Every chunk carries `owner_id`; retrieval goes exclusively through a repository function with a mandatory user filter (covered by IDOR tests). Retention and deletion cascade to chunks and embeddings. Embeddings via external providers follow the same privacy controls as AI analysis.
 - Index memory on the production NAS is measured before M8; fallback IVFFlat or exact search for small datasets.
 
+## Verification (2026-11-30, #3)
+
+The PostgreSQL major version is **18**, with the image `pgvector/pgvector:0.8.7-pg18-trixie` pinned by digest in [docs/licensing.md](../licensing.md#runtimes-and-base-images). PostgreSQL 19 is re-evaluated before v1.0.
+
 ## Consequences
 
 - No database migration of images later; marginally larger image.
