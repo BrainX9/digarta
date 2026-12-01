@@ -164,7 +164,7 @@ CI tools (2026-12-01). They run as separate containers pinned by digest (`ci/too
 | pip-audit | 2.10.1 | Apache-2.0 | uv group `security` |
 | zizmor | 1.33.1 | MIT | uv group `security` |
 
-GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-sh/setup-uv` 10.4.0 (MIT).
+GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-sh/setup-uv` 10.4.0 (MIT), `actions/upload-artifact` 7.0.2 (MIT), `actions/download-artifact` 8.0.2 (MIT), `actions/attest-build-provenance` 4.2.2 (MIT; release workflow). Images are built and merged with the `docker buildx` CLI preinstalled on the runners.
 
 ## Development tools (not distributed)
 

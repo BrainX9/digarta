@@ -54,3 +54,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Third-party actions pinned by commit SHA, tool images by digest (`ci/tools/`), least-privilege token permissions.
   - Dependabot for uv, Docker, Docker Compose and GitHub Actions with a 7-day cooldown.
 - Release scheme for the first public version `0.1.0` (Beta) documented in `docs/releasing.md`.
+- Release workflow (#12): a tag `vX.Y.Z` runs all CI gates, verifies the version, builds `linux/amd64` and `linux/arm64` on native runners, scans each digest with Trivy before tagging, publishes a multi-arch image to `ghcr.io/brainx9/digarta` with BuildKit SBOM and provenance plus a GitHub-signed build provenance attestation, and creates the GitHub release (pre-release during the beta) with notes from the CHANGELOG and SBOM files. Manual runs are dry runs.
+
+### Changed
+
+- `compose.yaml` requires `DIGARTA_VERSION` instead of defaulting to `latest`.
