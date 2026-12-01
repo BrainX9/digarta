@@ -89,6 +89,6 @@ Prepared for RAG (ADR-0009): `embedding_models`, `document_chunks`, `chunk_embed
 ## 7. Cross-cutting concerns
 
 - **Security:** see [SECURITY.md](SECURITY.md).
-- **Configuration:** environment variables for bootstrap (database URL, encryption key file); everything else in admin settings.
+- **Configuration:** environment variables with the prefix `DIGARTA_` for bootstrap (database URL, encryption key file); everything else in admin settings. Variables are listed in [backend/README.md](backend/README.md#configuration) and `.env.example`.
 - **Observability:** JSON logs without document content, `/healthz`, `/readyz`, job state visible in the UI.
 - **Internationalisation:** UI strings externalised from the start.

@@ -1,0 +1,45 @@
+import pytest
+from pydantic import ValidationError
+
+from digarta.core.config import Environment, Settings, get_settings
+
+URL = "postgresql+psycopg://user:s3cret@db/digarta"
+
+
+def test_reads_environment_with_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DIGARTA_DATABASE_URL", URL)
+    monkeypatch.setenv("DIGARTA_LOG_LEVEL", "debug")
+    monkeypatch.setenv("DIGARTA_TRUSTED_PROXIES", '["172.16.0.0/12"]')
+    settings = get_settings()
+    assert settings.database_url.get_secret_value() == URL
+    assert settings.log_level == "DEBUG"
+    assert settings.environment is Environment.PRODUCTION
+    assert settings.enable_api_docs is False
+    assert [str(n) for n in settings.trusted_proxies] == ["172.16.0.0/12"]
+
+
+def test_database_url_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DIGARTA_DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError, match="database_url"):
+        get_settings()
+
+
+def test_rejects_other_database_schemes() -> None:
+    with pytest.raises(ValidationError, match="postgresql\\+psycopg"):
+        Settings(database_url="sqlite:///x.db")
+
+
+def test_rejects_invalid_values() -> None:
+    with pytest.raises(ValidationError):
+        Settings(database_url=URL, log_level="LOUD")
+    with pytest.raises(ValidationError):
+        Settings(database_url=URL, readiness_timeout_seconds=0)
+
+
+def test_secret_is_masked_in_repr_and_errors() -> None:
+    settings = Settings(database_url=URL)
+    assert "s3cret" not in repr(settings)
+    assert "s3cret" not in str(settings.model_dump())
+    with pytest.raises(ValidationError) as excinfo:
+        Settings(database_url="mysql://user:s3cret@db/x")
+    assert "s3cret" not in str(excinfo.value)
