@@ -64,6 +64,35 @@ Coverage is a guide, not a goal: critical paths need meaningful assertions, not 
 5. Semgrep, Bandit, pip-audit, pnpm audit, Gitleaks
 6. Image build for amd64 and arm64 + Trivy (no unresolved critical/high findings without a documented exception approved by the PO)
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request (whatever its base branch), on pushes to `main` and nightly. Each job calls `scripts/checks.sh`, so a local run checks exactly the same:
+
+```bash
+scripts/checks.sh all        # or: lint | test | sast | audit | secrets | workflows | image
+```
+
+| Job (status check) | `checks.sh` | Content |
+|---|---|---|
+| Lint and types (backend) | `lint` | Ruff lint and format check, mypy (strict) |
+| Tests (backend) | `test` | pytest unit, API and integration tests (Testcontainers), coverage ≥ 85 % |
+| SAST (Bandit, Semgrep) | `sast` | Bandit on `backend/src`; Semgrep rulesets `p/python`, `p/dockerfile`, `p/github-actions` |
+| Dependency audit (pip-audit) | `audit` | Locked runtime dependencies with hashes |
+| Secret scan (Gitleaks) | `secrets` | Whole Git history, `.gitleaks.toml` |
+| Workflow audit (zizmor) | `workflows` | GitHub Actions security issues |
+| Image (amd64), Image (arm64) | `image` | Hadolint, build on native runners, smoke test (UID 10001, no Ghostscript/unpaper/pngquant), Trivy image and config scan |
+
+All of these are required status checks in the `protect-main` ruleset. Frontend gates (ESLint, Prettier, `tsc`, Vitest, `pnpm audit`) follow with the frontend.
+
+Supply chain rules for CI:
+- Third-party actions are pinned by commit SHA, tool images by digest (`ci/tools/*.Dockerfile`, a single `FROM` line that Dependabot keeps current). Prefer a pinned container over a marketplace action.
+- Workflows start with `permissions: {}` and grant each job only what it needs; checkout does not persist credentials.
+- Dependabot proposes updates weekly after a 7-day cooldown; security updates are not delayed.
+
+**Trivy exception rule.** A HIGH or CRITICAL finding blocks only when a fixed version exists (`--ignore-unfixed`). Findings without a fix (typically in Debian packages of the base image) cannot be resolved by the project; the nightly run lists them so they are picked up as soon as a fix is released. Any other exception needs a documented PO decision.
+
+Inline suppressions (`# nosec`, `# noqa`) need a comment with the reason on the same or the previous line.
+
 ## Independent quality assurance
 
 An independent QA environment exists outside the regular process. It is not part of development, CI/CD, pull requests or releases: no dependencies, no automatic deployment, no mandatory QA approval. Independent reviews are commissioned separately by the Product Owner; findings are documented and fed back as GitHub issues labelled `source:independent-qa`.

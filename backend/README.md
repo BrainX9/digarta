@@ -13,6 +13,8 @@ uv run pytest --cov                       # unit, API and integration tests (int
 uv run pytest -m "not integration"        # without Docker
 ```
 
+All CI gates (including security scans and the image check) run locally with `scripts/checks.sh all` from the repository root; see [TESTING.md](../TESTING.md#continuous-integration).
+
 Run the API locally against a PostgreSQL database:
 
 ```sh

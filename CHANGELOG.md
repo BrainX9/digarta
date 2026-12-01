@@ -44,3 +44,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `compose.yaml` (production) and `compose.dev.yaml` with exactly three services, a read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, resource limits, health checks and log rotation.
   - New commands `digarta serve` (migrations plus server) and `digarta healthcheck app|worker`.
   - Idle footprint measured at about 203 MiB RAM for the whole stack.
+
+#### Continuous integration
+
+- CI quality gates in GitHub Actions (#11):
+  - Lint and strict type checks, unit/API/integration tests with coverage, Bandit and Semgrep, pip-audit, Gitleaks over the whole history, zizmor for the workflows.
+  - Image build on native amd64 and arm64 runners with Hadolint, a smoke test and Trivy (image and Dockerfile). Only findings with an available fix block; a nightly run also lists unfixed ones.
+  - `scripts/checks.sh` runs the same checks locally.
+  - Third-party actions pinned by commit SHA, tool images by digest (`ci/tools/`), least-privilege token permissions.
+  - Dependabot for uv, Docker, Docker Compose and GitHub Actions with a 7-day cooldown.
+- Release scheme for the first public version `0.1.0` (Beta) documented in `docs/releasing.md`.

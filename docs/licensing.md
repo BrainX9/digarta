@@ -152,6 +152,20 @@ PostgreSQL (PostgreSQL License), pgvector (PostgreSQL License), Paperless-ngx (G
 
 uv 0.13.10 (Apache-2.0 OR MIT; builder stage only), hadolint (GPL-3.0; Dockerfile linter, run as a separate container), Trivy (Apache-2.0; image scanner).
 
+CI tools (2026-12-01). They run as separate containers pinned by digest (`ci/tools/*.Dockerfile`) or in the `security` dependency group of `backend/pyproject.toml`, and are never part of the image:
+
+| Tool | Version | Licence | How it runs |
+|---|---|---|---|
+| Trivy | 0.76.2 | Apache-2.0 | container (0.77.0 was one day old; skipped by the 7-day rule) |
+| Gitleaks | 8.30.1 | MIT | container |
+| hadolint | 2.15.1 | GPL-3.0 | container |
+| Semgrep CE | 1.187.0 | LGPL-2.1 (registry rules: Semgrep Rules License v1.0, which permits use on one's own code) | container |
+| Bandit | 1.9.4 | Apache-2.0 | uv group `security` |
+| pip-audit | 2.10.1 | Apache-2.0 | uv group `security` |
+| zizmor | 1.33.1 | MIT | uv group `security` |
+
+GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-sh/setup-uv` 10.4.0 (MIT).
+
 ## Development tools (not distributed)
 
 pytest, Ruff, mypy, Vitest, Playwright, ESLint, Prettier, Testcontainers, Bandit, pip-audit, Trivy, Gitleaks, OWASP ZAP (MIT/Apache-2.0/BSD), Semgrep CE (LGPL-2.1; registry rules have their own terms, used in CI only). Their licences do not affect the project licence.
