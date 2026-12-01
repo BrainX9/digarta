@@ -62,6 +62,16 @@ async def _create_user(settings: Settings, args: argparse.Namespace, password: s
         await engine.dispose()
 
 
+def _run_worker() -> int:
+    from digarta.core.logging import configure_logging
+    from digarta.jobs.worker import run_workers
+
+    settings = Settings()  # values come from the environment
+    configure_logging(settings.log_level)
+    asyncio.run(run_workers(settings))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="digarta", description="DIGARTA administration")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -73,8 +83,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     create.add_argument(
         "--password-stdin", action="store_true", help="read the password from standard input"
     )
+    commands.add_parser("worker", help="run the background workers (OCR, AI, export, maintenance)")
     args = parser.parse_args(argv)
 
+    if args.command == "worker":
+        return _run_worker()
     if not 1 <= len(args.username.strip()) <= 64:
         print("error: username must have 1 to 64 characters", file=sys.stderr)
         return 2
@@ -87,5 +100,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     return asyncio.run(_create_user(Settings(), args, password))  # settings from the environment
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     raise SystemExit(main())

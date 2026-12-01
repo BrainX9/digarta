@@ -17,6 +17,13 @@ NAMING_CONVENTION = {
 }
 
 
+def include_in_autogenerate(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    """Alembic filter: Procrastinate manages its own tables through its own revisions."""
+    return not (type_ == "table" and name is not None and name.startswith("procrastinate_"))
+
+
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
     type_annotation_map = {datetime: DateTime(timezone=True)}  # noqa: RUF012 - SQLAlchemy API

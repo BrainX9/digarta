@@ -15,6 +15,7 @@ dependencies = [
     "psycopg[binary,pool]==3.3.9",
     "alembic==1.20.1",
     "argon2-cffi==25.1.0",
+    "procrastinate==3.12.0",
 ]
 
 [project.scripts]
@@ -64,6 +65,7 @@ markers = ["integration: needs Docker (Testcontainers)"]
 [tool.coverage.run]
 branch = true
 source = ["digarta"]
+patch = ["subprocess"]  # also measure worker subprocesses started by tests
 
 [tool.coverage.report]
 fail_under = 85

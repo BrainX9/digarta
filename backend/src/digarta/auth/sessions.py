@@ -73,6 +73,15 @@ async def load_session(
     return record, user
 
 
+async def purge_expired_sessions(db: AsyncSession, *, now: datetime, settings: Settings) -> int:
+    """Delete sessions past their absolute or idle timeout; returns the number deleted."""
+    idle_cutoff = now - timedelta(minutes=settings.session_idle_minutes)
+    result = await db.execute(
+        delete(Session).where((Session.expires_at <= now) | (Session.last_seen_at <= idle_cutoff))
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
 async def delete_session_by_token(db: AsyncSession, token: str) -> None:
     await db.execute(delete(Session).where(Session.id == token_hash(token)))
 

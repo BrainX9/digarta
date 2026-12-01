@@ -71,5 +71,17 @@ async def register_failure(
             row.window_started_at = now
 
 
+async def purge_stale_throttles(db: AsyncSession, *, now: datetime, settings: Settings) -> int:
+    """Delete rows whose window has passed and that carry no active lock."""
+    window_cutoff = now - timedelta(minutes=settings.login_window_minutes)
+    result = await db.execute(
+        delete(LoginThrottle).where(
+            LoginThrottle.window_started_at <= window_cutoff,
+            (LoginThrottle.locked_until.is_(None)) | (LoginThrottle.locked_until <= now),
+        )
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
 async def reset(db: AsyncSession, throttle_key: ThrottleKey) -> None:
     await db.execute(delete(LoginThrottle).where(LoginThrottle.key == throttle_key.key))

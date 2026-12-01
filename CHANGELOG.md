@@ -33,3 +33,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Authenticator interface prepared for API keys and OIDC.
   - Audit events.
   - `digarta create-user` CLI for the admin bootstrap.
+- Job queue (#9):
+  - Procrastinate schema via Alembic (merge revision `0003`).
+  - `digarta worker` with an OCR loop (concurrency 1) and a general loop.
+  - LISTEN/NOTIFY instead of continuous polling.
+  - `defer_in_transaction()` for atomic enqueueing, and `with_timeout()` for hard task time limits.
+  - Periodic tasks: clean-up of expired sessions and throttling rows, recovery of stalled jobs, removal of old jobs.
