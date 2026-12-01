@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
+# subcommands, so a local run checks exactly what CI checks. See TESTING.md.
+#
+# Usage: scripts/checks.sh <lint|test|sast|audit|secrets|workflows|image|all>
+#
+# Needs uv and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BACKEND="$ROOT/backend"
+IMAGE_TAG="${DIGARTA_CHECK_IMAGE:-digarta:ci}"
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+
+# Image reference from the FROM line of ci/tools/<name>.Dockerfile.
+tool_image() {
+  sed -n 's/^FROM //p' "$ROOT/ci/tools/$1.Dockerfile"
+}
+
+check_lint() {
+  cd "$BACKEND"
+  uv run --frozen ruff check .
+  uv run --frozen ruff format --check .
+  uv run --frozen mypy src tests
+}
+
+check_test() {
+  cd "$BACKEND"
+  uv run --frozen pytest --cov --cov-report=term-missing
+}
+
+check_sast() {
+  cd "$BACKEND"
+  uv run --frozen --group security bandit --quiet --recursive src
+  docker run --rm --volume "$ROOT:/src:ro" --workdir /src "$(tool_image semgrep)" \
+    semgrep scan --metrics=off --error --quiet \
+    --config p/python --config p/dockerfile --config p/github-actions
+}
+
+check_audit() {
+  cd "$BACKEND"
+  local requirements="$WORKDIR/requirements.txt"
+  # Runtime dependencies exactly as locked, with hashes.
+  uv export --frozen --no-dev --no-emit-project --format requirements-txt \
+    --output-file "$requirements" --quiet
+  uv run --frozen --group security pip-audit --strict --require-hashes --disable-pip \
+    --requirement "$requirements"
+}
+
+check_secrets() {
+  # Whole history; the configuration lives in .gitleaks.toml.
+  docker run --rm --volume "$ROOT:/repo:ro" "$(tool_image gitleaks)" \
+    git /repo --config /repo/.gitleaks.toml --redact --no-banner
+}
+
+check_workflows() {
+  cd "$BACKEND"
+  uv run --frozen --group security zizmor --offline "$ROOT/.github/workflows"
+}
+
+check_image() {
+  cd "$ROOT"
+  docker run --rm --interactive --volume "$ROOT/.hadolint.yaml:/hadolint.yaml:ro" \
+    "$(tool_image hadolint)" hadolint --config /hadolint.yaml - < Dockerfile
+  docker build --pull --tag "$IMAGE_TAG" .
+
+  # Smoke test: non-root, no Ghostscript/unpaper/pngquant (ADR-0006), CLI starts.
+  docker run --rm --entrypoint sh "$IMAGE_TAG" -c '
+    set -e
+    test "$(id -u)" = 10001
+    for tool in gs unpaper pngquant; do
+      if command -v "$tool" >/dev/null; then echo "unexpected tool: $tool" >&2; exit 1; fi
+    done
+    command -v tesseract >/dev/null
+    digarta --help >/dev/null'
+
+  local trivy archive="$WORKDIR/image"
+  trivy="$(tool_image trivy)"
+  mkdir -m 755 "$archive"
+  docker save --output "$archive/image.tar" "$IMAGE_TAG"
+  chmod 644 "$archive/image.tar"
+  # Only findings with an available fix block; unfixed ones are reported nightly (TESTING.md).
+  docker run --rm --volume "$archive:/scan:ro" "$trivy" image --quiet \
+    --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+    --exit-code 1
+  if [[ "${CHECKS_REPORT_UNFIXED:-false}" == "true" ]]; then
+    # Nightly: list every HIGH/CRITICAL finding, including those without a fix (not blocking).
+    docker run --rm --volume "$archive:/scan:ro" "$trivy" image --quiet \
+      --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 0
+  fi
+  # ci/tools/*.Dockerfile only pin tool image versions for Dependabot; they are never built.
+  docker run --rm --volume "$ROOT:/src:ro" "$trivy" config --quiet \
+    --severity HIGH,CRITICAL --exit-code 1 --skip-dirs /src/ci/tools /src
+}
+
+main() {
+  local command="${1:-}"
+  case "$command" in
+    lint | test | sast | audit | secrets | workflows | image) "check_$command" ;;
+    all)
+      # One call per line: errexit is suspended inside functions chained with &&.
+      check_lint
+      check_test
+      check_sast
+      check_audit
+      check_secrets
+      check_workflows
+      check_image
+      ;;
+    *)
+      echo "usage: $0 <lint|test|sast|audit|secrets|workflows|image|all>" >&2
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"

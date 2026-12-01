@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
 
     # Server (``digarta serve``)
-    listen_host: str = "0.0.0.0"  # noqa: S104 - inside the container; publish via Compose
+    # Binding all interfaces is container-internal; Compose decides what is published.
+    listen_host: str = "0.0.0.0"  # noqa: S104  # nosec B104
     listen_port: int = Field(default=8000, ge=1, le=65535)
     auto_migrate: bool = True
 

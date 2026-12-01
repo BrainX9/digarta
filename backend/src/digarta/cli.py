@@ -146,7 +146,8 @@ def _check_app() -> bool:
     port = int(os.environ.get("DIGARTA_LISTEN_PORT", "8000"))
     url = f"http://127.0.0.1:{port}/healthz"
     try:
-        with urllib.request.urlopen(url, timeout=HEALTH_TIMEOUT_SECONDS) as response:
+        # Fixed http://127.0.0.1 URL with an integer port; no user-controlled scheme.
+        with urllib.request.urlopen(url, timeout=HEALTH_TIMEOUT_SECONDS) as response:  # nosec B310
             return bool(response.status == 200)
     except OSError:
         return False

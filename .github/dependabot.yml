@@ -1,0 +1,53 @@
+# Dependency updates. Every update PR runs the full CI (.github/workflows/ci.yml).
+# The cooldown delays version updates so that freshly published (possibly compromised)
+# releases are not proposed immediately; security updates are not delayed.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+    labels: [type:chore]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker
+    directories: [/, /ci/tools]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [type:chore, area:infra]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [type:chore, area:infra]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [type:chore, area:infra]
+    commit-message:
+      prefix: ci(deps)
+
+  # npm (frontend) is added with #8.

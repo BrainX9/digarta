@@ -43,6 +43,7 @@ The API is then available at `http://127.0.0.1:8030` (docs at `/docs`). See [doc
 | [docs/adr/](docs/adr/) | Architecture Decision Records |
 | [docs/licensing.md](docs/licensing.md) | Dependency licence review |
 | [docs/operations/](docs/operations/) | Docker Compose operation, resource measurements |
+| [docs/releasing.md](docs/releasing.md) | Version scheme and release steps |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Licence
