@@ -43,3 +43,12 @@ def test_secret_is_masked_in_repr_and_errors() -> None:
     with pytest.raises(ValidationError) as excinfo:
         Settings(database_url="mysql://user:s3cret@db/x")
     assert "s3cret" not in str(excinfo.value)
+
+
+def test_insecure_cookies_rejected_in_production() -> None:
+    with pytest.raises(ValidationError, match="cookie_secure"):
+        Settings(database_url=URL, cookie_secure=False)
+    settings = Settings(database_url=URL, cookie_secure=False, environment=Environment.DEVELOPMENT)
+    assert settings.cookie_secure is False
+    assert settings.session_idle_minutes == 120
+    assert settings.session_max_hours == 24

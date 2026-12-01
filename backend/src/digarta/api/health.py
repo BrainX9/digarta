@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from digarta.core.config import Settings
 from digarta.core.db import ping
+from digarta.core.deps import get_app_settings
 
 router = APIRouter(tags=["health"])
 log = structlog.get_logger(__name__)
@@ -22,11 +23,6 @@ class HealthStatus(BaseModel):
 def get_engine(request: Request) -> AsyncEngine:
     engine: AsyncEngine = request.app.state.engine
     return engine
-
-
-def get_app_settings(request: Request) -> Settings:
-    settings: Settings = request.app.state.settings
-    return settings
 
 
 @router.get("/healthz", response_model=HealthStatus)

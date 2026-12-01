@@ -50,6 +50,30 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_TRUSTED_PROXIES` | `[]` | JSON list of networks whose `X-Forwarded-*` headers are trusted (used from #7 on) |
 | `DIGARTA_ENABLE_API_DOCS` | `false` | Serve `/docs`, `/redoc` and `/openapi.json` |
 | `DIGARTA_READINESS_TIMEOUT_SECONDS` | `2.0` | Timeout of the database check in `/readyz` |
+| `DIGARTA_SESSION_IDLE_MINUTES` | `120` | Session ends after this much inactivity |
+| `DIGARTA_SESSION_MAX_HOURS` | `24` | Absolute session lifetime |
+| `DIGARTA_COOKIE_SECURE` | `true` | `false` only for local development over plain HTTP (rejected in `production`); cookies then lose the `__Host-` prefix |
+| `DIGARTA_LOGIN_MAX_FAILURES_PER_USER` | `5` | Failed logins per username within the window before a temporary lock |
+| `DIGARTA_LOGIN_MAX_FAILURES_PER_IP` | `20` | Failed logins per client IP within the window before a temporary lock |
+| `DIGARTA_LOGIN_WINDOW_MINUTES` | `15` | Counting window for failed logins |
+| `DIGARTA_LOGIN_LOCKOUT_MINUTES` | `15` | Duration of a lock |
+
+## Authentication
+
+Session-based (ADR-0004): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`. After login, the frontend reads the CSRF cookie (`__Host-digarta_csrf`, or `digarta_csrf` with insecure cookies) and sends its value in the `X-CSRF-Token` header with every POST, PUT, PATCH and DELETE request.
+
+Protected endpoints use the `CurrentPrincipal` or `AdminPrincipal` dependency (`digarta.auth.dependencies`). Object access goes through `digarta.auth.permissions.ensure_owner()`, which has no admin bypass.
+
+### Creating the first administrator
+
+There is no default account and no default password. Create the first admin with the CLI (inside the `app` container once the Docker setup from #10 exists):
+
+```sh
+uv run digarta create-user --username <name> --admin            # prompts for the password twice
+printf '%s\n' "$PASSWORD" | uv run digarta create-user --username <name> --password-stdin
+```
+
+Passwords need 12 to 256 characters.
 
 ## Health endpoints
 

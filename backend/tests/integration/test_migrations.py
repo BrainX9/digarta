@@ -14,7 +14,7 @@ from tests.integration.conftest import alembic_config
 
 pytestmark = pytest.mark.integration
 
-APP_TABLES = {"users", "audit_log"}
+APP_TABLES = {"users", "audit_log", "sessions", "login_throttle"}
 
 
 def _tables(connection: Connection) -> set[str]:

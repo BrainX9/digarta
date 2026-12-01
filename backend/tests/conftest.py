@@ -1,7 +1,9 @@
 from collections.abc import Iterator
 
 import pytest
+from argon2 import PasswordHasher
 
+from digarta.auth import passwords
 from digarta.core.config import Environment, Settings, get_settings
 
 TEST_DATABASE_URL = "postgresql+psycopg://test:test@localhost:1/test"
@@ -21,3 +23,15 @@ def _clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+FAST_HASHER = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Cheap Argon2id parameters for tests; production defaults are tested separately."""
+    monkeypatch.setattr(passwords, "_hasher", FAST_HASHER)
+    passwords._dummy_hash.cache_clear()
+    yield
+    passwords._dummy_hash.cache_clear()

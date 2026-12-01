@@ -5,7 +5,7 @@ from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     enable_api_docs: bool = False
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
+    # Sessions and login protection (ADR-0004)
+    session_idle_minutes: int = Field(default=120, ge=5, le=24 * 60)
+    session_max_hours: int = Field(default=24, ge=1, le=24 * 30)
+    cookie_secure: bool = True
+    login_max_failures_per_user: int = Field(default=5, ge=1, le=100)
+    login_max_failures_per_ip: int = Field(default=20, ge=1, le=1000)
+    login_window_minutes: int = Field(default=15, ge=1, le=24 * 60)
+    login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
     @field_validator("database_url")
     @classmethod
     def _require_postgres_psycopg(cls, value: SecretStr) -> SecretStr:
@@ -40,6 +49,13 @@ class Settings(BaseSettings):
             msg = "must use the postgresql+psycopg:// scheme"
             raise ValueError(msg)
         return value
+
+    @model_validator(mode="after")
+    def _secure_cookies_in_production(self) -> Settings:
+        if self.environment is Environment.PRODUCTION and not self.cookie_secure:
+            msg = "cookie_secure must be true in production"
+            raise ValueError(msg)
+        return self
 
     @field_validator("log_level", mode="before")
     @classmethod

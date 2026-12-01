@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from digarta import __version__
 from digarta.api import health
+from digarta.api.v1 import auth as auth_api
 from digarta.core.config import Settings, get_settings
 from digarta.core.db import create_engine, create_session_factory
 from digarta.core.logging import RequestLoggingMiddleware, configure_logging
@@ -38,4 +39,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.add_middleware(RequestLoggingMiddleware)
     app.include_router(health.router)
+    app.include_router(auth_api.router)
     return app

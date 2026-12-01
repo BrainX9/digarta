@@ -24,3 +24,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `users` table with a case-insensitive unique username and a role column.
   - Append-only `audit_log` with allowlisted details.
   - Session dependency.
+- Local authentication (#7):
+  - Argon2id password hashing with rehash on login.
+  - Server-side sessions with a hashed token, `__Host-` cookies, rotation, 2 h idle and 24 h absolute timeout.
+  - Per-session CSRF token.
+  - Temporary login throttling per username and per IP.
+  - Roles `user` and `admin` (admins have no implicit access to other users' objects).
+  - Authenticator interface prepared for API keys and OIDC.
+  - Audit events.
+  - `digarta create-user` CLI for the admin bootstrap.
