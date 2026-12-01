@@ -10,6 +10,8 @@ on:
     # Nightly: new CVEs in dependencies and the image show up without a pull request.
     - cron: "17 3 * * *"
   workflow_dispatch:
+  # Called by release.yml, so nothing is published without passing all gates.
+  workflow_call:
 
 permissions: {}
 

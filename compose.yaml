@@ -48,7 +48,7 @@ services:
 
   app:
     <<: *hardening
-    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:?set DIGARTA_VERSION in .env, e.g. 0.1.0}
     command: ["serve"]
     environment:
       <<: *app-environment
@@ -71,7 +71,7 @@ services:
 
   worker:
     <<: *hardening
-    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:?set DIGARTA_VERSION in .env, e.g. 0.1.0}
     command: ["worker"]
     environment:
       <<: *app-environment

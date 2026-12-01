@@ -1,0 +1,212 @@
+# Release: multi-arch image to GHCR with SBOM and provenance (docs/releasing.md).
+# A tag vX.Y.Z publishes the image and a GitHub release. A manual run (workflow_dispatch) is a
+# dry run: the same pipeline, but only the image tag dryrun-<run number> and no GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/brainx9/digarta
+  # Beta phase: GitHub pre-release, title suffix "Beta", no `latest` tag. Ending it is a PO decision.
+  BETA: "true"
+
+jobs:
+  ci:
+    name: Quality gates
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  verify:
+    name: Verify version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tags: ${{ steps.plan.outputs.tags }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      title: ${{ steps.plan.outputs.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Tag must match pyproject.toml, __init__.py and a CHANGELOG section.
+      - id: plan
+        run: scripts/release.sh plan
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: [ci, verify]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+      # The docker-container driver supports attestations and push by digest.
+      - run: docker buildx create --use --name release --driver docker-container
+      - name: Build and push by digest (untagged)
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          docker buildx build . --pull \
+            --platform "linux/$ARCH" \
+            --build-arg "VERSION=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --provenance=mode=max --sbom=true \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file metadata.json
+          mkdir -p digests
+          jq -r '."containerimage.digest"' metadata.json > "digests/$ARCH"
+          echo "digest: $(cat "digests/$ARCH")"
+      - name: Trivy scan of the pushed digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        run: |
+          trivy="$(sed -n 's/^FROM //p' ci/tools/trivy.Dockerfile)"
+          # Same rule as CI: only findings with an available fix block (TESTING.md).
+          docker run --rm --env TRIVY_USERNAME --env TRIVY_PASSWORD "$trivy" image --quiet \
+            --platform "linux/$ARCH" --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 "$IMAGE@$(cat "digests/$ARCH")"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/${{ matrix.arch }}
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish multi-arch image
+    needs: [verify, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.index.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+      - name: Create index and tags
+        id: index
+        env:
+          TAGS: ${{ needs.verify.outputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do args+=(--tag "$IMAGE:$tag"); done
+          docker buildx imagetools create "${args[@]}" \
+            "$IMAGE@$(cat digests/amd64)" "$IMAGE@$(cat digests/arm64)"
+          first="${TAGS%% *}"
+          digest="$(docker buildx imagetools inspect "$IMAGE:$first" --format '{{json .Manifest}}' | jq -r .digest)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "index: $IMAGE@$digest (tags: $TAGS)"
+      - name: Check platforms, SBOM and provenance
+        env:
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: |
+          ref="$IMAGE@$DIGEST"
+          platforms="$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' \
+            | jq -r '[.manifests[].platform | select(.os == "linux") | .architecture] | sort | join(",")')"
+          test "$platforms" = "amd64,arm64" || { echo "unexpected platforms: $platforms" >&2; exit 1; }
+          mkdir -p sbom
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "$ref" \
+              --format "{{ json (index .SBOM \"linux/$arch\").SPDX }}" > "sbom/digarta-linux-$arch.spdx.json"
+            jq -e '.spdxVersion' "sbom/digarta-linux-$arch.spdx.json" > /dev/null
+            docker buildx imagetools inspect "$ref" \
+              --format "{{ json (index .Provenance \"linux/$arch\").SLSA }}" \
+              | jq -e 'type == "object" and length > 0' > /dev/null
+          done
+          echo "platforms: $platforms; SBOM and provenance present"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+      - name: Verify the GitHub attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: needs.verify.outputs.dry_run == 'false'
+    needs: [verify, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TITLE: ${{ needs.verify.outputs.title }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          {
+            scripts/release.sh notes "$VERSION"
+            printf '\n## Image\n\n```sh\ndocker pull %s:%s\n```\n\n' "$IMAGE" "$VERSION"
+            printf 'Multi-arch index (linux/amd64, linux/arm64): `%s@%s`\n\n' "$IMAGE" "$DIGEST"
+            printf 'Verify the build provenance:\n\n```sh\ngh attestation verify oci://%s:%s --repo %s\n```\n' \
+              "$IMAGE" "$VERSION" "$GITHUB_REPOSITORY"
+          } > notes.md
+          prerelease=()
+          [[ "$BETA" == "true" ]] && prerelease=(--prerelease --latest=false)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE" \
+            --notes-file notes.md "${prerelease[@]}" sbom/*.spdx.json
