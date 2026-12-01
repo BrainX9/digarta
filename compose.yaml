@@ -1,0 +1,95 @@
+# DIGARTA production stack: exactly three services (ADR-0006).
+# Configuration comes from .env (see .env.example and docs/operations/docker.md).
+name: digarta
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app-environment: &app-environment
+  DIGARTA_DATABASE_URL: postgresql+psycopg://digarta:${DIGARTA_DB_PASSWORD:?set DIGARTA_DB_PASSWORD in .env}@db:5432/digarta
+  DIGARTA_ENVIRONMENT: ${DIGARTA_ENVIRONMENT:-production}
+  DIGARTA_LOG_LEVEL: ${DIGARTA_LOG_LEVEL:-INFO}
+  DIGARTA_TRUSTED_PROXIES: ${DIGARTA_TRUSTED_PROXIES:-[]}
+  DIGARTA_COOKIE_SECURE: ${DIGARTA_COOKIE_SECURE:-true}
+  DIGARTA_ENABLE_API_DOCS: ${DIGARTA_ENABLE_API_DOCS:-false}
+  DIGARTA_WORKER_CONCURRENCY: ${DIGARTA_WORKER_CONCURRENCY:-2}
+  DIGARTA_AUTO_MIGRATE: ${DIGARTA_AUTO_MIGRATE:-true}
+
+services:
+  db:
+    <<: *hardening
+    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+    user: "999:999" # postgres; no root, no chown at start-up
+    environment:
+      POSTGRES_USER: digarta
+      POSTGRES_DB: digarta
+      POSTGRES_PASSWORD: ${DIGARTA_DB_PASSWORD:?set DIGARTA_DB_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "digarta", "-d", "digarta"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+    shm_size: 128m
+
+  app:
+    <<: *hardening
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
+    command: ["serve"]
+    environment:
+      <<: *app-environment
+    ports:
+      - "${DIGARTA_PORT:-8030}:8000"
+    tmpfs:
+      - /tmp
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "digarta", "healthcheck", "app"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 100
+
+  worker:
+    <<: *hardening
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
+    command: ["worker"]
+    environment:
+      <<: *app-environment
+    tmpfs:
+      - /tmp
+    depends_on:
+      app:
+        condition: service_healthy # app applies the migrations first
+    healthcheck:
+      test: ["CMD", "digarta", "healthcheck", "worker"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 30s
+    mem_limit: 1g # reserve for OCR (M3)
+    cpus: 1.5
+    pids_limit: 200
+
+volumes:
+  db:

@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     login_window_minutes: int = Field(default=15, ge=1, le=24 * 60)
     login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
 
+    # Server (``digarta serve``)
+    listen_host: str = "0.0.0.0"  # noqa: S104 - inside the container; publish via Compose
+    listen_port: int = Field(default=8000, ge=1, le=65535)
+    auto_migrate: bool = True
+
     # Background worker (ADR-0002)
     worker_concurrency: int = Field(default=2, ge=1, le=16)
     job_retention_days: int = Field(default=7, ge=1, le=365)

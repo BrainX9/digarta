@@ -1,0 +1,22 @@
+# Development overrides: build locally, plain HTTP on localhost, API docs on.
+# Usage: docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+services:
+  app:
+    image: digarta:dev
+    build:
+      context: .
+      args:
+        VERSION: dev
+    environment:
+      DIGARTA_ENVIRONMENT: development
+      DIGARTA_COOKIE_SECURE: "false"
+      DIGARTA_ENABLE_API_DOCS: "true"
+      DIGARTA_LOG_LEVEL: ${DIGARTA_LOG_LEVEL:-DEBUG}
+    ports: !override
+      - "127.0.0.1:${DIGARTA_PORT:-8030}:8000"
+
+  worker:
+    image: digarta:dev
+    environment:
+      DIGARTA_ENVIRONMENT: development
+      DIGARTA_COOKIE_SECURE: "false"

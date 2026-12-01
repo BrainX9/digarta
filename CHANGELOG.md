@@ -39,3 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - LISTEN/NOTIFY instead of continuous polling.
   - `defer_in_transaction()` for atomic enqueueing, and `with_timeout()` for hard task time limits.
   - Periodic tasks: clean-up of expired sessions and throttling rows, recovery of stalled jobs, removal of old jobs.
+- Docker image and Compose stack (#10):
+  - One multi-stage image for `app` and `worker`: non-root, Tesseract deu/eng, no Ghostscript/unpaper/pngquant/pip.
+  - `compose.yaml` (production) and `compose.dev.yaml` with exactly three services, a read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, resource limits, health checks and log rotation.
+  - New commands `digarta serve` (migrations plus server) and `digarta healthcheck app|worker`.
+  - Idle footprint measured at about 203 MiB RAM for the whole stack.
