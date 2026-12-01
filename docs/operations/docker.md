@@ -47,6 +47,7 @@ To run migrations manually instead (not recommended), set `DIGARTA_AUTO_MIGRATE=
 
 ```sh
 export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)   # or use a .env file
+export DIGARTA_VERSION=dev   # required by compose.yaml; the dev override builds digarta:dev anyway
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
