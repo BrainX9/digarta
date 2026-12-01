@@ -31,6 +31,15 @@ Procrastinate 3.12.0 passed the verification with psycopg 3.3.9, SQLAlchemy 2.1.
 
 Implementation consequences: delivery is at least once, so tasks must be idempotent. Hard timeouts are implemented by the tasks. Procrastinate revisions cannot be downgraded. Details are in [docs/licensing.md](../licensing.md#verification-results).
 
+## Implementation (2026-12-01, #9)
+
+- **Schema:** Procrastinate's bundled Alembic revisions (`version_locations`) are joined to the app history by merge revision `0003`, so there is a single head. They cannot be downgraded. After Procrastinate upgrades that bring new revisions, a new merge revision is needed (guarded by a test).
+- **Worker:** `digarta worker` runs two loops in one process: `ocr` with concurrency 1, and `ai`/`export`/`maintenance` with configurable concurrency. Both stop together on SIGTERM/SIGINT. The workers use LISTEN/NOTIFY, with polling every 30 s and a heartbeat every 10 s as a safety net.
+- **Atomic enqueue:** `defer_in_transaction()` uses the SQLAlchemy session's connection.
+- **Recovery:** the periodic `recover_stalled_jobs` re-queues jobs of workers without a heartbeat for 60 s. The SIGKILL test shows the job completes and its side effect happens exactly once.
+- **Maintenance:** sessions and throttling clean-up; finished jobs are removed after the retention period.
+- **Retries:** `RetryStrategy.max_attempts` counts retries, not attempts.
+
 ## Alternatives considered
 
 - Celery + Valkey (Redis transport): mature, but an extra container and a second state store requiring an outbox pattern. Remains the documented fallback.

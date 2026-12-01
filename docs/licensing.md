@@ -49,7 +49,7 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | SQLAlchemy | 2.1.9 | 2026-11-16 | MIT | async via psycopg |
 | alembic | 1.20.1 | 2026-10-22 | MIT | |
 | psycopg (`binary`, `pool`) | 3.3.9 | 2026-11-12 | LGPL-3.0-only | |
-| procrastinate | 3.12.0 | 2026-11-19 | MIT | |
+| procrastinate | 3.12.0 | 2026-11-19 | MIT | brings attrs (MIT), croniter (MIT), python-dateutil (BSD-3-Clause), asgiref (BSD-3-Clause) |
 | pypdf | 7.2.0 | 2026-11-26 | BSD-3-Clause | |
 | ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | |
 | pikepdf | 10.18.3 | 2026-11-26 | MPL-2.0 | OCRmyPDF dependency |

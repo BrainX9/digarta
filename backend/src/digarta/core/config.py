@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     login_window_minutes: int = Field(default=15, ge=1, le=24 * 60)
     login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
 
+    # Background worker (ADR-0002)
+    worker_concurrency: int = Field(default=2, ge=1, le=16)
+    job_retention_days: int = Field(default=7, ge=1, le=365)
+
     @field_validator("database_url")
     @classmethod
     def _require_postgres_psycopg(cls, value: SecretStr) -> SecretStr:
