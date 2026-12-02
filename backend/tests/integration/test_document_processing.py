@@ -446,7 +446,9 @@ async def test_ocr_result_and_pdf_are_kept(
 
     document_id = await _upload(web, session_factory)
 
-    async def fake_extract(_source: Path, work_dir: Path, _settings: Any) -> Extraction:
+    async def fake_extract(
+        _source: Path, work_dir: Path, _settings: Any, **_options: Any
+    ) -> Extraction:
         ocr_pdf = work_dir / "ocr.pdf"
         ocr_pdf.write_bytes(b"%PDF-1.7 synthetic OCR output")
         return Extraction(
@@ -510,21 +512,6 @@ async def test_broken_pdf_fails_with_a_clear_code(
         "ocr",
         "pdf_invalid",
     )
-
-
-async def test_emails_skip_text_extraction_for_now(
-    web: TestClient, session_factory: Factory, engine: AsyncEngine
-) -> None:
-    from tests.integration.test_upload_api import EML
-
-    await _signed_in(web, session_factory)
-    response = web.post(
-        UPLOAD, files={"file": ("mail.eml", EML, "message/rfc822")}, headers=_csrf(web)
-    )
-    document_id = uuid.UUID(response.json()["id"])
-    await _drain()
-    assert (await _document(session_factory, document_id)).state == "READY_FOR_ANALYSIS"
-    assert await _texts(engine, document_id) == []
 
 
 async def test_texts_are_deleted_with_the_document(

@@ -1,6 +1,5 @@
 """Accepting an upload: limits, type detection, write-once storage, duplicate detection."""
 
-import unicodedata
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -16,6 +15,7 @@ from digarta.auth.principal import Principal
 from digarta.core.config import Settings
 from digarta.documents.service import start_processing
 from digarta.ingestion.detect import HEAD_BYTES, UnsupportedFileTypeError, detect_kind
+from digarta.ingestion.filenames import sanitize_filename
 from digarta.ingestion.models import Document, DocumentState, UploadSource
 from digarta.ingestion.multipart import FileUpload, MalformedUploadError
 from digarta.ingestion.throttle import register_attempt
@@ -30,7 +30,6 @@ from digarta.storage.layout import StorageLayout
 MIB: Final = 1024 * 1024
 # Allowance for multipart boundaries and part headers when checking Content-Length.
 MULTIPART_OVERHEAD: Final = 64 * 1024
-MAX_FILENAME_LENGTH: Final = 255
 
 
 class RejectReason(StrEnum):
@@ -46,19 +45,6 @@ class UploadRejectedError(Exception):
         super().__init__(reason.value)
         self.reason = reason
         self.document_id = document_id  # the existing document for duplicates
-
-
-def sanitize_filename(name: str | None) -> str | None:
-    """Display name only: base name, NFC, no control or format characters, bounded length."""
-    if name is None:
-        return None
-    base = name.replace("\\", "/").rsplit("/", 1)[-1]
-    cleaned = "".join(
-        c for c in unicodedata.normalize("NFC", base) if not unicodedata.category(c).startswith("C")
-    ).strip()
-    if cleaned in {"", ".", ".."}:
-        return None
-    return cleaned[:MAX_FILENAME_LENGTH]
 
 
 async def _split_head(chunks: AsyncIterator[bytes]) -> tuple[bytes, AsyncIterator[bytes]]:

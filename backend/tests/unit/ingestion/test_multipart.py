@@ -5,8 +5,9 @@ from collections.abc import AsyncIterator
 import pytest
 
 from digarta.ingestion.detect import HEAD_BYTES
+from digarta.ingestion.filenames import sanitize_filename
 from digarta.ingestion.multipart import FileUpload, MalformedUploadError, _Headers, boundary_of
-from digarta.ingestion.upload import _split_head, sanitize_filename
+from digarta.ingestion.upload import _split_head
 
 BOUNDARY = "----digartaTestBoundary7"
 CONTENT_TYPE = f"multipart/form-data; boundary={BOUNDARY}"

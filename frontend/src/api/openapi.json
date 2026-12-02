@@ -92,6 +92,85 @@
         "title": "ApiKeyStatus",
         "type": "string"
       },
+      "AttachmentConflict": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "AttachmentConflict",
+        "type": "object"
+      },
+      "AttachmentInfo": {
+        "properties": {
+          "child_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Child Document Id"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "supported": {
+            "description": "Only PDF attachments can become documents (ADR-0010)",
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "position",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "supported",
+          "child_document_id"
+        ],
+        "title": "AttachmentInfo",
+        "type": "object"
+      },
       "CreateApiKeyRequest": {
         "properties": {
           "expires_in_days": {
@@ -287,6 +366,18 @@
           "kind": {
             "$ref": "#/components/schemas/FileKind"
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -398,7 +489,9 @@
           "processing_resource_limit",
           "pdf_encrypted",
           "pdf_invalid",
-          "too_many_pages"
+          "too_many_pages",
+          "email_invalid",
+          "email_too_complex"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -516,7 +609,8 @@
       "UploadSource": {
         "enum": [
           "web",
-          "api"
+          "api",
+          "email"
         ],
         "title": "UploadSource",
         "type": "string"
@@ -976,6 +1070,124 @@
           }
         },
         "summary": "Get Own Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/attachments": {
+      "get": {
+        "operationId": "list_email_attachments_api_v1_documents__document_id__attachments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentInfo"
+                  },
+                  "title": "Response List Email Attachments Api V1 Documents  Document Id  Attachments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document or not an e-mail"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Email Attachments",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/attachments/{position}/import": {
+      "post": {
+        "description": "Take a PDF attachment over as a separate document; its processing starts at once.",
+        "operationId": "import_email_attachment_api_v1_documents__document_id__attachments__position__import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Position",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document or attachment"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentConflict"
+                }
+              }
+            },
+            "description": "not_ready, unsupported, unavailable, already_imported or duplicate"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Email Attachment",
         "tags": [
           "documents"
         ]

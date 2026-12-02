@@ -5,9 +5,9 @@ from datetime import datetime
 from typing import Annotated, Any, Final
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from digarta.auth.dependencies import (
     AppSettings,
@@ -19,6 +19,7 @@ from digarta.auth.dependencies import (
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
 from digarta.documents.state import ErrorCode, Stage
+from digarta.ingestion import attachments
 from digarta.ingestion.models import Document, DocumentState, UploadSource
 from digarta.ingestion.queries import MAX_PAGE_SIZE, get_document, list_documents
 from digarta.ingestion.throttle import UploadThrottledError
@@ -154,6 +155,7 @@ class DocumentInfo(BaseModel):
     updated_at: datetime
     failed_stage: Stage | None = None
     error_code: ErrorCode | None = None
+    parent_id: uuid.UUID | None = None
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -169,6 +171,7 @@ class DocumentInfo(BaseModel):
             updated_at=document.updated_at,
             failed_stage=Stage(document.failed_stage) if document.failed_stage else None,
             error_code=ErrorCode(document.error_code) if document.error_code else None,
+            parent_id=document.parent_id,
         )
 
 
@@ -197,3 +200,87 @@ async def get_own_document(
         return DocumentInfo.of(await get_document(db, principal, document_id))
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+
+
+class AttachmentInfo(BaseModel):
+    position: int
+    filename: str | None
+    content_type: str
+    size_bytes: int
+    supported: bool = Field(description="Only PDF attachments can become documents (ADR-0010)")
+    child_document_id: uuid.UUID | None
+
+
+class AttachmentConflict(BaseModel):
+    detail: str
+    document_id: uuid.UUID | None = None
+
+
+@router.get(
+    "/{document_id}/attachments",
+    response_model=list[AttachmentInfo],
+    responses={404: {"description": "Unknown document or not an e-mail"}},
+)
+async def list_email_attachments(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> list[AttachmentInfo]:
+    try:
+        rows = await attachments.list_attachments(db, principal, document_id)
+    except ObjectNotFoundError, attachments.AttachmentError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    return [
+        AttachmentInfo(
+            position=row.position,
+            filename=row.filename,
+            content_type=row.content_type,
+            size_bytes=row.size_bytes,
+            supported=row.supported,
+            child_document_id=row.child_document_id,
+        )
+        for row in rows
+    ]
+
+
+@router.post(
+    "/{document_id}/attachments/{position}/import",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DocumentInfo,
+    responses={
+        404: {"description": "Unknown document or attachment"},
+        409: {
+            "model": AttachmentConflict,
+            "description": "not_ready, unsupported, unavailable, already_imported or duplicate",
+        },
+    },
+)
+async def import_email_attachment(
+    document_id: uuid.UUID,
+    position: Annotated[int, Path(ge=1, le=10_000)],
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> DocumentInfo | JSONResponse:
+    """Take a PDF attachment over as a separate document; its processing starts at once."""
+    try:
+        child = await attachments.import_attachment(
+            db,
+            principal,
+            document_id,
+            position,
+            layout=StorageLayout(settings.data_dir),
+            settings=settings,
+            now=now,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except attachments.AttachmentError as exc:
+        if exc.reason == "not_found":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "attachment not found") from None
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content=AttachmentConflict(detail=exc.reason, document_id=exc.document_id).model_dump(
+                mode="json"
+            ),
+        )
+    return DocumentInfo.of(child)

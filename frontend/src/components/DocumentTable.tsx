@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { DocumentInfo } from "@/api/client";
 import { useDocuments } from "@/api/queries";
+import { EmailAttachments } from "@/components/EmailAttachments";
 import { StateBadge } from "@/components/StateBadge";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format";
@@ -43,36 +46,7 @@ export function DocumentTable() {
           </thead>
           <tbody>
             {items.map((document) => (
-              <tr key={document.id} className="border-b border-slate-100">
-                <td className="max-w-xs truncate py-3 pr-4 text-slate-900">
-                  {document.filename ?? (
-                    <span className="text-slate-500 italic">{t("documents.list.untitled")}</span>
-                  )}
-                </td>
-                <td className="py-3 pr-4">{t(`documents.list.kinds.${document.kind}`)}</td>
-                <td className="py-3 pr-4 whitespace-nowrap">
-                  {formatBytes(document.size_bytes, i18n.language)}
-                </td>
-                <td className="py-3 pr-4 whitespace-nowrap">
-                  {dateTime.format(new Date(document.created_at))}
-                </td>
-                <td className="py-3 pr-4">{t(`documents.list.sources.${document.source}`)}</td>
-                <td className="py-3">
-                  <StateBadge state={document.state} />
-                  {document.state === "FAILED" && document.error_code && (
-                    <p className="mt-1 max-w-xs text-xs text-red-800">
-                      {t(`documents.errors.${document.error_code}`)}
-                      {document.failed_stage && (
-                        <span className="block text-slate-600">
-                          {t("documents.failedStage", {
-                            stage: t(`documents.stages.${document.failed_stage}`),
-                          })}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </td>
-              </tr>
+              <DocumentRow key={document.id} document={document} dateTime={dateTime} />
             ))}
           </tbody>
         </table>
@@ -86,6 +60,86 @@ export function DocumentTable() {
         >
           {t("documents.list.loadMore")}
         </Button>
+      )}
+    </>
+  );
+}
+
+// Attachments are known once the e-mail has been processed (same rule as the backend).
+const ATTACHMENTS_UNKNOWN = new Set<DocumentInfo["state"]>([
+  "RECEIVED",
+  "OCR_PENDING",
+  "OCR_PROCESSING",
+  "FAILED",
+  "DISCARDED",
+]);
+
+function DocumentRow({
+  document,
+  dateTime,
+}: {
+  document: DocumentInfo;
+  dateTime: Intl.DateTimeFormat;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const hasAttachments = document.kind === "eml" && !ATTACHMENTS_UNKNOWN.has(document.state);
+  return (
+    <>
+      <tr className="border-b border-slate-100">
+        <td className="max-w-xs py-3 pr-4 text-slate-900">
+          <span className="block truncate">
+            {document.filename ?? (
+              <span className="text-slate-500 italic">{t("documents.list.untitled")}</span>
+            )}
+          </span>
+          {document.parent_id && (
+            <span className="block text-xs text-slate-600">{t("documents.list.fromEmail")}</span>
+          )}
+          {hasAttachments && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-1 -ml-3"
+              aria-expanded={open}
+              onClick={() => {
+                setOpen(!open);
+              }}
+            >
+              {t(open ? "documents.attachments.hide" : "documents.attachments.show")}
+            </Button>
+          )}
+        </td>
+        <td className="py-3 pr-4">{t(`documents.list.kinds.${document.kind}`)}</td>
+        <td className="py-3 pr-4 whitespace-nowrap">
+          {formatBytes(document.size_bytes, i18n.language)}
+        </td>
+        <td className="py-3 pr-4 whitespace-nowrap">
+          {dateTime.format(new Date(document.created_at))}
+        </td>
+        <td className="py-3 pr-4">{t(`documents.list.sources.${document.source}`)}</td>
+        <td className="py-3">
+          <StateBadge state={document.state} />
+          {document.state === "FAILED" && document.error_code && (
+            <p className="mt-1 max-w-xs text-xs text-red-800">
+              {t(`documents.errors.${document.error_code}`)}
+              {document.failed_stage && (
+                <span className="block text-slate-600">
+                  {t("documents.failedStage", {
+                    stage: t(`documents.stages.${document.failed_stage}`),
+                  })}
+                </span>
+              )}
+            </p>
+          )}
+        </td>
+      </tr>
+      {open && (
+        <tr className="border-b border-slate-100 bg-slate-50">
+          <td colSpan={6} className="px-4 py-3">
+            <EmailAttachments documentId={document.id} />
+          </td>
+        </tr>
       )}
     </>
   );

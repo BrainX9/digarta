@@ -73,6 +73,7 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_OCR_MEMORY_MB` | `768` | Address-space limit of the extraction subprocess and each Tesseract child |
 | `DIGARTA_OCR_MAX_PROCESSES` | `256` | Process limit of the extraction subprocess (`RLIMIT_NPROC`) |
 | `DIGARTA_OCR_MAX_PAGES` | `500` | Larger PDFs fail with `too_many_pages` |
+| `DIGARTA_BODY_FONT` | `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` | TrueType font for the generated e-mail body PDF; without it, characters outside Latin-1 become `?` |
 | `DIGARTA_LISTEN_HOST` / `DIGARTA_LISTEN_PORT` | `0.0.0.0` / `8000` | Bind address of `digarta serve` inside the container |
 | `DIGARTA_AUTO_MIGRATE` | `true` | `digarta serve` applies migrations before starting |
 | `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |
@@ -94,6 +95,13 @@ printf '%s\n' "$PASSWORD" | uv run digarta create-user --username <name> --passw
 ```
 
 Passwords need 12 to 256 characters.
+
+## E-mails and attachments
+
+An uploaded e-mail (`.eml`) becomes one document: its body, rendered as a PDF with From, To, Cc, Date and Subject at the top (ADR-0010). Forwarded messages are appended to the body. Once the e-mail is processed:
+
+- `GET /api/v1/documents/{id}/attachments` lists its attachments (position, display name, type, size, `supported`, `child_document_id`).
+- `POST /api/v1/documents/{id}/attachments/{position}/import` (session and CSRF) takes a PDF attachment over as a separate document. The new document has `parent_id` set to the e-mail and `source: email`, and its processing starts at once (202). Conflicts answer 409 with `detail` `not_ready`, `unsupported`, `unavailable`, `already_imported` or `duplicate` (with `document_id`).
 
 ## Uploading documents
 

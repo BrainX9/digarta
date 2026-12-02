@@ -13,6 +13,8 @@ export const meQueryKey = ["auth", "me"] as const;
 export const metaQueryKey = ["meta"] as const;
 export const apiKeysQueryKey = ["api-keys"] as const;
 export const documentsQueryKey = ["documents"] as const;
+export const attachmentsQueryKey = (documentId: string) =>
+  ["documents", documentId, "attachments"] as const;
 
 /** The signed-in user, or `null` without a valid session. */
 export function useCurrentUser() {
@@ -152,4 +154,38 @@ export function useDocuments() {
         ? DOCUMENT_POLL_MS
         : false,
   });
+}
+
+export type ImportResult =
+  | { kind: "ok" }
+  | { kind: "duplicate" | "already_imported" | "unsupported" | "not_ready" | "unavailable" }
+  | { kind: "error" };
+
+const IMPORT_CONFLICTS = new Set([
+  "duplicate",
+  "already_imported",
+  "unsupported",
+  "not_ready",
+  "unavailable",
+]);
+
+/** Take a PDF attachment of an e-mail over as a separate document. */
+export async function importAttachment(
+  documentId: string,
+  position: number,
+): Promise<ImportResult> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/v1/documents/{document_id}/attachments/{position}/import",
+      { params: { path: { document_id: documentId, position } } },
+    );
+    if (data) return { kind: "ok" };
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    if (response.status === 409 && typeof detail === "string" && IMPORT_CONFLICTS.has(detail)) {
+      return { kind: detail as Exclude<ImportResult["kind"], "ok" | "error"> };
+    }
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
 }

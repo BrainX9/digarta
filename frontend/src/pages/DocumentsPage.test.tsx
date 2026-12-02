@@ -391,7 +391,7 @@ describe("processing progress", () => {
     }));
     await renderApp("/");
     expect(await screen.findByText(/was changed or is missing/)).toBeInTheDocument();
-    expect(screen.getByText("Step: text recognition")).toBeInTheDocument();
+    expect(screen.getByText("Step: processing (text and OCR)")).toBeInTheDocument();
   });
 
   it("has a message for every error code and stage in both languages", () => {
@@ -401,5 +401,116 @@ describe("processing progress", () => {
       expect(Object.keys(locale.documents.errors).sort()).toEqual([...codes].sort());
       expect(Object.keys(locale.documents.stages).sort()).toEqual([...stages].sort());
     }
+  });
+});
+
+describe("e-mail attachments", () => {
+  const MAIL = doc(5, { kind: "eml", filename: "mail.eml", state: "READY_FOR_ANALYSIS" });
+  const ATTACHMENTS = [
+    {
+      position: 1,
+      filename: "rechnung.pdf",
+      content_type: "application/pdf",
+      size_bytes: 2048,
+      supported: true,
+      child_document_id: null,
+    },
+    {
+      position: 2,
+      filename: "logo.png",
+      content_type: "image/png",
+      size_bytes: 100,
+      supported: false,
+      child_document_id: null,
+    },
+  ];
+  const path = `/api/v1/documents/${MAIL.id}/attachments`;
+
+  function mailApi(extra: Parameters<typeof mockApi>[0] = {}, attachments = ATTACHMENTS) {
+    return mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/documents": () =>
+        json({
+          items: [
+            MAIL,
+            doc(6, { parent_id: MAIL.id, source: "email", filename: "child.pdf" }),
+            doc(7, { kind: "eml", filename: "pending.eml", state: "OCR_PENDING" }),
+          ],
+          next_before: null,
+        }),
+      [`GET ${path}`]: () => json(attachments),
+      ...extra,
+    });
+  }
+
+  it("lists attachments and takes a PDF over", async () => {
+    document.cookie = "digarta_csrf=csrf-123; path=/";
+    let imported = false;
+    const requests = mailApi({
+      [`GET ${path}`]: () =>
+        json([
+          { ...ATTACHMENTS[0], child_document_id: imported ? doc(8).id : null },
+          ATTACHMENTS[1],
+        ]),
+      [`POST ${path}/1/import`]: () => {
+        imported = true;
+        return json(doc(8), 202);
+      },
+    });
+    await renderApp("/");
+    expect(await screen.findByText("Attachment of an e-mail")).toBeInTheDocument();
+    expect(screen.getByText("E-mail attachment")).toBeInTheDocument();
+    // Only processed e-mails offer attachments.
+    expect(screen.getAllByRole("button", { name: "Show attachments" })).toHaveLength(1);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Show attachments" }));
+    const list = await screen.findByRole("list", { name: "Attachments" });
+    expect(within(list).getByText("not supported yet")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Take over as document" }));
+    expect(await within(list).findByText("Taken over as a document")).toBeInTheDocument();
+    const post = requests.find((r) => r.method === "POST");
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    await user.click(screen.getByRole("button", { name: "Hide attachments" }));
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [json({ detail: "duplicate", document_id: "x" }, 409), "already uploaded this file"],
+    [json({ detail: "unavailable" }, 409), "no longer available"],
+    [json({ detail: "something" }, 409), "could not be taken over"],
+    [json({ detail: "nope" }, 404), "could not be taken over"],
+  ])("explains a failed take-over (%#)", async (response, message) => {
+    mailApi({ [`POST ${path}/1/import`]: () => response });
+    await renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Show attachments" }));
+    await user.click(await screen.findByRole("button", { name: "Take over as document" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("handles network errors, empty lists and load errors", async () => {
+    mailApi({
+      [`POST ${path}/1/import`]: () => {
+        throw new TypeError("network down");
+      },
+    });
+    const view = await renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Show attachments" }));
+    await user.click(await screen.findByRole("button", { name: "Take over as document" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be taken over");
+    view.unmount();
+
+    mailApi({}, []);
+    const empty = await renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Show attachments" }));
+    expect(await screen.findByText("This e-mail has no attachments.")).toBeInTheDocument();
+    empty.unmount();
+
+    mailApi({ [`GET ${path}`]: () => json({ detail: "x" }, 500) });
+    await renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Show attachments" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
   });
 });

@@ -4,7 +4,16 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
@@ -32,6 +41,7 @@ class DocumentState(StrEnum):
 class UploadSource(StrEnum):
     WEB = "web"
     API = "api"
+    EMAIL = "email"  # a PDF attachment taken over from an e-mail document (ADR-0010)
 
 
 def _in(column: str, values: type[StrEnum]) -> str:
@@ -74,6 +84,10 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     # Number of failures so far (FR-51 retries).
     attempt: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The e-mail a document was taken from (ADR-0010); same owner, enforced by the service.
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="RESTRICT"), index=True
+    )
 
 
 class UploadThrottle(Base):
@@ -86,3 +100,30 @@ class UploadThrottle(Base):
     )
     window_started_at: Mapped[datetime]
     attempts: Mapped[int]
+
+
+class EmailAttachment(Base):
+    """An attachment found in an e-mail document; PDFs can become child documents."""
+
+    __tablename__ = "email_attachments"
+    __table_args__ = (
+        UniqueConstraint("document_id", "position"),
+        CheckConstraint("position >= 1", name="position_positive"),
+        CheckConstraint("size_bytes >= 0", name="size_non_negative"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    # Display only, like ``Document.original_filename``.
+    filename: Mapped[str | None] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(127))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    supported: Mapped[bool]
+    child_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL")
+    )

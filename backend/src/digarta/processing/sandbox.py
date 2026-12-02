@@ -14,6 +14,7 @@ from typing import Any, Final
 MIN_NATIVE_CHARS: Final = 20  # non-whitespace characters for a page to count as native text
 RESULT_FILE: Final = "result.json"
 OCR_FILE: Final = "ocr.pdf"
+BODY_FILE: Final = "body.pdf"
 
 
 class SandboxError(Exception):
@@ -45,8 +46,13 @@ def _visible_chars(text: str) -> int:
     return sum(1 for char in text if not char.isspace())
 
 
-def extract(input_path: Path, work_dir: Path, *, languages: str, max_pages: int) -> dict[str, Any]:
-    """Return ``{"pages": [...], "ocr_pdf": bool, "versions": {...}}`` or raise SandboxError."""
+def extract(
+    input_path: Path, work_dir: Path, *, languages: str, max_pages: int, ocr: bool = True
+) -> dict[str, Any]:
+    """Return ``{"pages": [...], "ocr_pdf": bool, "versions": {...}}`` or raise SandboxError.
+
+    With ``ocr=False`` every page counts as native text (used for generated PDFs).
+    """
     # Imported here, after ``apply_limits``: parsing libraries never run without limits.
     import pypdf
     from pypdf.errors import FileNotDecryptedError, LimitReachedError, PyPdfError
@@ -68,7 +74,9 @@ def extract(input_path: Path, work_dir: Path, *, languages: str, max_pages: int)
     except PyPdfError, ValueError, KeyError, TypeError, AttributeError, IndexError:
         raise SandboxError("pdf_invalid") from None
 
-    ocr_pages = [i + 1 for i, text in enumerate(native) if _visible_chars(text) < MIN_NATIVE_CHARS]
+    ocr_pages = [
+        i + 1 for i, text in enumerate(native) if ocr and _visible_chars(text) < MIN_NATIVE_CHARS
+    ]
     pages = [
         {"page": i + 1, "source": "native", "text": text}
         for i, text in enumerate(native)
@@ -121,17 +129,55 @@ def _tesseract_version() -> str:
     return str(tesseract.version())
 
 
+def extract_email(
+    input_path: Path,
+    work_dir: Path,
+    *,
+    max_pages: int,
+    max_attachment_bytes: int,
+    font_path: str,
+) -> dict[str, Any]:
+    """Mail body as a PDF with its text, plus the attachment list (ADR-0010)."""
+    from digarta.processing.body_pdf import render_body_pdf
+    from digarta.processing.email import EmailError, parse_email
+
+    try:
+        parsed = parse_email(
+            input_path,
+            work_dir,
+            max_attachment_bytes=max_attachment_bytes,
+            max_total_bytes=4 * max_attachment_bytes,
+        )
+    except EmailError as exc:
+        raise SandboxError(exc.code) from None
+    body_pdf = work_dir / BODY_FILE
+    render_body_pdf(body_pdf, parsed.headers, parsed.body, font_path=Path(font_path))
+    result = extract(body_pdf, work_dir, languages="", max_pages=max_pages, ocr=False)
+    result["body_pdf"] = True
+    result["attachments"] = [vars(attachment) for attachment in parsed.attachments]
+    return result
+
+
 def main(argv: list[str]) -> int:
     request = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     apply_limits(request["limits"])
     work_dir = Path(request["work_dir"])
     try:
-        result: dict[str, Any] = extract(
-            Path(request["input"]),
-            work_dir,
-            languages=request["languages"],
-            max_pages=request["max_pages"],
-        )
+        if request.get("mode") == "eml":
+            result: dict[str, Any] = extract_email(
+                Path(request["input"]),
+                work_dir,
+                max_pages=request["max_pages"],
+                max_attachment_bytes=request["max_attachment_bytes"],
+                font_path=request["font_path"],
+            )
+        else:
+            result = extract(
+                Path(request["input"]),
+                work_dir,
+                languages=request["languages"],
+                max_pages=request["max_pages"],
+            )
     except SandboxError as exc:
         result = {"error": exc.code}
     except MemoryError:
