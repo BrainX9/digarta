@@ -1,0 +1,351 @@
+"""Paperless-ngx instances (admins) and personal connections (every user), ADR-0011.
+
+Web session with CSRF only; API keys are not accepted. Tokens are write-only: no response
+contains a token, and error details from Paperless-ngx are reduced to an error code.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, SecretStr, StringConstraints
+
+from digarta.auth.dependencies import AdminPrincipal, AppSettings, CurrentPrincipal, DbSession, Now
+from digarta.auth.permissions import ObjectNotFoundError
+from digarta.core.config import Settings
+from digarta.core.crypto import SecretBox, SecretKeyError, load_secret_box
+from digarta.core.deps import get_app_settings
+from digarta.core.throttle import ThrottledError
+from digarta.outbound.client import OutboundClient
+from digarta.outbound.policy import OutboundErrorCode
+from digarta.paperless import connections, instances
+from digarta.paperless.api import (
+    MAX_TOKEN_LENGTH,
+    TOKEN_PATTERN,
+    PaperlessError,
+    PaperlessErrorCode,
+)
+from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+
+log = structlog.get_logger(__name__)
+
+router = APIRouter(prefix="/api/v1/paperless", tags=["paperless"])
+admin_router = APIRouter(prefix="/api/v1/admin/paperless-instances", tags=["admin"])
+
+InstanceName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
+BaseUrl = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
+
+# Configuration problems the user or admin can fix answer 409; network problems answer 502.
+_CONFLICT_CODES = frozenset(
+    {
+        PaperlessErrorCode.TOKEN_REJECTED,
+        PaperlessErrorCode.UNSUPPORTED_VERSION,
+        OutboundErrorCode.INVALID_URL,
+        OutboundErrorCode.TARGET_BLOCKED,
+        OutboundErrorCode.HTTPS_REQUIRED,
+    }
+)
+
+
+def get_secret_box(settings: Annotated[Settings, Depends(get_app_settings)]) -> SecretBox | None:
+    try:
+        return load_secret_box(settings.secret_key_file)
+    except SecretKeyError:
+        # `digarta serve` refuses to start with a broken key file; this is a fallback.
+        log.error("secret key file unusable")
+        return None
+
+
+def get_outbound_client(settings: Annotated[Settings, Depends(get_app_settings)]) -> OutboundClient:
+    """Overridden in tests with a client on a fake network."""
+    return OutboundClient(
+        allowlist=settings.outbound_allowlist, timeout_seconds=settings.outbound_timeout_seconds
+    )
+
+
+Box = Annotated[SecretBox | None, Depends(get_secret_box)]
+Client = Annotated[OutboundClient, Depends(get_outbound_client)]
+
+
+# --- Admin: instances ---------------------------------------------------------------------
+
+
+class CreateInstanceRequest(BaseModel):
+    name: InstanceName
+    base_url: BaseUrl = Field(
+        description="e.g. https://paperless.example.org or http://paperless:8000"
+    )
+
+
+class UpdateInstanceRequest(BaseModel):
+    name: InstanceName | None = None
+    base_url: BaseUrl | None = None
+
+
+class AdminInstanceInfo(BaseModel):
+    id: uuid.UUID
+    name: str
+    base_url: str
+    connections: int = Field(description="Number of users connected to this instance")
+    created_at: datetime
+    updated_at: datetime
+    target_status: str | None = Field(
+        default=None,
+        description="Only after create or update: 'ok', or why DIGARTA may not contact the URL "
+        "now (target_blocked, https_required, unresolvable). The instance is saved either way.",
+    )
+
+    @classmethod
+    def of(
+        cls, instance: PaperlessInstance, connections: int, target_status: str | None = None
+    ) -> AdminInstanceInfo:
+        return cls(
+            id=instance.id,
+            name=instance.name,
+            base_url=instance.base_url,
+            connections=connections,
+            created_at=instance.created_at,
+            updated_at=instance.updated_at,
+            target_status=target_status,
+        )
+
+
+def _instance_error(exc: instances.InstanceError) -> HTTPException:
+    code = status.HTTP_409_CONFLICT if exc.reason == "name_taken" else 422
+    return HTTPException(code, exc.reason)
+
+
+@admin_router.get("", response_model=list[AdminInstanceInfo])
+async def list_instances(_: AdminPrincipal, db: DbSession) -> list[AdminInstanceInfo]:
+    return [AdminInstanceInfo.of(i, count) for i, count in await instances.list_instances(db)]
+
+
+@admin_router.post(
+    "",
+    response_model=AdminInstanceInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "name_taken"}, 422: {"description": "invalid_url"}},
+)
+async def create_instance(
+    body: CreateInstanceRequest, principal: AdminPrincipal, db: DbSession, client: Client
+) -> AdminInstanceInfo:
+    try:
+        instance = await instances.create_instance(
+            db, principal, name=body.name, base_url=body.base_url
+        )
+    except instances.InstanceError as exc:
+        raise _instance_error(exc) from None
+    hint = await instances.target_status(instance.base_url, client.allowlist, client.resolver)
+    return AdminInstanceInfo.of(instance, 0, hint)
+
+
+@admin_router.patch(
+    "/{instance_id}",
+    response_model=AdminInstanceInfo,
+    responses={
+        404: {"description": "Unknown instance"},
+        409: {"description": "name_taken"},
+        422: {"description": "invalid_url"},
+    },
+)
+async def update_instance(
+    instance_id: uuid.UUID,
+    body: UpdateInstanceRequest,
+    principal: AdminPrincipal,
+    db: DbSession,
+    client: Client,
+) -> AdminInstanceInfo:
+    try:
+        instance = await instances.update_instance(
+            db, principal, instance_id, name=body.name, base_url=body.base_url
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found") from None
+    except instances.InstanceError as exc:
+        raise _instance_error(exc) from None
+    counts = dict((i.id, count) for i, count in await instances.list_instances(db))
+    hint = await instances.target_status(instance.base_url, client.allowlist, client.resolver)
+    return AdminInstanceInfo.of(instance, counts.get(instance.id, 0), hint)
+
+
+@admin_router.delete(
+    "/{instance_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Unknown instance"}},
+)
+async def delete_instance(instance_id: uuid.UUID, principal: AdminPrincipal, db: DbSession) -> None:
+    try:
+        await instances.delete_instance(db, principal, instance_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found") from None
+
+
+# --- Users: own connections -----------------------------------------------------------------
+
+
+class SaveConnectionRequest(BaseModel):
+    token: SecretStr = Field(
+        min_length=1,
+        max_length=MAX_TOKEN_LENGTH,
+        description="Paperless-ngx API token of your own Paperless user. Never returned.",
+    )
+
+
+class ConnectionInfo(BaseModel):
+    paperless_username: str | None
+    paperless_version: str | None
+    checked_at: datetime | None
+    last_error: str | None = Field(description="Error code of the last check, null if it worked")
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, connection: PaperlessConnection) -> ConnectionInfo:
+        return cls(
+            paperless_username=connection.paperless_username,
+            paperless_version=connection.paperless_version,
+            checked_at=connection.checked_at,
+            last_error=connection.last_error,
+            updated_at=connection.updated_at,
+        )
+
+
+class UserInstanceInfo(BaseModel):
+    id: uuid.UUID
+    name: str
+    base_url: str
+    connection: ConnectionInfo | None
+
+
+class PaperlessOverview(BaseModel):
+    encryption_available: bool = Field(
+        description="False if the server has no key file; tokens cannot be saved then"
+    )
+    instances: list[UserInstanceInfo]
+
+
+_CONNECTION_ERRORS: dict[int | str, dict[str, str]] = {
+    404: {"description": "Unknown instance or no connection"},
+    429: {"description": "Too many checks"},
+    503: {"description": "encryption_unavailable: the server has no key file"},
+}
+
+
+def _require_box(box: SecretBox | None) -> SecretBox:
+    if box is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "encryption_unavailable")
+    return box
+
+
+def _context(
+    box: SecretBox | None, client: OutboundClient, settings: Settings, now: datetime
+) -> connections.ConnectionContext:
+    return connections.ConnectionContext(
+        box=_require_box(box), client=client, settings=settings, now=now
+    )
+
+
+def _throttled(exc: ThrottledError) -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "too many checks",
+        headers={"Retry-After": str(exc.retry_after_seconds)},
+    )
+
+
+@router.get("/instances", response_model=PaperlessOverview)
+async def overview(principal: CurrentPrincipal, db: DbSession, box: Box) -> PaperlessOverview:
+    rows = await connections.list_for_user(db, principal.user_id)
+    return PaperlessOverview(
+        encryption_available=box is not None,
+        instances=[
+            UserInstanceInfo(
+                id=instance.id,
+                name=instance.name,
+                base_url=instance.base_url,
+                connection=ConnectionInfo.of(connection) if connection else None,
+            )
+            for instance, connection in rows
+        ],
+    )
+
+
+@router.put(
+    "/instances/{instance_id}/connection",
+    response_model=ConnectionInfo,
+    responses={
+        **_CONNECTION_ERRORS,
+        409: {"description": "token_rejected, unsupported_version, target_blocked, ..."},
+        422: {"description": "Malformed token"},
+        502: {"description": "unresolvable, unreachable, timeout, tls_error, invalid_response"},
+    },
+)
+async def save_connection(
+    instance_id: uuid.UUID,
+    body: SaveConnectionRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    box: Box,
+    client: Client,
+) -> ConnectionInfo:
+    token = body.token.get_secret_value().strip()
+    if not TOKEN_PATTERN.fullmatch(token):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_token_format")
+    context = _context(box, client, settings, now)
+    try:
+        connection = await connections.save_connection(db, principal, instance_id, token, context)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found") from None
+    except ThrottledError as exc:
+        raise _throttled(exc) from None
+    except PaperlessError as exc:
+        code = status.HTTP_409_CONFLICT if exc.code in _CONFLICT_CODES else 502
+        raise HTTPException(code, exc.code) from None
+    return ConnectionInfo.of(connection)
+
+
+@router.post(
+    "/instances/{instance_id}/connection/check",
+    response_model=ConnectionInfo,
+    responses=_CONNECTION_ERRORS,
+)
+async def check_connection(
+    instance_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    box: Box,
+    client: Client,
+) -> ConnectionInfo:
+    """Check the stored token again. The result is in ``last_error`` (200 either way)."""
+    context = _context(box, client, settings, now)
+    try:
+        connection = await connections.check_connection(db, principal, instance_id, context)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
+    except ThrottledError as exc:
+        raise _throttled(exc) from None
+    return ConnectionInfo.of(connection)
+
+
+@router.delete(
+    "/instances/{instance_id}/connection",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "No connection"}},
+)
+async def delete_connection(
+    instance_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> None:
+    try:
+        await connections.delete_connection(db, principal, instance_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None

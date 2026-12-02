@@ -4,10 +4,12 @@ from enum import StrEnum
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from digarta.outbound.policy import Allowlist
 
 
 class Environment(StrEnum):
@@ -74,6 +76,17 @@ class Settings(BaseSettings):
     upload_rate_limit: int = Field(default=60, ge=1, le=10_000)
     upload_rate_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
 
+    # External credentials (ADR-0005): Base64 master key file, e.g. a Docker secret. Without
+    # it DIGARTA runs, but Paperless-ngx tokens cannot be stored or used.
+    secret_key_file: Path | None = None
+    # Outbound connections (ADR-0011). Private targets need an entry here: comma-separated
+    # host names, IP addresses or CIDR networks, e.g. "paperless,192.168.1.0/24".
+    outbound_allowed_private: Annotated[tuple[str, ...], NoDecode] = ()
+    outbound_timeout_seconds: float = Field(default=15.0, ge=1, le=120)
+    # Paperless-ngx token checks per user, so tokens cannot be guessed through DIGARTA (#26).
+    paperless_check_rate_limit: int = Field(default=10, ge=1, le=1000)
+    paperless_check_rate_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
+
     # Server (``digarta serve``)
     # Binding all interfaces is container-internal; Compose decides what is published.
     listen_host: str = "0.0.0.0"  # noqa: S104  # nosec B104
@@ -98,6 +111,21 @@ class Settings(BaseSettings):
             msg = "cookie_secure must be true in production"
             raise ValueError(msg)
         return self
+
+    @field_validator("outbound_allowed_private", mode="before")
+    @classmethod
+    def _split_allowlist(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.split(",")
+        if isinstance(value, list | tuple):
+            entries = tuple(str(entry).strip().lower() for entry in value if str(entry).strip())
+            Allowlist.parse(entries)  # raises ValueError for malformed entries
+            return entries
+        return value
+
+    @property
+    def outbound_allowlist(self) -> Allowlist:
+        return Allowlist.parse(self.outbound_allowed_private)
 
     @field_validator("log_level", mode="before")
     @classmethod

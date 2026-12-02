@@ -10,10 +10,17 @@ Paperless tokens and external AI provider keys must be stored encrypted; the key
 
 ## Decision
 
-- Encrypt credentials with an authenticated encryption scheme (e.g. AES-256-GCM or Fernet via the `cryptography` library; final choice in M1) with a key ID stored alongside each ciphertext to allow rotation.
+- Encrypt credentials with an authenticated encryption scheme (AES-256-GCM via the `cryptography` library, see Implementation) with a key ID stored alongside each ciphertext to allow rotation.
 - The master key is provided to `app` and `worker` as a file (Docker secret or bind-mounted file outside the database volume), never via the database and never in the repository.
 - Secrets are never returned by the API after saving (write-only fields), never logged, and excluded from exports.
 - Database backups alone cannot decrypt credentials; the key needs its own backup.
+
+### Implementation (#26)
+
+- **Scheme:** AES-256-GCM from `cryptography` with a random 96-bit nonce per value, stored as nonce followed by ciphertext. The associated data binds each value to its row (for Paperless-ngx tokens: user and instance), so a ciphertext copied into another row cannot be decrypted.
+- **Key:** 32 random bytes, Base64-encoded, in the file named by `DIGARTA_SECRET_KEY_FILE`; `digarta generate-key` creates one. Compose mounts it as the Docker secret `digarta_key` from `./secrets/digarta.key` (configurable with `DIGARTA_SECRET_KEY_PATH`).
+- **Key ID:** the first 8 hex characters of the key's SHA-256, stored with every ciphertext. A value with another key ID is reported as unreadable (`token_unreadable`) and has to be entered again; rotation follows in M7.
+- **Without a key:** DIGARTA runs, but tokens cannot be stored or used (`encryption_unavailable`). A configured key file that cannot be read or is malformed stops `digarta serve` and `digarta worker`.
 
 ## Consequences
 

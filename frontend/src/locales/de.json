@@ -25,7 +25,8 @@
     "documents": "Dokumente",
     "apiKeys": "API-Schlüssel",
     "main": "Hauptnavigation",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "paperless": "Paperless"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -220,6 +221,70 @@
         "throttled_one": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minute erneut.",
         "throttled_other": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minuten erneut.",
         "error": "Das Dokument konnte nicht erneut verarbeitet werden. Bitte versuche es später noch einmal."
+      }
+    }
+  },
+  "paperless": {
+    "title": "Paperless-ngx",
+    "intro": "Verbinde DIGARTA mit deinem eigenen Paperless-ngx-Konto. Dokumente, die du später überträgst, gehören diesem Konto, und deine Rechte in Paperless-ngx gelten.",
+    "loadError": "Die Paperless-ngx-Instanzen konnten nicht geladen werden.",
+    "noEncryption": "Der Server hat noch keinen Schlüssel für die Verschlüsselung; Tokens können nicht gespeichert werden. Ein Administrator muss DIGARTA_SECRET_KEY_FILE setzen.",
+    "empty": "Es ist noch keine Paperless-ngx-Instanz eingerichtet. Wende dich an einen Administrator.",
+    "emptyAdmin": "Es ist noch keine Paperless-ngx-Instanz eingerichtet. Lege unten eine an.",
+    "status": {
+      "none": "Nicht verbunden.",
+      "connected": "Verbunden als {{username}} (Paperless-ngx {{version}}).",
+      "failed": "Letzte Prüfung fehlgeschlagen: {{reason}}",
+      "unchecked": "Noch nicht geprüft.",
+      "checkedAt": "Zuletzt geprüft: {{checked}}"
+    },
+    "token": "Dein API-Token",
+    "replaceToken": "API-Token ersetzen",
+    "tokenHint": "Das Token findest du in Paperless-ngx in deinem Profil (Benutzermenü oben rechts). Es wird geprüft, verschlüsselt gespeichert und nie wieder angezeigt.",
+    "save": "Speichern und prüfen",
+    "check": "Erneut prüfen",
+    "remove": "Verbindung entfernen",
+    "removeConfirm": "Deine Verbindung zu {{name}} entfernen?",
+    "removeYes": "Entfernen",
+    "cancel": "Abbrechen",
+    "saved": "Die Verbindung funktioniert.",
+    "removed": "Verbindung entfernt.",
+    "throttled": "Zu viele Prüfungen. Bitte warte etwa {{minutes}} Min.",
+    "errors": {
+      "token_rejected": "Paperless-ngx hat das Token abgelehnt. Prüfe, ob es vollständig kopiert und nicht widerrufen wurde.",
+      "unsupported_version": "Diese Version von Paperless-ngx wird nicht unterstützt. DIGARTA braucht Paperless-ngx 3.0 oder neuer.",
+      "invalid_url": "Die Adresse dieser Instanz ist ungültig. Bitte einen Administrator, sie zu korrigieren.",
+      "target_blocked": "DIGARTA darf sich nicht mit dieser Adresse verbinden. Adressen im privaten Netz müssen in der Serverkonfiguration freigegeben sein (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
+      "https_required": "Instanzen im Internet müssen HTTPS verwenden.",
+      "unresolvable": "Der Hostname dieser Instanz wurde nicht gefunden.",
+      "unreachable": "Paperless-ngx ist nicht erreichbar.",
+      "timeout": "Paperless-ngx hat nicht rechtzeitig geantwortet.",
+      "tls_error": "Die sichere Verbindung ist fehlgeschlagen (Zertifikat passt nicht zum Namen oder ist nicht vertrauenswürdig).",
+      "invalid_response": "Die Antwort sah nicht nach Paperless-ngx aus. Prüfe die Adresse der Instanz.",
+      "token_unreadable": "Das gespeicherte Token lässt sich nicht mehr entschlüsseln (der Serverschlüssel hat sich geändert). Bitte gib das Token neu ein.",
+      "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; Tokens können nicht gespeichert werden.",
+      "unknown": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal."
+    },
+    "admin": {
+      "title": "Instanzen verwalten",
+      "intro": "Nur Administratoren legen Paperless-ngx-Instanzen an. Jeder Nutzer verbindet sich danach mit seinem eigenen Token.",
+      "name": "Name",
+      "url": "Adresse",
+      "add": "Instanz hinzufügen",
+      "edit": "Bearbeiten",
+      "saveChanges": "Speichern",
+      "delete": "Löschen",
+      "deleteConfirm": "{{name}} löschen? {{count}} Verbindung(en) werden ebenfalls entfernt.",
+      "deleteYes": "Löschen",
+      "connections_one": "{{count}} Nutzer verbunden",
+      "connections_other": "{{count}} Nutzer verbunden",
+      "allowlistHint": "Adressen im privaten Netz (zum Beispiel http://paperless:8000) müssen zusätzlich in DIGARTA_OUTBOUND_ALLOWED_PRIVATE freigegeben sein.",
+      "saved": "Instanz gespeichert.",
+      "savedWithHint": "Instanz gespeichert, aber DIGARTA kann sich noch nicht verbinden: {{reason}}",
+      "errors": {
+        "name_taken": "Eine Instanz mit diesem Namen gibt es schon.",
+        "invalid_url": "Bitte gib eine vollständige Adresse mit http:// oder https:// an, ohne Benutzername, Abfrage oder Fragment.",
+        "error": "Die Instanz konnte nicht gespeichert werden."
       }
     }
   }

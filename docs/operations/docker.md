@@ -15,22 +15,49 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 1. Put `compose.yaml` and a `.env` file (from `.env.example`) into one directory.
 2. Set `DIGARTA_DB_PASSWORD` to a URL-safe random value: `openssl rand -hex 24`.
    Set `DIGARTA_VERSION` to the release you want to run, for example `0.1.0` (required; there is no `latest` tag during the beta). Releases: <https://github.com/BrainX9/digarta/releases>. To verify the image, see [docs/releasing.md](../releasing.md#verifying-an-image).
-3. Start the stack:
+3. Create the master key for stored Paperless-ngx tokens (ADR-0005). It is a Docker secret, separate from the database:
+
+   ```sh
+   mkdir -m 700 secrets
+   docker run --rm ghcr.io/brainx9/digarta:<version> generate-key > secrets/digarta.key
+   chmod 444 secrets/digarta.key   # the containers run as UID 10001 and must read it
+   ```
+
+   The `secrets/` directory keeps other users on the host out; inside the containers the file is mounted read-only at `/run/secrets/digarta_key`. To keep it elsewhere, set `DIGARTA_SECRET_KEY_PATH` in `.env`. **Back the key up separately from the database:** a database backup alone cannot decrypt the tokens, and without the key every user has to enter their token again. Compose does not start without the file.
+4. Start the stack:
 
    ```sh
    docker compose up -d
    docker compose ps          # all three services become "healthy"
    ```
 
-4. Create the first administrator. There is no default account and no default password:
+5. Create the first administrator. There is no default account and no default password:
 
    ```sh
    docker compose exec app digarta create-user --username <name> --admin
    ```
 
-5. Point your reverse proxy at `http://<host>:${DIGARTA_PORT}` (default 8030). Add the proxy's network to `DIGARTA_TRUSTED_PROXIES`, so client IPs for login throttling come from `X-Forwarded-For`.
+6. Point your reverse proxy at `http://<host>:${DIGARTA_PORT}` (default 8030). Add the proxy's network to `DIGARTA_TRUSTED_PROXIES`, so client IPs for login throttling come from `X-Forwarded-For`.
 
 Synology-specific instructions, backup and restore follow in milestone M7.
+
+### Connecting Paperless-ngx
+
+Admins add Paperless-ngx instances on the *Paperless* page; every user then stores their own API token there (ADR-0011). DIGARTA needs Paperless-ngx 3.0 or newer.
+
+DIGARTA connects to public addresses over HTTPS only, and it never connects to private network addresses unless you allow them. This protects your network if an account is misused (SSRF). Paperless-ngx usually runs in the home network, so allow it in `.env` and restart the stack:
+
+```sh
+# Docker service name, if Paperless-ngx runs in a network the DIGARTA containers can reach:
+DIGARTA_OUTBOUND_ALLOWED_PRIVATE=paperless
+# or a single address, or a whole network (comma-separated, no spaces needed):
+DIGARTA_OUTBOUND_ALLOWED_PRIVATE=192.168.1.20,192.168.1.0/24
+```
+
+- A host name allows the private addresses that exactly this name resolves to. An IP address or network allows matching addresses, whatever name is used.
+- Loopback (`localhost`, `127.0.0.1`), link-local and cloud metadata addresses are always blocked, even when listed. Use the NAS address or the service name instead of `localhost`.
+- Plain HTTP is accepted only for allowed private addresses. Certificates are always verified; self-signed certificates are not supported yet, so use HTTP inside the home network or a certificate your system trusts.
+- Redirects are not followed: enter the final address of Paperless-ngx (including a path prefix if it runs below one).
 
 ### Volumes and file storage
 
@@ -59,6 +86,8 @@ To run migrations manually instead (not recommended), set `DIGARTA_AUTO_MIGRATE=
 ```sh
 export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)   # or use a .env file
 export DIGARTA_VERSION=dev   # required by compose.yaml; the dev override builds digarta:dev anyway
+mkdir -m 700 -p secrets && (cd backend && uv run digarta generate-key) > secrets/digarta.key
+chmod 444 secrets/digarta.key   # once; `secrets/` is ignored by Git and Docker builds
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 

@@ -17,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
+from digarta.core.throttle import ThrottleRow
 from digarta.storage.layout import FileKind
 
 
@@ -90,16 +91,10 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     )
 
 
-class UploadThrottle(Base):
+class UploadThrottle(ThrottleRow, Base):
     """Upload attempts per user in a fixed window."""
 
     __tablename__ = "upload_throttle"
-
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
-    window_started_at: Mapped[datetime]
-    attempts: Mapped[int]
 
 
 class EmailAttachment(Base):

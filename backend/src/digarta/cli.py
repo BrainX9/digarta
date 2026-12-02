@@ -4,6 +4,7 @@
 - ``digarta worker``: run the background workers.
 - ``digarta healthcheck app|worker``: container health checks.
 - ``digarta openapi``: print the OpenAPI schema (input for the generated frontend client).
+- ``digarta generate-key``: print a new master key for ``DIGARTA_SECRET_KEY_FILE`` (ADR-0005).
 - ``digarta create-user``: create a local account. There is no default administrator
   and no default password; the first admin is created with ``--admin``.
 """
@@ -121,6 +122,25 @@ def _prepare_storage(data_dir: Path) -> bool:
     return True
 
 
+def _check_secret_key(path: Path | None) -> bool:
+    """A configured key file must be usable; refuse to start otherwise (ADR-0005)."""
+    from digarta.core.crypto import SecretKeyError, load_secret_box
+
+    try:
+        load_secret_box(path)
+    except SecretKeyError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
+def _cmd_generate_key(_: argparse.Namespace) -> int:
+    from digarta.core.crypto import generate_key
+
+    print(generate_key())
+    return 0
+
+
 def _cmd_serve(_: argparse.Namespace) -> int:
     import uvicorn
 
@@ -130,7 +150,7 @@ def _cmd_serve(_: argparse.Namespace) -> int:
 
     settings = Settings()  # values come from the environment
     configure_logging(settings.log_level)
-    if not _prepare_storage(settings.data_dir):
+    if not _prepare_storage(settings.data_dir) or not _check_secret_key(settings.secret_key_file):
         return 1
     if settings.auto_migrate:
         _migrate()
@@ -153,7 +173,7 @@ def _cmd_worker(_: argparse.Namespace) -> int:
 
     settings = Settings()  # values come from the environment
     configure_logging(settings.log_level)
-    if not _prepare_storage(settings.data_dir):
+    if not _prepare_storage(settings.data_dir) or not _check_secret_key(settings.secret_key_file):
         return 1
     asyncio.run(run_workers(settings))
     return 0
@@ -237,6 +257,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     openapi = commands.add_parser("openapi", help="print the OpenAPI schema as JSON")
     openapi.set_defaults(handler=_cmd_openapi)
+
+    keygen = commands.add_parser(
+        "generate-key", help="print a new master key for DIGARTA_SECRET_KEY_FILE"
+    )
+    keygen.set_defaults(handler=_cmd_generate_key)
 
     selftest = commands.add_parser(
         "ocr-selftest", help="run text extraction and OCR on a synthetic PDF (image check)"

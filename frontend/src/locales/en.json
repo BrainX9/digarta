@@ -25,7 +25,8 @@
     "documents": "Documents",
     "apiKeys": "API keys",
     "main": "Main navigation",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "paperless": "Paperless"
   },
   "status": {
     "loading": "Loading…"
@@ -220,6 +221,70 @@
         "throttled_one": "Too many uploads and retries. Please try again in {{count}} minute.",
         "throttled_other": "Too many uploads and retries. Please try again in {{count}} minutes.",
         "error": "The document could not be retried. Please try again later."
+      }
+    }
+  },
+  "paperless": {
+    "title": "Paperless-ngx",
+    "intro": "Connect DIGARTA with your own Paperless-ngx account. Documents you transfer later belong to that account, and your permissions in Paperless-ngx apply.",
+    "loadError": "The Paperless-ngx instances could not be loaded.",
+    "noEncryption": "The server has no encryption key yet, so tokens cannot be stored. An administrator has to set DIGARTA_SECRET_KEY_FILE.",
+    "empty": "No Paperless-ngx instance has been set up yet. Ask an administrator.",
+    "emptyAdmin": "No Paperless-ngx instance has been set up yet. Add one below.",
+    "status": {
+      "none": "Not connected.",
+      "connected": "Connected as {{username}} (Paperless-ngx {{version}}).",
+      "failed": "Last check failed: {{reason}}",
+      "unchecked": "Not checked yet.",
+      "checkedAt": "Last checked: {{checked}}"
+    },
+    "token": "Your API token",
+    "replaceToken": "Replace API token",
+    "tokenHint": "You find the token in Paperless-ngx in your profile (user menu at the top right). It is checked, stored encrypted and never shown again.",
+    "save": "Save and check",
+    "check": "Check again",
+    "remove": "Remove connection",
+    "removeConfirm": "Remove your connection to {{name}}?",
+    "removeYes": "Remove",
+    "cancel": "Cancel",
+    "saved": "Connection works.",
+    "removed": "Connection removed.",
+    "throttled": "Too many checks. Please wait about {{minutes}} min.",
+    "errors": {
+      "token_rejected": "Paperless-ngx rejected the token. Check that you copied it completely and that it has not been revoked.",
+      "unsupported_version": "This Paperless-ngx version is not supported. DIGARTA needs Paperless-ngx 3.0 or newer.",
+      "invalid_url": "The address of this instance is not valid. Ask an administrator to correct it.",
+      "target_blocked": "DIGARTA may not connect to this address. Private network addresses must be allowed in the server configuration (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
+      "https_required": "Instances on the internet must use HTTPS.",
+      "unresolvable": "The host name of this instance could not be found.",
+      "unreachable": "Paperless-ngx could not be reached.",
+      "timeout": "Paperless-ngx did not answer in time.",
+      "tls_error": "The secure connection failed (certificate not valid for this name or not trusted).",
+      "invalid_response": "The answer did not look like Paperless-ngx. Check the address of the instance.",
+      "token_unreadable": "The stored token can no longer be decrypted (the server key changed). Please enter the token again.",
+      "encryption_unavailable": "The server has no encryption key, so tokens cannot be stored.",
+      "unknown": "Something went wrong. Please try again."
+    },
+    "admin": {
+      "title": "Manage instances",
+      "intro": "Only administrators add Paperless-ngx instances. Every user then connects with their own token.",
+      "name": "Name",
+      "url": "Address",
+      "add": "Add instance",
+      "edit": "Edit",
+      "saveChanges": "Save",
+      "delete": "Delete",
+      "deleteConfirm": "Delete {{name}}? {{count}} connection(s) will be removed as well.",
+      "deleteYes": "Delete",
+      "connections_one": "{{count}} user connected",
+      "connections_other": "{{count}} users connected",
+      "allowlistHint": "Addresses in the private network (for example http://paperless:8000) also have to be allowed in DIGARTA_OUTBOUND_ALLOWED_PRIVATE.",
+      "saved": "Instance saved.",
+      "savedWithHint": "Instance saved, but DIGARTA cannot connect to it yet: {{reason}}",
+      "errors": {
+        "name_taken": "An instance with this name already exists.",
+        "invalid_url": "Please enter a full address with http:// or https://, without user name, query or fragment.",
+        "error": "The instance could not be saved."
       }
     }
   }

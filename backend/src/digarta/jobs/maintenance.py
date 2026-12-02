@@ -16,6 +16,7 @@ from digarta.core.config import get_settings
 from digarta.ingestion.throttle import purge_stale_upload_throttles
 from digarta.jobs.app import QUEUE_MAINTENANCE, app
 from digarta.jobs.timeouts import with_timeout
+from digarta.paperless.connections import purge_stale_check_throttles
 from digarta.storage.files import purge_stale_tmp
 from digarta.storage.layout import StorageLayout
 
@@ -45,16 +46,21 @@ def session_factory(context: JobContext) -> async_sessionmaker[AsyncSession]:
 )
 @with_timeout(60)
 async def cleanup_auth_state(context: JobContext, timestamp: int) -> None:
-    """Delete expired sessions and stale login and upload throttling rows."""
+    """Delete expired sessions and stale login, upload and token check throttling rows."""
     settings = get_settings()
     now = datetime.now(UTC)
     async with session_factory(context)() as db:
         sessions = await purge_expired_sessions(db, now=now, settings=settings)
         throttles = await purge_stale_throttles(db, now=now, settings=settings)
         uploads = await purge_stale_upload_throttles(db, now=now, settings=settings)
+        checks = await purge_stale_check_throttles(db, now=now, settings=settings)
         await db.commit()
     await log.ainfo(
-        "auth state cleaned", sessions=sessions, throttles=throttles, upload_throttles=uploads
+        "auth state cleaned",
+        sessions=sessions,
+        throttles=throttles,
+        upload_throttles=uploads,
+        paperless_check_throttles=checks,
     )
 
 

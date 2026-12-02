@@ -10,6 +10,10 @@ export type CreatedApiKey = components["schemas"]["CreatedApiKey"];
 export type DocumentInfo = components["schemas"]["DocumentInfo"];
 export type DocumentState = components["schemas"]["DocumentState"];
 export type UploadedDocument = components["schemas"]["UploadedDocument"];
+export type PaperlessOverview = components["schemas"]["PaperlessOverview"];
+export type UserInstanceInfo = components["schemas"]["UserInstanceInfo"];
+export type ConnectionInfo = components["schemas"]["ConnectionInfo"];
+export type AdminInstanceInfo = components["schemas"]["AdminInstanceInfo"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
