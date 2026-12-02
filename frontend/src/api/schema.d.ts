@@ -201,6 +201,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Failed Document
+         * @description Retry the failed stage: the document returns to its entry state (ADR-0003).
+         */
+        post: operations["retry_failed_document_api_v1_documents__document_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/texts": {
         parameters: {
             query?: never;
@@ -404,6 +424,12 @@ export interface components {
         /** DocumentInfo */
         DocumentInfo: {
             /**
+             * Attempt
+             * @description Number of failures so far
+             * @default 0
+             */
+            attempt: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -420,6 +446,12 @@ export interface components {
             kind: components["schemas"]["FileKind"];
             /** Parent Id */
             parent_id?: string | null;
+            /**
+             * Retryable
+             * @description POST .../retry would be accepted
+             * @default false
+             */
+            retryable: boolean;
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
@@ -506,6 +538,11 @@ export interface components {
             source: components["schemas"]["TextSource"];
             /** Text */
             text: string;
+        };
+        /** RetryConflict */
+        RetryConflict: {
+            /** Detail */
+            detail: string;
         };
         /**
          * Role
@@ -1027,6 +1064,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    retry_failed_document_api_v1_documents__document_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_failed, not_retryable, not_supported_yet or conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryConflict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many uploads and retries */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

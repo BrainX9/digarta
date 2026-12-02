@@ -103,6 +103,13 @@ An uploaded e-mail (`.eml`) becomes one document: its body, rendered as a PDF wi
 - `GET /api/v1/documents/{id}/attachments` lists its attachments (position, display name, type, size, `supported`, `child_document_id`).
 - `POST /api/v1/documents/{id}/attachments/{position}/import` (session and CSRF) takes a PDF attachment over as a separate document. The new document has `parent_id` set to the e-mail and `source: email`, and its processing starts at once (202). Conflicts answer 409 with `detail` `not_ready`, `unsupported`, `unavailable`, `already_imported` or `duplicate` (with `document_id`).
 
+## Retrying failed documents
+
+`POST /api/v1/documents/{id}/retry` (session and CSRF, owner only) returns a `FAILED` document to the entry state of its failed stage and enqueues the work again (202). Document responses carry `attempt` and `retryable`. Answers:
+
+- 409 with `detail` `not_failed`, `not_retryable` (the file itself is the problem), `not_supported_yet` (AI or export, before M4/M5) or `conflict`;
+- 429 when the user's upload rate limit is exhausted; retries count against it.
+
 ## Uploading documents
 
 `POST /api/v1/documents/upload` takes `multipart/form-data` with exactly one field `file` (a PDF or an e-mail message, detected from the content). Authenticate with a personal API key (created on the "API keys" page) or a web session with CSRF token:

@@ -34,6 +34,7 @@ ALLOWED_DETAIL_KEYS: Final = frozenset(
         "role",
         "scope",
         "size_bytes",
+        "stage",
         "target_user_id",
     }
 )

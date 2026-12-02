@@ -6,6 +6,7 @@ import { api, type DocumentInfo } from "@/api/client";
 import { DOCUMENT_POLL_MS, IN_PROGRESS_STATES } from "@/api/queries";
 import { EmailAttachments } from "@/components/EmailAttachments";
 import { PdfPreview } from "@/components/PdfPreview";
+import { RetryButton } from "@/components/RetryButton";
 import { StateBadge } from "@/components/StateBadge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatBytes } from "@/lib/format";
@@ -67,9 +68,19 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           <span>{t(`documents.list.sources.${document.source}`)}</span>
         </p>
         {document.state === "FAILED" && document.error_code && (
-          <p role="alert" className="mt-3 text-sm text-red-800">
-            {t(`documents.errors.${document.error_code}`)}
-          </p>
+          <div className="mt-3 text-sm">
+            <p role="alert" className="text-red-800">
+              {t(`documents.errors.${document.error_code}`)}
+            </p>
+            <p className="mt-1 text-slate-600">
+              {document.failed_stage &&
+                t("documents.failedStage", {
+                  stage: t(`documents.stages.${document.failed_stage}`),
+                })}{" "}
+              {t("documents.retry.attempts", { count: document.attempt })}
+            </p>
+            <RetryButton document={document} />
+          </div>
         )}
         {processing && (
           <p className="mt-3 text-sm text-slate-600">{t("documents.detail.processing")}</p>

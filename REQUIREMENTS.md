@@ -53,7 +53,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 
 ### Operations
 - **FR-50** Admin system configuration (providers, Paperless instances, limits, retention).
-- **FR-51** Error handling and retry of failed processing steps from the correct stage.
+- **FR-51** Error handling and retry of failed processing steps from the correct stage. **(implemented for document processing 2026-12-02, #24)** "Try again" on the document page and in the list returns a failed document to the entry state of its stage and enqueues the job. It is offered only for errors another attempt can overcome, and it counts against the upload rate limit. AI and export retries follow with M5 and M4.
 - **FR-52** Audit log for security-relevant actions (logins, key changes, approvals, exports, external AI calls, admin changes).
 - **FR-53** Docker-based operation on a Synology NAS.
 - **FR-54** Retention and deletion of originals, extracted text and chat history **(decided 2026-12-02, #19)**:

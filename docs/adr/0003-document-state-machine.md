@@ -54,6 +54,15 @@ Rules:
   - It fails `OCR_PROCESSING` documents without a job after 20 minutes with `processing_interrupted`.
 - **Tests:** the table is compared with this ADR, and property-based tests (Hypothesis) cover random walks. A worker SIGKILL test shows that nothing is lost and nothing is processed twice.
 
+## Retry by the user (2026-12-02, #24)
+
+- `POST /api/v1/documents/{id}/retry` (owner, session and CSRF) moves a `FAILED` document to the entry state of its stage through the same transition function. For the `ocr` stage, the processing job is enqueued in the same transaction. `attempt` is kept and grows with the next failure.
+- **Retryable codes:** `processing_failed`, `processing_timeout`, `processing_interrupted`, `processing_resource_limit` and `too_many_pages`; the last two can succeed after an admin raised the limits.
+- **Not retryable:** errors caused by the file itself (`original_modified`, `pdf_encrypted`, `pdf_invalid`, `email_invalid`, `email_too_complex`). They answer 409 `not_retryable`.
+- Retries of the `ai` and `export` stages answer 409 `not_supported_yet` until their jobs exist (M5, M4), so no state is reached without work behind it.
+- Each retry counts against the user's upload rate limit, so OCR cannot be kept busy in a loop. Retries are audited (`document.retry`).
+- The API reports `attempt` and `retryable`; the UI shows the button only when `retryable` is true.
+
 ## Consequences
 
 - Clear, testable behaviour; property-based tests over the transition table.

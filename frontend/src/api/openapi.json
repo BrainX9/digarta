@@ -322,6 +322,12 @@
       },
       "DocumentInfo": {
         "properties": {
+          "attempt": {
+            "default": 0,
+            "description": "Number of failures so far",
+            "title": "Attempt",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -377,6 +383,12 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "retryable": {
+            "default": false,
+            "description": "POST .../retry would be accepted",
+            "title": "Retryable",
+            "type": "boolean"
           },
           "sha256": {
             "title": "Sha256",
@@ -600,6 +612,19 @@
           "text"
         ],
         "title": "PageText",
+        "type": "object"
+      },
+      "RetryConflict": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RetryConflict",
         "type": "object"
       },
       "Role": {
@@ -1264,6 +1289,66 @@
           }
         },
         "summary": "Preview Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/retry": {
+      "post": {
+        "description": "Retry the failed stage: the document returns to its entry state (ADR-0003).",
+        "operationId": "retry_failed_document_api_v1_documents__document_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryConflict"
+                }
+              }
+            },
+            "description": "not_failed, not_retryable, not_supported_yet or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many uploads and retries"
+          }
+        },
+        "summary": "Retry Failed Document",
         "tags": [
           "documents"
         ]

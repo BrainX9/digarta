@@ -189,3 +189,32 @@ export async function importAttachment(
     return { kind: "error" };
   }
 }
+
+export type RetryResult =
+  | { kind: "ok" }
+  | { kind: "not_failed" | "not_retryable" | "not_supported_yet" | "conflict" }
+  | { kind: "throttled"; retryAfterSeconds: number }
+  | { kind: "error" };
+
+const RETRY_CONFLICTS = new Set(["not_failed", "not_retryable", "not_supported_yet", "conflict"]);
+
+/** Retry the failed stage of a document; the document returns to the stage's entry state. */
+export async function retryDocument(documentId: string): Promise<RetryResult> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/documents/{document_id}/retry", {
+      params: { path: { document_id: documentId } },
+    });
+    if (data) return { kind: "ok" };
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      return { kind: "throttled", retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : 0 };
+    }
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    if (response.status === 409 && typeof detail === "string" && RETRY_CONFLICTS.has(detail)) {
+      return { kind: detail as Exclude<RetryResult["kind"], "ok" | "throttled" | "error"> };
+    }
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
