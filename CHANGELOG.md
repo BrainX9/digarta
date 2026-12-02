@@ -76,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Footer with version and source code link (FR-55, `GET /api/v1/meta`, `DIGARTA_SOURCE_URL`).
   - German and English UI (#4); the browser language is used by default, and the choice is remembered.
   - Typed API client generated from the backend's OpenAPI schema (`digarta openapi`, `pnpm api:generate`).
+- Guide for uploading from Apple Shortcuts via the share sheet and the document scanner, with security notes on storing and revoking API keys (#17, `docs/guides/apple-shortcuts.md`).
 - Documents page (#15, FR-10, FR-12) replaces the start page:
   - Upload by drag and drop or file selection. Files are uploaded one after another with a progress bar (XMLHttpRequest). Rejections are explained per file (duplicate, too large, empty, wrong type, incomplete, too many uploads with waiting time, storage full, session expired), and failed uploads can be retried.
   - Files that are empty or larger than the server limit are rejected before sending; `GET /api/v1/meta` now includes `upload_max_bytes`.

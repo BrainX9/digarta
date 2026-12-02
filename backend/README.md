@@ -109,6 +109,8 @@ curl --fail-with-body -H "Authorization: Bearer $DIGARTA_API_KEY" \
 | 429 | Too many uploads; retry after `Retry-After` seconds |
 | 507 | Not enough free space on the data volume |
 
+For iPhone and iPad, see the step-by-step guide [Uploading from Apple Shortcuts](../docs/guides/apple-shortcuts.md).
+
 ## Background jobs
 
 PostgreSQL is the job queue (Procrastinate, ADR-0002). Start the worker with:
