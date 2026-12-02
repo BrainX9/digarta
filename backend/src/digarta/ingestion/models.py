@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
@@ -46,6 +46,13 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
         CheckConstraint(_in("source", UploadSource), name="source_valid"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
         CheckConstraint("size_bytes > 0", name="size_positive"),
+        CheckConstraint("failed_stage IN ('ocr', 'ai', 'export')", name="failed_stage_valid"),
+        # Failure details exist exactly while the document is FAILED (ADR-0003).
+        CheckConstraint(
+            "(state = 'FAILED') = (failed_stage IS NOT NULL AND error_code IS NOT NULL)",
+            name="failure_details",
+        ),
+        CheckConstraint("attempt >= 0", name="attempt_non_negative"),
         # Duplicate detection per user (FR-13), safe against concurrent uploads.
         Index("uq_documents_owner_sha256", "owner_id", "sha256", unique=True),
         # The personal queue: newest first per owner (keyset pagination over the UUIDv7 id).
@@ -61,6 +68,12 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     sha256: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(8))
+    state_changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Set while FAILED: the stage to retry (ocr, ai, export) and a user-facing error code.
+    failed_stage: Mapped[str | None] = mapped_column(String(16))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    # Number of failures so far (FR-51 retries).
+    attempt: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class UploadThrottle(Base):

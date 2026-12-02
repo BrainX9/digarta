@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.principal import Principal
 from digarta.core.config import Settings
+from digarta.documents.service import start_processing
 from digarta.ingestion.detect import HEAD_BYTES, UnsupportedFileTypeError, detect_kind
 from digarta.ingestion.models import Document, DocumentState, UploadSource
 from digarta.ingestion.multipart import FileUpload, MalformedUploadError
@@ -88,7 +89,10 @@ async def receive_upload(
     settings: Settings,
     now: datetime,
 ) -> Document:
-    """Store an uploaded PDF or e-mail as a new document in state ``RECEIVED``.
+    """Store an uploaded PDF or e-mail as a new document and start its processing.
+
+    The document is created in ``RECEIVED`` and, in the same transaction, moved to
+    ``OCR_PENDING`` with its processing job enqueued.
 
     Raises ``UploadThrottledError`` (not counted) or ``UploadRejectedError`` (audited).
     """
@@ -102,6 +106,7 @@ async def receive_upload(
             content_length=content_length,
             layout=layout,
             settings=settings,
+            now=now,
         )
     except UploadRejectedError as exc:
         await db.rollback()
@@ -127,6 +132,7 @@ async def _accept(
     content_length: int | None,
     layout: StorageLayout,
     settings: Settings,
+    now: datetime,
 ) -> Document:
     max_bytes = settings.upload_max_mb * MIB
     if content_length is not None and content_length > max_bytes + MULTIPART_OVERHEAD:
@@ -183,6 +189,9 @@ async def _accept(
             },
         )
         try:
+            # Same transaction: the document leaves RECEIVED and its processing job is
+            # enqueued; both become visible together or not at all (ADR-0002).
+            await start_processing(db, document, now=now)
             await db.commit()
         except IntegrityError:
             # A concurrent upload of the same content won the unique index.

@@ -355,3 +355,51 @@ describe("state badge", () => {
     expect(await screen.findByText(en.documents.states[state])).toHaveClass(tone);
   });
 });
+
+describe("processing progress", () => {
+  it("polls while documents are being processed and stops afterwards", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let calls = 0;
+      signedIn(() => {
+        calls += 1;
+        return {
+          items: [doc(1, { state: calls < 2 ? "OCR_PENDING" : "READY_FOR_ANALYSIS" })],
+          next_before: null,
+        };
+      });
+      await renderApp("/");
+      expect(await screen.findByText("Waiting for text recognition")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(await screen.findByText("Ready for analysis")).toBeInTheDocument();
+      const after = calls;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20000);
+      });
+      expect(calls).toBe(after); // nothing in progress: no more polling
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("explains failed documents with the failed step", async () => {
+    signedIn(() => ({
+      items: [doc(1, { state: "FAILED", failed_stage: "ocr", error_code: "original_modified" })],
+      next_before: null,
+    }));
+    await renderApp("/");
+    expect(await screen.findByText(/was changed or is missing/)).toBeInTheDocument();
+    expect(screen.getByText("Step: text recognition")).toBeInTheDocument();
+  });
+
+  it("has a message for every error code and stage in both languages", () => {
+    const codes = openapi.components.schemas.ErrorCode.enum;
+    const stages = openapi.components.schemas.Stage.enum;
+    for (const locale of [de, en]) {
+      expect(Object.keys(locale.documents.errors).sort()).toEqual([...codes].sort());
+      expect(Object.keys(locale.documents.stages).sort()).toEqual([...stages].sort());
+    }
+  });
+});

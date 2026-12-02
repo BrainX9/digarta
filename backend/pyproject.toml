@@ -31,6 +31,7 @@ dev = [
     "mypy==2.4.1",
     "testcontainers[postgres]==4.15.0",
     "httpx2==2.17.0",
+    "hypothesis==6.170.17",
 ]
 # CI security tooling; never part of the runtime image (see TESTING.md).
 security = [

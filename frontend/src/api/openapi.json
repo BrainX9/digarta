@@ -248,6 +248,26 @@
             "title": "Created At",
             "type": "string"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "filename": {
             "anyOf": [
               {
@@ -368,6 +388,17 @@
         "title": "DuplicateDocument",
         "type": "object"
       },
+      "ErrorCode": {
+        "description": "Why a document failed; shown to the user, never contains document content.",
+        "enum": [
+          "original_modified",
+          "processing_failed",
+          "processing_timeout",
+          "processing_interrupted"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
       "FileKind": {
         "description": "Accepted original formats; the value is the file extension.",
         "enum": [
@@ -466,6 +497,16 @@
           "upload"
         ],
         "title": "Scope",
+        "type": "string"
+      },
+      "Stage": {
+        "description": "Processing stage a failure belongs to; a retry re-enters this stage.",
+        "enum": [
+          "ocr",
+          "ai",
+          "export"
+        ],
+        "title": "Stage",
         "type": "string"
       },
       "UploadSource": {
