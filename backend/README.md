@@ -52,6 +52,8 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_TRUSTED_PROXIES` | `[]` | JSON list of networks whose `X-Forwarded-*` headers are trusted (used from #7 on) |
 | `DIGARTA_ENABLE_API_DOCS` | `false` | Serve `/docs`, `/redoc` and `/openapi.json` |
 | `DIGARTA_READINESS_TIMEOUT_SECONDS` | `2.0` | Timeout of the database check in `/readyz` |
+| `DIGARTA_STATIC_DIR` | `static` | Built frontend served by the app (relative to the working directory, `/app/static` in the image); disabled when it has no `index.html` |
+| `DIGARTA_SOURCE_URL` | `https://github.com/BrainX9/digarta` | Source code link shown in the UI footer (AGPL-3.0 §13); point it to your own source when you modify DIGARTA |
 | `DIGARTA_SESSION_IDLE_MINUTES` | `120` | Session ends after this much inactivity |
 | `DIGARTA_SESSION_MAX_HOURS` | `24` | Absolute session lifetime |
 | `DIGARTA_COOKIE_SECURE` | `true` | `false` only for local development over plain HTTP (rejected in `production`); cookies then lose the `__Host-` prefix |

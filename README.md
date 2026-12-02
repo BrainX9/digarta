@@ -22,12 +22,12 @@ Modular monolith, three containers: `db` (PostgreSQL with pgvector), `app` (Fast
 ## Quick start (development)
 
 ```sh
-export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)
+export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24) DIGARTA_VERSION=dev
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 docker compose -f compose.yaml -f compose.dev.yaml exec app digarta create-user --username admin --admin
 ```
 
-The API is then available at `http://127.0.0.1:8030` (docs at `/docs`). See [docs/operations/docker.md](docs/operations/docker.md) for production and [backend/README.md](backend/README.md) for backend development.
+The web interface is then available at `http://127.0.0.1:8030` (API docs at `/docs`). See [docs/operations/docker.md](docs/operations/docker.md) for production, [backend/README.md](backend/README.md) for backend and [frontend/README.md](frontend/README.md) for frontend development.
 
 ## Documentation
 

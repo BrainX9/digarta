@@ -1,11 +1,25 @@
 # syntax=docker/dockerfile:1
 # One image for the `app` and `worker` services (ADR-0006).
-# Stages: builder (Python dependencies) → runtime. A frontend build stage follows with #8.
+# Stages: frontend (Vite build) and builder (Python dependencies) → runtime. Node, pnpm and uv
+# stay in the build stages; the runtime image contains Python and the static frontend only.
 
 ARG PYTHON_IMAGE=python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
 
 FROM ${UV_IMAGE} AS uv
+
+FROM ${NODE_IMAGE} AS frontend
+# pnpm from a lockfile with integrity hashes (same as CI); no install scripts.
+WORKDIR /src/ci/tools/pnpm
+COPY ci/tools/pnpm/package.json ci/tools/pnpm/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+ENV PATH="/src/ci/tools/pnpm/node_modules/.bin:${PATH}"
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build
 
 FROM ${PYTHON_IMAGE} AS builder
 COPY --from=uv /uv /usr/local/bin/uv
@@ -43,6 +57,8 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
+# Served by the app (settings.static_dir defaults to ./static).
+COPY --from=frontend /src/frontend/dist ./static
 
 ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \

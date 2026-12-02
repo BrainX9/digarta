@@ -50,4 +50,15 @@ updates:
     commit-message:
       prefix: ci(deps)
 
-  # npm (frontend) is added with #8.
+  - package-ecosystem: npm
+    directories: [/frontend, /ci/tools/pnpm]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    labels: [type:chore, area:frontend]
+    commit-message:
+      prefix: chore(deps)

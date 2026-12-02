@@ -45,6 +45,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - New commands `digarta serve` (migrations plus server) and `digarta healthcheck app|worker`.
   - Idle footprint measured at about 203 MiB RAM for the whole stack.
 
+#### Frontend
+
+- Frontend skeleton (#8):
+  - React, TypeScript, Vite, Tailwind CSS and shadcn/ui components.
+  - Login page with validation, error and lock-out messages; sign-out with the CSRF token.
+  - Protected start page; redirects only to paths inside the app.
+  - Footer with version and source code link (FR-55, `GET /api/v1/meta`, `DIGARTA_SOURCE_URL`).
+  - German and English UI (#4); the browser language is used by default, and the choice is remembered.
+  - Typed API client generated from the backend's OpenAPI schema (`digarta openapi`, `pnpm api:generate`).
+- The app serves the built frontend: hashed assets are cached for a year, `index.html` is always revalidated, and client routes fall back to `index.html` (API paths never do).
+- Security headers on every response: a strict Content-Security-Policy without inline scripts, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, COOP and CORP.
+- The image gains a frontend build stage; Node.js is not part of the runtime image.
+
 #### Continuous integration
 
 - CI quality gates in GitHub Actions (#11):
@@ -52,7 +65,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Image build on native amd64 and arm64 runners with Hadolint, a smoke test and Trivy (image and Dockerfile). Only findings with an available fix block; a nightly run also lists unfixed ones.
   - `scripts/checks.sh` runs the same checks locally.
   - Third-party actions pinned by commit SHA, tool images by digest (`ci/tools/`), least-privilege token permissions.
-  - Dependabot for uv, Docker, Docker Compose and GitHub Actions with a 7-day cooldown.
+  - Dependabot for uv, npm, Docker, Docker Compose and GitHub Actions with a 7-day cooldown.
+  - Frontend gates (ESLint, Prettier, tsc, Vitest, pnpm audit) and a check that the generated API client is up to date (#8).
 - Release scheme for the first public version `0.1.0` (Beta) documented in `docs/releasing.md`.
 - Release workflow (#12): a tag `vX.Y.Z` runs all CI gates, verifies the version, builds `linux/amd64` and `linux/arm64` on native runners, scans each digest with Trivy before tagging, publishes a multi-arch image to `ghcr.io/brainx9/digarta` with BuildKit SBOM and provenance plus a GitHub-signed build provenance attestation, and creates the GitHub release (pre-release during the beta) with notes from the CHANGELOG and SBOM files. Manual runs are dry runs.
 
