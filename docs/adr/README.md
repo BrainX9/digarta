@@ -13,3 +13,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0007](0007-paperless-export.md) | Paperless-ngx export, task tracking, reconciliation | accepted |
 | [0008](0008-ai-provider-abstraction.md) | AI provider abstraction and output validation | accepted |
 | [0009](0009-rag-ready-database.md) | Database prepared for RAG | accepted |
+| [0010](0010-email-handling.md) | E-mail and attachment handling | accepted |
