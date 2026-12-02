@@ -96,6 +96,10 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     revision_count: Mapped[int] = mapped_column(default=0, server_default="0")
     approved_revision: Mapped[int | None]
     approved_at: Mapped[datetime | None]
+    # Export (#29): the Paperless-ngx document and how it was found (created, already_present,
+    # found_by_checksum); the attempts are in document_exports.
+    paperless_document_id: Mapped[int | None] = mapped_column(BigInteger)
+    export_result: Mapped[str | None] = mapped_column(String(24))
     # The e-mail a document was taken from (ADR-0010); same owner, enforced by the service.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("documents.id", ondelete="RESTRICT"), index=True

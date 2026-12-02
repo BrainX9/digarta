@@ -235,8 +235,14 @@ async def _has_active_job(db: AsyncSession, document_id: uuid.UUID) -> bool:
 )
 async def reconcile_documents(context: JobContext, timestamp: int = 0) -> None:
     """Recover documents whose processing job was lost; runs at worker start and every 5 min."""
-    requeued, interrupted = await reconcile(session_factory(context), now=_now())
-    await log.ainfo("documents reconciled", requeued=requeued, interrupted=interrupted)
+    from digarta.documents.export import requeue_lost  # imports the paperless jobs
+
+    factory = session_factory(context)
+    requeued, interrupted = await reconcile(factory, now=_now())
+    exports = await requeue_lost(factory)
+    await log.ainfo(
+        "documents reconciled", requeued=requeued, interrupted=interrupted, exports=exports
+    )
 
 
 async def reconcile(factory: Factory, *, now: datetime) -> tuple[int, int]:

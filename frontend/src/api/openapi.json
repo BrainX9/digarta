@@ -578,6 +578,18 @@
               }
             ]
           },
+          "export_result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "created, already_present (duplicate) or found_by_checksum",
+            "title": "Export Result"
+          },
           "failed_stage": {
             "anyOf": [
               {
@@ -606,6 +618,18 @@
           },
           "kind": {
             "$ref": "#/components/schemas/FileKind"
+          },
+          "paperless_document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The document in Paperless-ngx after the transfer",
+            "title": "Paperless Document Id"
           },
           "parent_id": {
             "anyOf": [
@@ -744,7 +768,13 @@
           "pdf_invalid",
           "too_many_pages",
           "email_invalid",
-          "email_too_complex"
+          "email_too_complex",
+          "paperless_rejected",
+          "paperless_unavailable",
+          "paperless_consumption_failed",
+          "export_stalled",
+          "not_connected",
+          "token_unreadable"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -2282,6 +2312,66 @@
           }
         },
         "summary": "Import Email Attachment",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/export": {
+      "post": {
+        "description": "Transfer the approved revision to Paperless-ngx; the state shows the progress.",
+        "operationId": "start_export_api_v1_documents__document_id__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "State or revision conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "encryption_unavailable: the server has no key file"
+          }
+        },
+        "summary": "Start Export",
         "tags": [
           "documents"
         ]

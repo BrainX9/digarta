@@ -168,6 +168,12 @@ class DocumentInfo(BaseModel):
         default=None, description="Revision with a valid approval (export uses exactly this one)"
     )
     approved_at: datetime | None = None
+    paperless_document_id: int | None = Field(
+        default=None, description="The document in Paperless-ngx after the transfer"
+    )
+    export_result: str | None = Field(
+        default=None, description="created, already_present (duplicate) or found_by_checksum"
+    )
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -189,6 +195,8 @@ class DocumentInfo(BaseModel):
             revision=document.revision_count,
             approved_revision=document.approved_revision,
             approved_at=document.approved_at,
+            paperless_document_id=document.paperless_document_id,
+            export_result=document.export_result,
         )
 
 

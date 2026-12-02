@@ -494,3 +494,105 @@ describe("metadata editor", () => {
     expect(screen.queryByRole("button", { name: "Withdraw approval" })).not.toBeInTheDocument();
   });
 });
+
+describe("transfer to Paperless-ngx", () => {
+  const approved = () =>
+    doc({
+      state: "APPROVED",
+      revision: 1,
+      approved_revision: 1,
+      approved_at: "2026-12-02T11:00:00Z",
+    });
+
+  it("starts the transfer, shows the progress and the result with a link", async () => {
+    const state = { doc: approved(), revisions: [revision(1)] };
+    const requests = api(state, {
+      [`POST ${DOC_URL}/export`]: () => {
+        state.doc = { ...approved(), state: "EXPORT_VERIFYING" };
+        return json(state.doc, 202);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Transfer to Paperless-ngx" }));
+    expect(await screen.findByText(/Transferring to Paperless-ngx/)).toBeInTheDocument();
+    const post = requests.find((r) => r.url.endsWith("/export"));
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+  });
+
+  it.each([
+    ["created", null],
+    ["already_present", /already had this file/],
+    ["found_by_checksum", /confirmed by finding the file/],
+  ])("shows a completed transfer (%s)", async (result, note) => {
+    api({
+      doc: { ...approved(), state: "COMPLETED", paperless_document_id: 42, export_result: result },
+      revisions: [revision(1)],
+    });
+    await renderApp(`/documents/${ID}`);
+    const link = await screen.findByRole("link", { name: "In Paperless-ngx as document #42." });
+    expect(link).toHaveAttribute("href", "http://paperless:8000/documents/42/details");
+    if (note) expect(screen.getByText(note)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Transfer to Paperless-ngx" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a completed transfer without a known instance address", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      [`GET ${DOC_URL}`]: () =>
+        json({
+          ...approved(),
+          state: "COMPLETED",
+          paperless_document_id: 42,
+          export_result: "created",
+        }),
+      [`GET ${DOC_URL}/texts`]: () => json([]),
+      [`GET ${DOC_URL}/revisions`]: () => json([revision(1)]),
+      "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText("In Paperless-ngx as document #42.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /document #42/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the reconciliation", async () => {
+    api({ doc: { ...approved(), state: "RECONCILING" }, revisions: [revision(1)] });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/whether the transfer arrived/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [503, { detail: "encryption_unavailable" }, "no encryption key"],
+    [409, { detail: "not_connected" }, "not connected"],
+    [500, { detail: "x" }, "Something went wrong"],
+  ])("explains a refused transfer (%i)", async (status, body, message) => {
+    api(
+      { doc: approved(), revisions: [revision(1)] },
+      { [`POST ${DOC_URL}/export`]: () => json(body, status) },
+    );
+    await renderApp(`/documents/${ID}`);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Transfer to Paperless-ngx" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("reports a network failure", async () => {
+    api(
+      { doc: approved(), revisions: [revision(1)] },
+      {
+        [`POST ${DOC_URL}/export`]: () => {
+          throw new Error("offline");
+        },
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Transfer to Paperless-ngx" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+});

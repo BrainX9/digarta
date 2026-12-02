@@ -24,6 +24,7 @@ export const REVISION_CONFLICTS = [
   "original_modified",
   "metadata_changed",
   "conflict",
+  "encryption_unavailable",
 ] as const;
 export type RevisionConflict = (typeof REVISION_CONFLICTS)[number];
 
@@ -114,6 +115,22 @@ export async function revokeApproval(documentId: string): Promise<ChangeResult> 
       params: { path: { document_id: documentId } },
     });
     if (data) return { kind: "ok", document: data, created: false };
+    return failure(response.status, error);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+/** Starts the transfer of the approved revision to Paperless-ngx (#29). */
+export async function startExport(documentId: string): Promise<ChangeResult> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/documents/{document_id}/export", {
+      params: { path: { document_id: documentId } },
+    });
+    if (data) return { kind: "ok", document: data, created: false };
+    if (response.status === 503) {
+      return { kind: "conflict", reason: "encryption_unavailable", errors: [] };
+    }
     return failure(response.status, error);
   } catch {
     return { kind: "error" };

@@ -121,6 +121,12 @@ async def test_retryable_codes(
         ErrorCode.PROCESSING_INTERRUPTED,
         ErrorCode.PROCESSING_RESOURCE_LIMIT,
         ErrorCode.TOO_MANY_PAGES,
+        ErrorCode.PAPERLESS_REJECTED,
+        ErrorCode.PAPERLESS_UNAVAILABLE,
+        ErrorCode.PAPERLESS_CONSUMPTION_FAILED,
+        ErrorCode.EXPORT_STALLED,
+        ErrorCode.NOT_CONNECTED,
+        ErrorCode.TOKEN_UNREADABLE,
     }
     assert (code in RETRYABLE_CODES) is expected
     document_id = await _failed(web, session_factory, engine, code)
@@ -133,11 +139,10 @@ async def test_retryable_codes(
         assert response.json() == {"detail": "not_retryable"}
 
 
-@pytest.mark.parametrize("stage", ["ai", "export"])
-async def test_later_stages_are_not_supported_yet(
-    web: TestClient, session_factory: Factory, engine: AsyncEngine, stage: str
+async def test_the_ai_stage_is_not_supported_yet(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine
 ) -> None:
-    document_id = await _failed(web, session_factory, engine, stage=stage)
+    document_id = await _failed(web, session_factory, engine, stage="ai")
     assert web.get(f"{DOCS}/{document_id}").json()["retryable"] is False
     response = _retry(web, document_id)
     assert response.status_code == 409

@@ -42,6 +42,20 @@ class OutboundErrorCode(StrEnum):
     TIMEOUT = "timeout"
     TLS_ERROR = "tls_error"
     INVALID_RESPONSE = "invalid_response"
+    CONNECTION_LOST = "connection_lost"  # broken after connecting; the request may have arrived
+
+
+# Errors that prove the request never reached the target (nothing was sent).
+NOT_SENT: Final = frozenset(
+    {
+        OutboundErrorCode.INVALID_URL,
+        OutboundErrorCode.TARGET_BLOCKED,
+        OutboundErrorCode.HTTPS_REQUIRED,
+        OutboundErrorCode.UNRESOLVABLE,
+        OutboundErrorCode.UNREACHABLE,
+        OutboundErrorCode.TLS_ERROR,
+    }
+)
 
 
 class OutboundError(Exception):

@@ -2,7 +2,7 @@
 # Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
 # subcommands, so a local run checks exactly what CI checks. See TESTING.md.
 #
-# Usage: scripts/checks.sh <lint|test|frontend|api-client|sast|audit|secrets|workflows|image|all>
+# Usage: scripts/checks.sh <lint|test|paperless|frontend|api-client|sast|audit|secrets|workflows|image|all>
 #
 # Needs uv, Node.js with pnpm, and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
 set -euo pipefail
@@ -29,6 +29,12 @@ check_lint() {
 check_test() {
   cd "$BACKEND"
   uv run --frozen pytest --cov --cov-report=term-missing
+}
+
+# Export against a real Paperless-ngx (#29): slow, so a separate subcommand and CI job.
+check_paperless() {
+  cd "$BACKEND"
+  uv run --frozen pytest -m paperless --no-cov tests/paperless
 }
 
 check_frontend() {
@@ -123,6 +129,7 @@ main() {
   local command="${1:-}"
   case "$command" in
     lint | test | frontend | sast | audit | secrets | workflows | image) "check_$command" ;;
+    paperless) check_paperless ;;
     api-client) check_api_client ;;
     all)
       # One call per line: errexit is suspended inside functions chained with &&.
@@ -137,7 +144,7 @@ main() {
       check_image
       ;;
     *)
-      echo "usage: $0 <lint|test|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
+      echo "usage: $0 <lint|test|paperless|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
       exit 2
       ;;
   esac
