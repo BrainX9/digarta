@@ -16,7 +16,15 @@ from tests.integration.conftest import alembic_config
 
 pytestmark = pytest.mark.integration
 
-APP_TABLES = {"users", "audit_log", "sessions", "login_throttle", "api_keys"}
+APP_TABLES = {
+    "users",
+    "audit_log",
+    "sessions",
+    "login_throttle",
+    "api_keys",
+    "documents",
+    "upload_throttle",
+}
 
 
 def _tables(connection: Connection) -> set[str]:
@@ -52,4 +60,4 @@ async def test_models_match_migrations(engine: AsyncEngine) -> None:
 def test_single_head() -> None:
     """A new Procrastinate release with new revisions needs a merge revision."""
     heads = ScriptDirectory.from_config(alembic_config()).get_heads()
-    assert heads == ["0004"] or len(heads) == 1
+    assert heads == ["0005"] or len(heads) == 1

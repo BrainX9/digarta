@@ -64,7 +64,7 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | |
 | argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence; brings argon2-cffi-bindings 26.2.0 (MIT), cffi (MIT-0) and pycparser (BSD-3-Clause) |
 | httpx | 0.29.0 | 2026-11-26 | BSD-3-Clause | Paperless and AI provider clients |
-| python-multipart | 0.0.34 | 2026-11-16 | Apache-2.0 | |
+| python-multipart | 0.0.34 | 2026-11-16 | Apache-2.0 | direct dependency since #14: streaming upload parser (no spooling to `/tmp`) |
 | structlog | 26.1.0 | 2026-06-06 | MIT OR Apache-2.0 | |
 | openai (optional adapter) | 3.60.0 | 2026-11-26 | Apache-2.0 | only if a thin httpx adapter is not enough (ADR-0008) |
 | pgvector (M8) | 0.5.1 | 2026-10-09 | MIT | |

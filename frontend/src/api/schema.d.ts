@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload */
+        post: operations["upload_api_v1_documents_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -245,6 +262,31 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * DocumentState
+         * @description All states of ADR-0003; transitions follow with the state machine (#20).
+         * @enum {string}
+         */
+        DocumentState: "RECEIVED" | "OCR_PENDING" | "OCR_PROCESSING" | "READY_FOR_ANALYSIS" | "AI_PROCESSING" | "REVIEW_REQUIRED" | "APPROVED" | "EXPORTING" | "EXPORT_VERIFYING" | "COMPLETED" | "FAILED" | "RECONCILING" | "DISCARDED";
+        /** DuplicateDocument */
+        DuplicateDocument: {
+            /**
+             * Detail
+             * @default duplicate
+             */
+            detail: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+        };
+        /**
+         * FileKind
+         * @description Accepted original formats; the value is the file extension.
+         * @enum {string}
+         */
+        FileKind: "pdf" | "eml";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -283,6 +325,27 @@ export interface components {
          * @enum {string}
          */
         Scope: "upload";
+        /** UploadedDocument */
+        UploadedDocument: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Filename */
+            filename: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["FileKind"];
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            state: components["schemas"]["DocumentState"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -483,6 +546,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CurrentUser"];
                 };
+            };
+        };
+    };
+    upload_api_v1_documents_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedDocument"];
+                };
+            };
+            /** @description Malformed multipart body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Same file already uploaded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateDocument"];
+                };
+            };
+            /** @description File too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a PDF or e-mail message */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many uploads */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not enough storage space */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

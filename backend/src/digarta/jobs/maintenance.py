@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from digarta.auth.sessions import purge_expired_sessions
 from digarta.auth.throttle import purge_stale_throttles
 from digarta.core.config import get_settings
+from digarta.ingestion.throttle import purge_stale_upload_throttles
 from digarta.jobs.app import QUEUE_MAINTENANCE, app
 from digarta.jobs.timeouts import with_timeout
 from digarta.storage.files import purge_stale_tmp
@@ -44,14 +45,17 @@ def session_factory(context: JobContext) -> async_sessionmaker[AsyncSession]:
 )
 @with_timeout(60)
 async def cleanup_auth_state(context: JobContext, timestamp: int) -> None:
-    """Delete expired sessions and stale login throttling rows."""
+    """Delete expired sessions and stale login and upload throttling rows."""
     settings = get_settings()
     now = datetime.now(UTC)
     async with session_factory(context)() as db:
         sessions = await purge_expired_sessions(db, now=now, settings=settings)
         throttles = await purge_stale_throttles(db, now=now, settings=settings)
+        uploads = await purge_stale_upload_throttles(db, now=now, settings=settings)
         await db.commit()
-    await log.ainfo("auth state cleaned", sessions=sessions, throttles=throttles)
+    await log.ainfo(
+        "auth state cleaned", sessions=sessions, throttles=throttles, upload_throttles=uploads
+    )
 
 
 @app.periodic(cron="*/5 * * * *", periodic_id="recover_stalled_jobs")

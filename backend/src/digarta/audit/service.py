@@ -21,16 +21,19 @@ type DetailValue = str | int | float | bool | None
 ALLOWED_DETAIL_KEYS: Final = frozenset(
     {
         "attempt",
+        "auth_method",
         "client_ip",
         "count",
         "error_code",
         "field",
+        "file_kind",
         "key_prefix",
         "model",
         "provider",
         "reason",
         "role",
         "scope",
+        "size_bytes",
         "target_user_id",
     }
 )
