@@ -109,6 +109,18 @@ def _migrate() -> None:
     command.upgrade(config, "head")
 
 
+def _prepare_storage(data_dir: Path) -> bool:
+    """Create the storage layout; print a clear message if the directory is not usable."""
+    from digarta.storage.layout import StorageLayout, StorageUnavailableError
+
+    try:
+        StorageLayout(data_dir).ensure()
+    except StorageUnavailableError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
 def _cmd_serve(_: argparse.Namespace) -> int:
     import uvicorn
 
@@ -118,6 +130,8 @@ def _cmd_serve(_: argparse.Namespace) -> int:
 
     settings = Settings()  # values come from the environment
     configure_logging(settings.log_level)
+    if not _prepare_storage(settings.data_dir):
+        return 1
     if settings.auto_migrate:
         _migrate()
     uvicorn.run(
@@ -139,6 +153,8 @@ def _cmd_worker(_: argparse.Namespace) -> int:
 
     settings = Settings()  # values come from the environment
     configure_logging(settings.log_level)
+    if not _prepare_storage(settings.data_dir):
+        return 1
     asyncio.run(run_workers(settings))
     return 0
 

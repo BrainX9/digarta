@@ -23,6 +23,10 @@ Exactly three containers:
 - OCR runs as a subprocess with a hard timeout, `RLIMIT_AS`, `RLIMIT_CPU`, `RLIMIT_NPROC`, a per-job temporary directory and read-only access to originals.
 - Containers run as non-root with read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, memory/CPU/PID limits and health checks.
 
+## Amendment (2026-12-02, #16)
+
+Instead of three volumes (`originals`, `derived`, `tmp`), one volume `data` holds all three directories, as approved by the Product Owner. Backups only need the database plus one directory. `tmp` must be on the same filesystem as the originals so they can be published atomically with `link`. Large files also stay out of tmpfs, and therefore out of RAM. "Read-only access to originals" is enforced through file modes (0440) and read-only file handles opened without following symlinks, not through a read-only mount, because the worker must be able to delete documents for retention.
+
 ## Consequences
 
 - Minimal footprint and simple operations.

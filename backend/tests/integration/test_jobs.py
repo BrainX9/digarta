@@ -255,6 +255,18 @@ async def test_remove_old_jobs(session_factory: Factory, engine: AsyncEngine) ->
     assert await _jobs(engine, "test_record") == []
 
 
+async def test_cleanup_storage_tmp(session_factory: Factory, data_dir: Path) -> None:
+    old, fresh = data_dir / "tmp" / "old.part", data_dir / "tmp" / "fresh.part"
+    for path in (old, fresh):
+        path.write_bytes(b"partial upload")
+    stale = time.time() - maintenance.STALE_TMP_SECONDS - 60
+    os.utime(old, (stale, stale))
+    await _defer(session_factory, maintenance.cleanup_storage_tmp, timestamp=0)
+    await _drain()
+    assert not old.exists()
+    assert fresh.exists()
+
+
 def _start_worker(
     module: str = "tests.integration.worker_process", *args: str, **extra_env: str
 ) -> subprocess.Popen[bytes]:

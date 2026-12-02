@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from digarta.core.config import Settings
 from digarta.core.db import ping
 from digarta.core.deps import get_app_settings
+from digarta.storage.layout import StorageLayout
 
 router = APIRouter(tags=["health"])
 log = structlog.get_logger(__name__)
@@ -40,7 +41,10 @@ async def readyz(
     engine: Annotated[AsyncEngine, Depends(get_engine)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> HealthStatus | JSONResponse:
-    """Readiness: the database is reachable."""
+    """Readiness: the database is reachable and the data directory is writable."""
+    if not StorageLayout(settings.data_dir).is_ready():
+        await log.awarning("readiness check failed", reason="storage")
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
     try:
         await ping(engine, settings.readiness_timeout_seconds)
     except Exception as exc:  # any failure means "not ready"; details only in the log

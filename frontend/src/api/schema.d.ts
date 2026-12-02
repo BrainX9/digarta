@@ -139,7 +139,7 @@ export interface paths {
         };
         /**
          * Readyz
-         * @description Readiness: the database is reachable.
+         * @description Readiness: the database is reachable and the data directory is writable.
          */
         get: operations["readyz_readyz_get"];
         put?: never;

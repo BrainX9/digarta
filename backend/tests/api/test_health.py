@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -76,3 +77,24 @@ def test_create_app_reads_settings_from_environment(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("DIGARTA_DATABASE_URL", "postgresql+psycopg://u:p@localhost:1/x")
     app = create_app()
     assert app.state.settings.database_url.get_secret_value().endswith("/x")
+
+
+def test_readyz_503_when_storage_is_not_writable(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    data_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def ok(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(health, "ping", ok)
+    assert client.get("/readyz").status_code == 200
+    (data_dir / "tmp").chmod(0o500)
+    try:
+        response = client.get("/readyz")
+    finally:
+        (data_dir / "tmp").chmod(0o750)
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+    assert "storage" in capsys.readouterr().out

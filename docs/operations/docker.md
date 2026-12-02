@@ -32,6 +32,17 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 Synology-specific instructions, backup and restore follow in milestone M7.
 
+### Volumes and file storage
+
+| Volume | Mounted in | Content |
+|---|---|---|
+| `db` | `db` | PostgreSQL data |
+| `data` | `app`, `worker` at `/data` | `originals/` (uploaded files, write-once, mode 0440), `derived/` (processing results), `tmp/` (in-flight writes) |
+
+The database and `data` belong together: back them up at the same time, and restore them together. A named volume gets the right owner automatically. If you use a bind mount instead (for example a folder on a Synology share), the folder must be writable by UID/GID 10001 before the first start, for example `sudo chown 10001:10001 <folder> && sudo chmod 750 <folder>`. Otherwise `app` and `worker` stop with the message "data directory /data is not writable". The folder must be on a local filesystem that supports hard links (ext4 and btrfs do; network shares such as SMB or NFS are not supported).
+
+Uploads are refused when less than `DIGARTA_STORAGE_MIN_FREE_MB` (default 1024) is free on the volume, so a full disk never stops PostgreSQL.
+
 ### Updating
 
 Back up first (see M7), set the new `DIGARTA_VERSION` in `.env`, then:
@@ -51,16 +62,16 @@ export DIGARTA_VERSION=dev   # required by compose.yaml; the dev override builds
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
-The dev override builds the image locally (`digarta:dev`), publishes the app on `127.0.0.1:8030` only, enables the API docs at `/docs`, allows cookies over plain HTTP and logs at `DEBUG` level. `docker compose -f compose.yaml -f compose.dev.yaml down -v` removes the stack including the database volume.
+The dev override builds the image locally (`digarta:dev`), publishes the app on `127.0.0.1:8030` only, enables the API docs at `/docs`, allows cookies over plain HTTP and logs at `DEBUG` level. `docker compose -f compose.yaml -f compose.dev.yaml down -v` removes the stack including the database and data volumes.
 
-The Compose project name `digarta` isolates networks (`digarta_default`) and volumes (`digarta_db`) from other projects on the same host.
+The Compose project name `digarta` isolates networks (`digarta_default`) and volumes (`digarta_db`, `digarta_data`) from other projects on the same host.
 
 ## Hardening
 
 All three containers run with:
 
 - a non-root user (`app` and `worker`: UID 10001; `db`: `postgres`, UID 999);
-- a read-only root filesystem; only `/tmp` (and `/var/run/postgresql` for `db`) are writable tmpfs mounts, plus the database volume;
+- a read-only root filesystem; only `/tmp` (and `/var/run/postgresql` for `db`) are writable tmpfs mounts, plus the `db` and `data` volumes;
 - `cap_drop: [ALL]` and `no-new-privileges`;
 - memory, CPU and PID limits, health checks, `restart: unless-stopped`, log rotation (3 × 10 MB).
 
@@ -74,7 +85,7 @@ The image contains Tesseract (German and English) but no Ghostscript, unpaper or
 
 ## Health checks and failure behaviour
 
-- `app`: `digarta healthcheck app` calls `/healthz` (liveness). `/readyz` additionally checks the database.
+- `app`: `digarta healthcheck app` calls `/healthz` (liveness). `/readyz` additionally checks the database and that the data directory is writable.
 - `worker`: `digarta healthcheck worker` requires a database connection and a worker heartbeat younger than 60 s.
 - `db`: `pg_isready`.
 

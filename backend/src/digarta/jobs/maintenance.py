@@ -1,5 +1,6 @@
 """Periodic maintenance tasks."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -14,6 +15,8 @@ from digarta.auth.throttle import purge_stale_throttles
 from digarta.core.config import get_settings
 from digarta.jobs.app import QUEUE_MAINTENANCE, app
 from digarta.jobs.timeouts import with_timeout
+from digarta.storage.files import purge_stale_tmp
+from digarta.storage.layout import StorageLayout
 
 log = structlog.get_logger(__name__)
 
@@ -22,6 +25,8 @@ log = structlog.get_logger(__name__)
 MAINTENANCE_RETRY: Final = procrastinate.RetryStrategy(max_attempts=4, exponential_wait=2)
 # A job counts as stalled when its worker has not sent a heartbeat for this long.
 STALLED_AFTER_SECONDS: Final = 60
+# Leftovers of interrupted writes in the storage tmp directory are removed after this long.
+STALE_TMP_SECONDS: Final = 24 * 60 * 60
 
 
 def session_factory(context: JobContext) -> async_sessionmaker[AsyncSession]:
@@ -77,3 +82,18 @@ async def remove_old_jobs(context: JobContext, timestamp: int) -> None:
         "remove_aborted": True,
     }
     await builtin_tasks.remove_old_jobs(context, **kwargs)
+
+
+@app.periodic(cron="7 * * * *", periodic_id="cleanup_storage_tmp")
+@app.task(
+    name="cleanup_storage_tmp",
+    queue=QUEUE_MAINTENANCE,
+    queueing_lock="cleanup_storage_tmp",
+    retry=MAINTENANCE_RETRY,
+)
+@with_timeout(300)
+async def cleanup_storage_tmp(timestamp: int) -> None:
+    """Delete ``*.part`` files left behind by interrupted writes."""
+    layout = StorageLayout(get_settings().data_dir)
+    removed = await asyncio.to_thread(purge_stale_tmp, layout, older_than_seconds=STALE_TMP_SECONDS)
+    await log.ainfo("storage tmp cleaned", removed=removed)

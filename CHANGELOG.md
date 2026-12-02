@@ -51,6 +51,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Bearer authentication is accepted only by endpoints that opt in with `require_scope()`; a request with an `Authorization` header is never authenticated by its session cookie (session endpoints reject it).
   - Audit events `api_key.create` and `api_key.revoke`; rejected keys are logged with their prefix only.
   - Keys of other users are indistinguishable from unknown keys (404), also for admins.
+- File storage (#16):
+  - One `data` volume (`/data`) with `originals/`, `derived/` and `tmp/`. Paths are built from document UUIDs only, with no symlinks and no traversal.
+  - Originals are written once: streamed with a size limit and SHA-256, published atomically with `link`, mode 0440. The hash can be re-verified at any time.
+  - Derived files are replaced atomically. Deleting a document removes all of its files.
+  - Writes are refused below `DIGARTA_STORAGE_MIN_FREE_MB` (default 1024). Leftover partial writes are removed hourly.
+  - `serve` and `worker` create the layout at start-up and stop with a clear message if `/data` is not writable. `/readyz` checks the storage too.
 
 #### Frontend
 
