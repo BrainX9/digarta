@@ -1,12 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Outlet, useNavigate } from "react-router";
+import { NavLink, Outlet, useNavigate } from "react-router";
 
 import { logout } from "@/api/queries";
 import { meQueryKey, useCurrentUser } from "@/api/queries";
 import { Footer } from "@/components/Footer";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
+
+function navLinkClass({ isActive }: { isActive: boolean }): string {
+  return isActive
+    ? "font-medium text-blue-900 underline underline-offset-4"
+    : "text-slate-700 hover:text-blue-900";
+}
 
 export function AppLayout() {
   const { t } = useTranslation();
@@ -24,7 +30,19 @@ export function AppLayout() {
     <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="border-b border-slate-200 bg-white px-6 py-3">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <span className="text-lg font-semibold text-blue-900">{t("app.name")}</span>
+          <div className="flex items-center gap-6">
+            <span className="text-lg font-semibold text-blue-900">{t("app.name")}</span>
+            {user && (
+              <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
+                <NavLink to="/" end className={navLinkClass}>
+                  {t("nav.home")}
+                </NavLink>
+                <NavLink to="/api-keys" className={navLinkClass}>
+                  {t("nav.apiKeys")}
+                </NavLink>
+              </nav>
+            )}
+          </div>
           <div className="flex items-center gap-4">
             <LanguageSwitcher />
             {user && (

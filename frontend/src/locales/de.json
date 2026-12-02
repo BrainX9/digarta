@@ -32,6 +32,9 @@
     "nextSteps": "Hochladen und Prüfen von Dokumenten folgen in den nächsten Meilensteinen."
   },
   "nav": {
+    "home": "Start",
+    "apiKeys": "API-Schlüssel",
+    "main": "Hauptnavigation",
     "logout": "Abmelden"
   },
   "status": {
@@ -40,5 +43,55 @@
   "footer": {
     "version": "Version {{version}}",
     "source": "Quellcode (AGPL-3.0)"
+  },
+  "apiKeys": {
+    "title": "API-Schlüssel",
+    "intro": "Mit persönlichen API-Schlüsseln können Automationen wie Apple Kurzbefehle Dokumente in deinem Namen hochladen. Sende den Schlüssel im Header „Authorization: Bearer <Schlüssel>“. Ein Schlüssel kann nur hochladen; anmelden oder Schlüssel verwalten kann er nicht.",
+    "name": "Name",
+    "namePlaceholder": "z. B. iPhone-Kurzbefehl",
+    "nameRequired": "Bitte gib einen Namen ein.",
+    "nameTooLong": "Der Name darf höchstens 64 Zeichen lang sein.",
+    "nameInvalid": "Der Name darf keine Steuerzeichen enthalten.",
+    "expiry": "Läuft ab",
+    "expiryOptions": {
+      "30": "in 30 Tagen",
+      "90": "in 90 Tagen",
+      "365": "in 1 Jahr",
+      "never": "nie"
+    },
+    "create": "Schlüssel erstellen",
+    "limit": "Du hast die Höchstzahl aktiver Schlüssel erreicht. Widerrufe zuerst einen Schlüssel, den du nicht mehr brauchst.",
+    "createError": "Der Schlüssel konnte nicht erstellt werden. Bitte versuche es später erneut.",
+    "createdTitle": "Dein neuer Schlüssel „{{name}}“",
+    "createdHint": "Kopiere den Schlüssel jetzt und bewahre ihn sicher auf. Er wird nur einmal angezeigt und kann später nicht mehr abgerufen werden.",
+    "keyLabel": "Neuer API-Schlüssel",
+    "copy": "Kopieren",
+    "copied": "Schlüssel in die Zwischenablage kopiert.",
+    "copyFailed": "Kopieren fehlgeschlagen. Bitte markiere den Schlüssel und kopiere ihn von Hand.",
+    "done": "Fertig",
+    "listTitle": "Deine Schlüssel",
+    "loadError": "Deine Schlüssel konnten nicht geladen werden.",
+    "empty": "Du hast noch keine API-Schlüssel.",
+    "columns": {
+      "name": "Name",
+      "key": "Schlüssel",
+      "created": "Erstellt",
+      "expires": "Läuft ab",
+      "lastUsed": "Zuletzt genutzt",
+      "status": "Status",
+      "actions": "Aktionen"
+    },
+    "never": "Nie",
+    "neverUsed": "Noch nicht genutzt",
+    "status": {
+      "active": "Aktiv",
+      "expired": "Abgelaufen",
+      "revoked": "Widerrufen"
+    },
+    "revoke": "Widerrufen",
+    "revokeConfirm": "„{{name}}“ widerrufen? Automationen mit diesem Schlüssel funktionieren sofort nicht mehr.",
+    "revokeYes": "Jetzt widerrufen",
+    "cancel": "Abbrechen",
+    "revokeError": "Der Schlüssel konnte nicht widerrufen werden. Bitte versuche es erneut."
   }
 }

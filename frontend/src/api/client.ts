@@ -5,6 +5,8 @@ import type { components, paths } from "./schema";
 
 export type CurrentUser = components["schemas"]["CurrentUser"];
 export type InstanceMeta = components["schemas"]["InstanceMeta"];
+export type ApiKeyInfo = components["schemas"]["ApiKeyInfo"];
+export type CreatedApiKey = components["schemas"]["CreatedApiKey"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 

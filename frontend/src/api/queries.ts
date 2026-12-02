@@ -1,9 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { api, type CurrentUser, type InstanceMeta } from "./client";
+import {
+  api,
+  type ApiKeyInfo,
+  type CreatedApiKey,
+  type CurrentUser,
+  type InstanceMeta,
+} from "./client";
 
 export const meQueryKey = ["auth", "me"] as const;
 export const metaQueryKey = ["meta"] as const;
+export const apiKeysQueryKey = ["api-keys"] as const;
 
 /** The signed-in user, or `null` without a valid session. */
 export function useCurrentUser() {
@@ -58,4 +65,48 @@ export async function login(username: string, password: string): Promise<LoginRe
 
 export async function logout(): Promise<void> {
   await api.POST("/api/v1/auth/logout");
+}
+
+/** The signed-in user's API keys: active ones and recently revoked or expired ones. */
+export function useApiKeys() {
+  return useQuery({
+    queryKey: apiKeysQueryKey,
+    queryFn: async (): Promise<ApiKeyInfo[]> => {
+      const { data, response } = await api.GET("/api/v1/api-keys");
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export type ExpiryDays = 30 | 90 | 365 | null;
+
+export type CreateApiKeyResult =
+  { kind: "ok"; key: CreatedApiKey } | { kind: "limit" } | { kind: "error" };
+
+export async function createApiKey(
+  name: string,
+  expiresInDays: ExpiryDays,
+): Promise<CreateApiKeyResult> {
+  try {
+    const { data, response } = await api.POST("/api/v1/api-keys", {
+      body: { name, expires_in_days: expiresInDays },
+    });
+    if (data) return { kind: "ok", key: data };
+    return response.status === 409 ? { kind: "limit" } : { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+/** Revokes one of the user's keys; `true` on success. */
+export async function revokeApiKey(id: string): Promise<boolean> {
+  try {
+    const { response } = await api.DELETE("/api/v1/api-keys/{key_id}", {
+      params: { path: { key_id: id } },
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

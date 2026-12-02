@@ -1,12 +1,13 @@
-"""Server-side sessions and login throttling state (ADR-0004)."""
+"""Server-side sessions, login throttling state and API keys (ADR-0004)."""
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
-from digarta.core.models import Base
+from digarta.core.models import Base, UUIDPrimaryKey
 
 
 class Session(Base):
@@ -35,3 +36,31 @@ class LoginThrottle(Base):
     failures: Mapped[int]
     window_started_at: Mapped[datetime]
     locked_until: Mapped[datetime | None]
+
+
+class ApiKey(UUIDPrimaryKey, Base):
+    """A personal API key (ADR-0004). Only the SHA-256 of the full key is stored.
+
+    Revoked keys are kept (``revoked_at``) so audit entries keep their reference.
+    """
+
+    __tablename__ = "api_keys"
+    __table_args__ = (
+        CheckConstraint(
+            "cardinality(scopes) >= 1 AND scopes <@ ARRAY['upload']::varchar[]",
+            name="scopes_valid",
+        ),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 64", name="name_length"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(64))
+    prefix: Mapped[str] = mapped_column(String(16), unique=True)
+    key_hash: Mapped[str] = mapped_column(String(64))
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(32)))
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime | None]
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]

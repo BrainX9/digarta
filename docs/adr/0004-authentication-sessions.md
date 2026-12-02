@@ -19,6 +19,16 @@ Users sign in via the web UI; automations (Apple Shortcuts) upload with a person
 
 Roles are stored as a column `users.role` (`user`, `admin`, enforced by a CHECK constraint) instead of a separate roles table, as approved by the Product Owner. A roles or permissions table can be added by migration if finer-grained permissions are ever needed.
 
+## Amendment (2026-12-02, #13)
+
+API key details, as approved by the Product Owner:
+
+- Format `dgk_<prefix>_<secret>`: a 12-character random base32 prefix (public, unique, used for lookup, display and audit) and a 256-bit secret. The stored value is the SHA-256 of the full key; Argon2 is not needed for 256 bits of entropy.
+- Expiry is chosen at creation: 30, 90 or 365 days, or none (default 365 days). Revocation sets `revoked_at` and keeps the row; revoked and expired keys stay visible for 30 days.
+- At most 25 active keys per user (configurable).
+- Secure default: the session dependency never accepts API keys. An endpoint accepts Bearer keys only through `require_scope(scope)`; sessions hold every scope. A present `Authorization` header is authoritative (no fallback to the cookie).
+- Key management requires a web session with CSRF. Admins cannot see or revoke other users' keys until user management exists.
+
 ## Consequences
 
 - No JWTs in the browser, simple revocation.
