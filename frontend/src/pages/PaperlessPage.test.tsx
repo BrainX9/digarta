@@ -1,0 +1,332 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { AdminInstanceInfo, ConnectionInfo, PaperlessOverview } from "@/api/client";
+import { CSRF_HEADER } from "@/api/csrf";
+import { ALICE, json, META, mockApi, renderApp } from "@/test/render";
+
+const ID = "0190a000-0000-7000-8000-0000000000c1";
+const TOKEN = "a".repeat(40); // synthetic placeholder in the shape of a Paperless-ngx token
+const INSTANCE_URL = `/api/v1/paperless/instances/${ID}/connection`;
+const ADMIN_URL = "/api/v1/admin/paperless-instances";
+
+const CONNECTED: ConnectionInfo = {
+  paperless_username: "alice",
+  paperless_version: "3.5.1",
+  checked_at: "2026-12-02T09:00:00Z",
+  last_error: null,
+  updated_at: "2026-12-02T09:00:00Z",
+};
+
+function overview(connection: ConnectionInfo | null, encryption = true): PaperlessOverview {
+  return {
+    encryption_available: encryption,
+    instances: [{ id: ID, name: "Home", base_url: "http://paperless:8000", connection }],
+  };
+}
+
+const ADMIN_INSTANCE: AdminInstanceInfo = {
+  id: ID,
+  name: "Home",
+  base_url: "http://paperless:8000",
+  connections: 2,
+  created_at: "2026-12-01T09:00:00Z",
+  updated_at: "2026-12-01T09:00:00Z",
+  target_status: null,
+};
+
+type Handlers = Parameters<typeof mockApi>[0];
+
+function api(state: () => PaperlessOverview, extra: Handlers = {}, me: object = ALICE) {
+  return mockApi({
+    "GET /api/v1/auth/me": () => json(me),
+    "GET /api/v1/meta": () => json(META),
+    "GET /api/v1/paperless/instances": () => json(state()),
+    ...extra,
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Paperless page for users", () => {
+  it("is reachable from the navigation and shows a missing connection", async () => {
+    api(() => overview(null));
+    const { router } = await renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "Paperless" }));
+    expect(router.state.location.pathname).toBe("/paperless");
+    const card = await screen.findByRole("region", { name: "Home" });
+    expect(within(card).getByText("Not connected.")).toBeInTheDocument();
+    expect(within(card).getByText("http://paperless:8000")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Manage instances" })).not.toBeInTheDocument();
+  });
+
+  it("saves a token with CSRF, clears the field and shows the connection", async () => {
+    document.cookie = "digarta_csrf=csrf-123; path=/";
+    let state = overview(null);
+    const requests = api(() => state, {
+      [`PUT ${INSTANCE_URL}`]: () => {
+        state = overview(CONNECTED);
+        return json(CONNECTED);
+      },
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText("Your API token");
+    expect(field).toHaveAttribute("type", "password");
+    await user.type(field, ` ${TOKEN} `);
+    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Connection works.");
+    expect(
+      await screen.findByText("Connected as alice (Paperless-ngx 3.5.1)."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Replace API token")).toHaveValue("");
+    const put = requests.find((r) => r.method === "PUT");
+    expect(put?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(await put?.json()).toEqual({ token: TOKEN });
+    expect(screen.queryByDisplayValue(TOKEN)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [409, { detail: "token_rejected" }, "rejected the token"],
+    [409, { detail: "target_blocked" }, "DIGARTA_OUTBOUND_ALLOWED_PRIVATE"],
+    [502, { detail: "tls_error" }, "secure connection failed"],
+    [503, { detail: "encryption_unavailable" }, "no encryption key"],
+    [500, { detail: "boom" }, "Something went wrong"],
+  ])("explains a failed save (%i %o)", async (status, body, message) => {
+    api(() => overview(null), { [`PUT ${INSTANCE_URL}`]: () => json(body, status) });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your API token"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText("Your API token")).toHaveValue("wrong");
+  });
+
+  it("reports too many checks", async () => {
+    api(() => overview(null), {
+      [`PUT ${INSTANCE_URL}`]: () => json({ detail: "x" }, 429, { "Retry-After": "300" }),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your API token"), "t");
+    await user.click(screen.getByRole("button", { name: "Save and check" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("about 5 min");
+  });
+
+  it("checks again and shows a failed check", async () => {
+    const failed = { ...CONNECTED, last_error: "token_rejected" };
+    let state = overview(CONNECTED);
+    api(() => state, {
+      [`POST ${INSTANCE_URL}/check`]: () => {
+        state = overview(failed);
+        return json(failed);
+      },
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("rejected the token");
+    expect(
+      await screen.findByText(/Last check failed: Paperless-ngx rejected/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows unknown error codes with a generic text", async () => {
+    api(() => overview({ ...CONNECTED, last_error: "something_new" }), {
+      [`POST ${INSTANCE_URL}/check`]: () => json({ detail: "x" }, 429, { "Retry-After": "x" }),
+    });
+    await renderApp("/paperless");
+    expect(await screen.findByText(/Last check failed: Something went wrong/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("about 1 min");
+  });
+
+  it("removes the connection after confirmation", async () => {
+    let state = overview(CONNECTED);
+    const requests = api(() => state, {
+      [`DELETE ${INSTANCE_URL}`]: () => {
+        state = overview(null);
+        return new Response(null, { status: 204 });
+      },
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Remove connection" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Remove connection" }));
+    expect(screen.getByText("Remove your connection to Home?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Connection removed.");
+    expect(await screen.findByText("Not connected.")).toBeInTheDocument();
+    expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
+
+  it("reports a failed removal", async () => {
+    api(() => overview(CONNECTED), {
+      [`DELETE ${INSTANCE_URL}`]: () => json({ detail: "x" }, 500),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Remove connection" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("disables tokens without an encryption key", async () => {
+    api(() => overview({ ...CONNECTED, checked_at: null, paperless_username: null }, false));
+    await renderApp("/paperless");
+    expect(await screen.findByRole("alert")).toHaveTextContent("DIGARTA_SECRET_KEY_FILE");
+    expect(screen.getByLabelText("Replace API token")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeDisabled();
+    expect(screen.getByText("Not checked yet.")).toBeInTheDocument();
+  });
+
+  it("shows empty and error states", async () => {
+    api(() => ({ encryption_available: true, instances: [] }));
+    await renderApp("/paperless");
+    expect(await screen.findByText(/Ask an administrator/)).toBeInTheDocument();
+  });
+
+  it("shows a load error", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/paperless/instances": () => json({ detail: "x" }, 500),
+    });
+    await renderApp("/paperless");
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+  });
+});
+
+describe("Paperless page for admins", () => {
+  const ADMIN = { ...ALICE, role: "admin" } as const;
+
+  function adminApi(instances: () => AdminInstanceInfo[], extra: Handlers = {}) {
+    return api(
+      () => ({ encryption_available: true, instances: [] }),
+      { [`GET ${ADMIN_URL}`]: () => json(instances()), ...extra },
+      ADMIN,
+    );
+  }
+
+  it("adds an instance and shows a hint when it cannot be contacted yet", async () => {
+    let instances: AdminInstanceInfo[] = [];
+    const requests = adminApi(() => instances, {
+      [`POST ${ADMIN_URL}`]: () => {
+        instances = [ADMIN_INSTANCE];
+        return json({ ...ADMIN_INSTANCE, target_status: "target_blocked" }, 201);
+      },
+    });
+    await renderApp("/paperless");
+    expect(await screen.findByText(/Add one below/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Name"), " Home ");
+    await user.type(screen.getByLabelText("Address"), "http://paperless:8000");
+    await user.click(screen.getByRole("button", { name: "Add instance" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Instance saved, but DIGARTA cannot connect to it yet",
+    );
+    expect(await screen.findByText("2 users connected")).toBeInTheDocument();
+    const post = requests.find((r) => r.method === "POST");
+    expect(await post?.json()).toEqual({ name: "Home", base_url: "http://paperless:8000" });
+  });
+
+  it.each([
+    [409, "name_taken", "already exists"],
+    [422, "invalid_url", "full address"],
+    [500, "x", "could not be saved"],
+  ])("explains a failed create (%i)", async (status, detail, message) => {
+    adminApi(() => [], { [`POST ${ADMIN_URL}`]: () => json({ detail }, status) });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "Home");
+    await user.type(screen.getByLabelText("Address"), "http://p");
+    await user.click(screen.getByRole("button", { name: "Add instance" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("edits an instance", async () => {
+    let instances = [ADMIN_INSTANCE];
+    const requests = adminApi(() => instances, {
+      [`PATCH ${ADMIN_URL}/${ID}`]: () => {
+        instances = [{ ...ADMIN_INSTANCE, name: "Archive" }];
+        return json({ ...instances[0], target_status: "ok" });
+      },
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const name = screen.getByLabelText("Name", { selector: `#edit-name-${ID}` });
+    await user.clear(name);
+    await user.type(name, "Archive");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Instance saved.");
+    expect(await screen.findByText("Archive")).toBeInTheDocument();
+    const patch = requests.find((r) => r.method === "PATCH");
+    expect(await patch?.json()).toEqual({ name: "Archive", base_url: "http://paperless:8000" });
+  });
+
+  it("reports a failed edit", async () => {
+    adminApi(() => [ADMIN_INSTANCE], {
+      [`PATCH ${ADMIN_URL}/${ID}`]: () => json({ detail: "name_taken" }, 409),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
+  });
+
+  it("deletes an instance after confirmation", async () => {
+    let instances = [ADMIN_INSTANCE];
+    adminApi(() => instances, {
+      [`DELETE ${ADMIN_URL}/${ID}`]: () => {
+        instances = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(
+      screen.getByText("Delete Home? 2 connection(s) will be removed as well."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText(/Add one below/)).toBeInTheDocument();
+    expect(screen.queryByText("2 users connected")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed delete and a load error", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ADMIN),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/paperless/instances": () => json(overview(null)),
+      [`GET ${ADMIN_URL}`]: () => json([ADMIN_INSTANCE]),
+      [`DELETE ${ADMIN_URL}/${ID}`]: () => json({ detail: "x" }, 500),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be saved");
+  });
+
+  it("shows when the instances cannot be loaded", async () => {
+    adminApi(() => {
+      throw new Error("network");
+    });
+    await renderApp("/paperless");
+    expect(
+      await screen.findByText("The Paperless-ngx instances could not be loaded."),
+    ).toBeInTheDocument();
+  });
+});

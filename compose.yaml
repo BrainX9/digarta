@@ -20,6 +20,10 @@ x-app-environment: &app-environment
   DIGARTA_ENABLE_API_DOCS: ${DIGARTA_ENABLE_API_DOCS:-false}
   DIGARTA_WORKER_CONCURRENCY: ${DIGARTA_WORKER_CONCURRENCY:-2}
   DIGARTA_AUTO_MIGRATE: ${DIGARTA_AUTO_MIGRATE:-true}
+  # Master key for stored Paperless-ngx tokens (ADR-0005), mounted as a secret below.
+  DIGARTA_SECRET_KEY_FILE: /run/secrets/digarta_key
+  # Private network targets DIGARTA may connect to, e.g. "paperless,192.168.1.0/24" (ADR-0011).
+  DIGARTA_OUTBOUND_ALLOWED_PRIVATE: ${DIGARTA_OUTBOUND_ALLOWED_PRIVATE:-}
 
 services:
   db:
@@ -52,6 +56,7 @@ services:
     command: ["serve"]
     environment:
       <<: *app-environment
+    secrets: [digarta_key]
     ports:
       - "${DIGARTA_PORT:-8030}:8000"
     volumes:
@@ -77,6 +82,7 @@ services:
     command: ["worker"]
     environment:
       <<: *app-environment
+    secrets: [digarta_key]
     volumes:
       - data:/data
     tmpfs:
@@ -99,3 +105,9 @@ volumes:
   db:
   # Originals, derived files and in-flight writes (#16). Back it up together with db.
   data:
+
+secrets:
+  # Create it once with `digarta generate-key` (see docs/operations/docker.md) and back it up
+  # separately from the database: without it, stored Paperless-ngx tokens cannot be decrypted.
+  digarta_key:
+    file: ${DIGARTA_SECRET_KEY_PATH:-./secrets/digarta.key}

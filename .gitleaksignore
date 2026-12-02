@@ -1,0 +1,4 @@
+# Findings reviewed and accepted. Format: <commit>:<file>:<rule>:<line>.
+# Synthetic test tokens (not secrets) committed with #26; replaced by low-entropy placeholders since.
+8f6468f91f851446ecba6ed281ca19afd3cc64bc:backend/tests/integration/test_paperless_api.py:generic-api-key:38
+8f6468f91f851446ecba6ed281ca19afd3cc64bc:frontend/src/pages/PaperlessPage.test.tsx:generic-api-key:10

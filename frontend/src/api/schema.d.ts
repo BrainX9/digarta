@@ -4,6 +4,42 @@
  */
 
 export interface paths {
+    "/api/v1/admin/paperless-instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Instances */
+        get: operations["list_instances_api_v1_admin_paperless_instances_get"];
+        put?: never;
+        /** Create Instance */
+        post: operations["create_instance_api_v1_admin_paperless_instances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/paperless-instances/{instance_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Instance */
+        delete: operations["delete_instance_api_v1_admin_paperless_instances__instance_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Instance */
+        patch: operations["update_instance_api_v1_admin_paperless_instances__instance_id__patch"];
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -261,6 +297,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/paperless/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_paperless_instances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/paperless/instances/{instance_id}/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Connection */
+        put: operations["save_connection_api_v1_paperless_instances__instance_id__connection_put"];
+        post?: never;
+        /** Delete Connection */
+        delete: operations["delete_connection_api_v1_paperless_instances__instance_id__connection_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/paperless/instances/{instance_id}/connection/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Connection
+         * @description Check the stored token again. The result is in ``last_error`` (200 either way).
+         */
+        post: operations["check_connection_api_v1_paperless_instances__instance_id__connection_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -305,6 +396,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminInstanceInfo */
+        AdminInstanceInfo: {
+            /** Base Url */
+            base_url: string;
+            /**
+             * Connections
+             * @description Number of users connected to this instance
+             */
+            connections: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Target Status
+             * @description Only after create or update: 'ok', or why DIGARTA may not contact the URL now (target_blocked, https_required, unresolvable). The instance is saved either way.
+             */
+            target_status?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ApiKeyInfo */
         ApiKeyInfo: {
             /**
@@ -364,6 +487,25 @@ export interface components {
              */
             supported: boolean;
         };
+        /** ConnectionInfo */
+        ConnectionInfo: {
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Last Error
+             * @description Error code of the last check, null if it worked
+             */
+            last_error: string | null;
+            /** Paperless Username */
+            paperless_username: string | null;
+            /** Paperless Version */
+            paperless_version: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** CreateApiKeyRequest */
         CreateApiKeyRequest: {
             /**
@@ -371,6 +513,16 @@ export interface components {
              * @default 365
              */
             expires_in_days: (30 | 90 | 365) | null;
+            /** Name */
+            name: string;
+        };
+        /** CreateInstanceRequest */
+        CreateInstanceRequest: {
+            /**
+             * Base Url
+             * @description e.g. https://paperless.example.org or http://paperless:8000
+             */
+            base_url: string;
             /** Name */
             name: string;
         };
@@ -539,6 +691,16 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** PaperlessOverview */
+        PaperlessOverview: {
+            /**
+             * Encryption Available
+             * @description False if the server has no key file; tokens cannot be saved then
+             */
+            encryption_available: boolean;
+            /** Instances */
+            instances: components["schemas"]["UserInstanceInfo"][];
+        };
         /** RetryConflict */
         RetryConflict: {
             /** Detail */
@@ -549,6 +711,15 @@ export interface components {
          * @enum {string}
          */
         Role: "user" | "admin";
+        /** SaveConnectionRequest */
+        SaveConnectionRequest: {
+            /**
+             * Token
+             * Format: password
+             * @description Paperless-ngx API token of your own Paperless user. Never returned.
+             */
+            token: string;
+        };
         /**
          * Scope
          * @description What an API key may do. Sessions have every scope.
@@ -566,6 +737,13 @@ export interface components {
          * @enum {string}
          */
         TextSource: "native" | "ocr";
+        /** UpdateInstanceRequest */
+        UpdateInstanceRequest: {
+            /** Base Url */
+            base_url?: string | null;
+            /** Name */
+            name?: string | null;
+        };
         /**
          * UploadSource
          * @enum {string}
@@ -592,6 +770,19 @@ export interface components {
             size_bytes: number;
             state: components["schemas"]["DocumentState"];
         };
+        /** UserInstanceInfo */
+        UserInstanceInfo: {
+            /** Base Url */
+            base_url: string;
+            connection: components["schemas"]["ConnectionInfo"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -614,6 +805,147 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_instances_api_v1_admin_paperless_instances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInstanceInfo"][];
+                };
+            };
+        };
+    };
+    create_instance_api_v1_admin_paperless_instances_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInstanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInstanceInfo"];
+                };
+            };
+            /** @description name_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_instance_api_v1_admin_paperless_instances__instance_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_instance_api_v1_admin_paperless_instances__instance_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInstanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInstanceInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_keys_api_v1_api_keys_get: {
         parameters: {
             query?: never;
@@ -1176,6 +1508,182 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InstanceMeta"];
                 };
+            };
+        };
+    };
+    overview_api_v1_paperless_instances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperlessOverview"];
+                };
+            };
+        };
+    };
+    save_connection_api_v1_paperless_instances__instance_id__connection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionInfo"];
+                };
+            };
+            /** @description Unknown instance or no connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description token_rejected, unsupported_version, target_blocked, ... */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed token */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many checks */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unresolvable, unreachable, timeout, tls_error, invalid_response */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable: the server has no key file */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_connection_api_v1_paperless_instances__instance_id__connection_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_connection_api_v1_paperless_instances__instance_id__connection_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionInfo"];
+                };
+            };
+            /** @description Unknown instance or no connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many checks */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable: the server has no key file */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

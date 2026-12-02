@@ -1,6 +1,60 @@
 {
   "components": {
     "schemas": {
+      "AdminInstanceInfo": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "connections": {
+            "description": "Number of users connected to this instance",
+            "title": "Connections",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "target_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only after create or update: 'ok', or why DIGARTA may not contact the URL now (target_blocked, https_required, unresolvable). The instance is saved either way.",
+            "title": "Target Status"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "base_url",
+          "connections",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminInstanceInfo",
+        "type": "object"
+      },
       "ApiKeyInfo": {
         "properties": {
           "created_at": {
@@ -171,6 +225,70 @@
         "title": "AttachmentInfo",
         "type": "object"
       },
+      "ConnectionInfo": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Error code of the last check, null if it worked",
+            "title": "Last Error"
+          },
+          "paperless_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paperless Username"
+          },
+          "paperless_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paperless Version"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paperless_username",
+          "paperless_version",
+          "checked_at",
+          "last_error",
+          "updated_at"
+        ],
+        "title": "ConnectionInfo",
+        "type": "object"
+      },
       "CreateApiKeyRequest": {
         "properties": {
           "expires_in_days": {
@@ -202,6 +320,30 @@
           "name"
         ],
         "title": "CreateApiKeyRequest",
+        "type": "object"
+      },
+      "CreateInstanceRequest": {
+        "properties": {
+          "base_url": {
+            "description": "e.g. https://paperless.example.org or http://paperless:8000",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "base_url"
+        ],
+        "title": "CreateInstanceRequest",
         "type": "object"
       },
       "CreatedApiKey": {
@@ -614,6 +756,28 @@
         "title": "PageText",
         "type": "object"
       },
+      "PaperlessOverview": {
+        "properties": {
+          "encryption_available": {
+            "description": "False if the server has no key file; tokens cannot be saved then",
+            "title": "Encryption Available",
+            "type": "boolean"
+          },
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/UserInstanceInfo"
+            },
+            "title": "Instances",
+            "type": "array"
+          }
+        },
+        "required": [
+          "encryption_available",
+          "instances"
+        ],
+        "title": "PaperlessOverview",
+        "type": "object"
+      },
       "RetryConflict": {
         "properties": {
           "detail": {
@@ -634,6 +798,24 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "SaveConnectionRequest": {
+        "properties": {
+          "token": {
+            "description": "Paperless-ngx API token of your own Paperless user. Never returned.",
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SaveConnectionRequest",
+        "type": "object"
       },
       "Scope": {
         "description": "What an API key may do. Sessions have every scope.",
@@ -660,6 +842,39 @@
         ],
         "title": "TextSource",
         "type": "string"
+      },
+      "UpdateInstanceRequest": {
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "UpdateInstanceRequest",
+        "type": "object"
       },
       "UploadSource": {
         "enum": [
@@ -720,6 +935,41 @@
         "title": "UploadedDocument",
         "type": "object"
       },
+      "UserInstanceInfo": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "base_url",
+          "connection"
+        ],
+        "title": "UserInstanceInfo",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -768,6 +1018,155 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/paperless-instances": {
+      "get": {
+        "operationId": "list_instances_api_v1_admin_paperless_instances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInstanceInfo"
+                  },
+                  "title": "Response List Instances Api V1 Admin Paperless Instances Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Instances",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_instance_api_v1_admin_paperless_instances_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInstanceInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "name_taken"
+          },
+          "422": {
+            "description": "invalid_url"
+          }
+        },
+        "summary": "Create Instance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/paperless-instances/{instance_id}": {
+      "delete": {
+        "operationId": "delete_instance_api_v1_admin_paperless_instances__instance_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Instance",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "update_instance_api_v1_admin_paperless_instances__instance_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInstanceInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "409": {
+            "description": "name_taken"
+          },
+          "422": {
+            "description": "invalid_url"
+          }
+        },
+        "summary": "Update Instance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/api-keys": {
       "get": {
         "operationId": "list_keys_api_v1_api_keys_get",
@@ -1424,6 +1823,178 @@
         "summary": "Meta",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/v1/paperless/instances": {
+      "get": {
+        "operationId": "overview_api_v1_paperless_instances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperlessOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "paperless"
+        ]
+      }
+    },
+    "/api/v1/paperless/instances/{instance_id}/connection": {
+      "delete": {
+        "operationId": "delete_connection_api_v1_paperless_instances__instance_id__connection_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No connection"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connection",
+        "tags": [
+          "paperless"
+        ]
+      },
+      "put": {
+        "operationId": "save_connection_api_v1_paperless_instances__instance_id__connection_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance or no connection"
+          },
+          "409": {
+            "description": "token_rejected, unsupported_version, target_blocked, ..."
+          },
+          "422": {
+            "description": "Malformed token"
+          },
+          "429": {
+            "description": "Too many checks"
+          },
+          "502": {
+            "description": "unresolvable, unreachable, timeout, tls_error, invalid_response"
+          },
+          "503": {
+            "description": "encryption_unavailable: the server has no key file"
+          }
+        },
+        "summary": "Save Connection",
+        "tags": [
+          "paperless"
+        ]
+      }
+    },
+    "/api/v1/paperless/instances/{instance_id}/connection/check": {
+      "post": {
+        "description": "Check the stored token again. The result is in ``last_error`` (200 either way).",
+        "operationId": "check_connection_api_v1_paperless_instances__instance_id__connection_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance or no connection"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many checks"
+          },
+          "503": {
+            "description": "encryption_unavailable: the server has no key file"
+          }
+        },
+        "summary": "Check Connection",
+        "tags": [
+          "paperless"
         ]
       }
     },

@@ -6,6 +6,7 @@ import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { DocumentPage } from "@/pages/DocumentPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { PaperlessPage } from "@/pages/PaperlessPage";
 
 export const routes: RouteObject[] = [
   {
@@ -25,6 +26,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <DocumentPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/paperless",
+        element: (
+          <RequireAuth>
+            <PaperlessPage />
           </RequireAuth>
         ),
       },

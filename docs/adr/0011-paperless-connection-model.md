@@ -29,13 +29,21 @@ Paperless-ngx usually runs on the home network, often without TLS, for example a
 
 These rules apply to every outbound HTTP request: Paperless-ngx now, AI providers in M5.
 
-- **Allowlist:** private and internal addresses are allowed only through an environment variable. Its working name is `DIGARTA_OUTBOUND_ALLOWED_PRIVATE`, a comma-separated list of host names, IP addresses or CIDR networks. #26 fixes the final name and format.
+- **Allowlist:** private and internal addresses are allowed only through an environment variable. `DIGARTA_OUTBOUND_ALLOWED_PRIVATE` is a comma-separated list of host names, IP addresses or CIDR networks. A host name allows the private addresses exactly that name resolves to; an IP address or network allows matching addresses.
   - Without an entry, every private or internal address is blocked. This includes Docker service names that resolve to private addresses.
   - The list cannot be changed through the UI. A change takes effect after a restart.
 - **Resolution:** checks run after DNS resolution, on every resolved address. The connection goes to exactly the checked address, so DNS rebinding cannot swap it.
-- **Always blocked, even when listed:** loopback, link-local addresses (including cloud metadata at `169.254.169.254`), unspecified addresses and multicast.
+- **Always blocked, even when listed:** loopback, link-local addresses (including cloud metadata at `169.254.169.254`), unspecified, multicast and reserved addresses, also when embedded in IPv4-mapped or NAT64 IPv6 addresses.
 - **Redirects:** never followed.
 - **Transport:** public targets require HTTPS. Plain HTTP is accepted only for allowlisted private targets.
+
+### Implementation (#26)
+
+- **Minimum version:** Paperless-ngx 3.0 with API version 10 (`Accept: application/json; version=10`). Paperless-ngx 2.x answers 406 and is reported as `unsupported_version`; the version comes from the `X-Version` response header.
+- **Token check:** `GET /api/ui_settings/` with `Authorization: Token …`. Only `user.username` and the version are kept; everything else in the response is ignored. (`/api/profile/` is not used: it does not name the user and returns the token itself.)
+- **Client:** `digarta.outbound` resolves and checks the target, then connects to exactly the checked address while the Host header and TLS SNI keep the original name, so certificates are verified against that name. Redirects are not followed, proxy environment variables are ignored, there is a connect timeout and an overall deadline (`DIGARTA_OUTBOUND_TIMEOUT_SECONDS`), and response bodies are limited (1 MB for the token check). Remote error texts are reduced to an error code.
+- **Rate limit:** token checks count against a per-user limit (`DIGARTA_PAPERLESS_CHECK_RATE_LIMIT` per `DIGARTA_PAPERLESS_CHECK_RATE_WINDOW_MINUTES`), so tokens cannot be guessed through DIGARTA.
+- **Limitation:** certificates must be trusted by the system's CA store; a custom CA bundle for self-signed certificates may follow later.
 
 ## Consequences
 

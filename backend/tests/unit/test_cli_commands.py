@@ -98,3 +98,33 @@ def test_start_fails_clearly_without_writable_storage(
         readonly.chmod(0o700)
     assert started == []
     assert "is not writable" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("env")
+@pytest.mark.parametrize("command", ["serve", "worker"])
+def test_start_fails_clearly_with_a_broken_key_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    key = tmp_path / "digarta.key"
+    key.write_text("not a key")
+    monkeypatch.setenv("DIGARTA_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("DIGARTA_SECRET_KEY_FILE", str(key))
+    started: list[str] = []
+    monkeypatch.setattr(cli, "_migrate", lambda: started.append("migrate"))
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: started.append("uvicorn"))
+    monkeypatch.setattr("digarta.jobs.worker.run_workers", lambda *_: started.append("worker"))
+    assert cli.main([command]) == 1
+    assert started == []
+    assert "does not contain Base64" in capsys.readouterr().err
+
+
+def test_generate_key(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    from digarta.core.crypto import read_key_file
+
+    assert cli.main(["generate-key"]) == 0
+    key = tmp_path / "digarta.key"
+    key.write_text(capsys.readouterr().out)
+    assert len(read_key_file(key).key_id) == 8

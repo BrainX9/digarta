@@ -62,9 +62,9 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | fonttools, pluggy, rich | – | – | MIT | OCRmyPDF dependencies |
 | lxml, jsonschema, referencing, rpds-py | 6.1.3, 4.26.0, 0.37.0, 2026.9.1 | – | BSD-3-Clause, MIT | OCRmyPDF dependencies (#21); lxml 6.2.x and fonttools 4.69.x are constrained out until they are 7 days old, so fonttools stays at 4.68.0 and cryptography at 50.0.2 |
 | packaging | 26.4 | 2026-11-23 | Apache-2.0 OR BSD-2-Clause | |
-| cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | |
+| cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | direct dependency since #26: AES-256-GCM for stored credentials (ADR-0005); OSV clean (2026-12-02) |
 | argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence; brings argon2-cffi-bindings 26.2.0 (MIT), cffi (MIT-0) and pycparser (BSD-3-Clause) |
-| httpx | 0.29.0 | 2026-11-26 | BSD-3-Clause | Paperless and AI provider clients |
+| httpx2, httpcore2 | 2.16.2 | 2026-11-16 | BSD-3-Clause | HTTP client for Paperless-ngx and AI providers since #26 (successor of httpx, maintained by Pydantic; also used by the Starlette test client). 2.17.0 (2026-11-30) is younger than 7 days. Brings anyio 4.16.0 (MIT), h11 0.16.0 (MIT), certifi 2026.11.20 (MPL-2.0, CA bundle data only) and idna 3.20 (BSD-3-Clause); OSV clean (2026-12-02) |
 | python-multipart | 0.0.34 | 2026-11-16 | Apache-2.0 | direct dependency since #14: streaming upload parser (no spooling to `/tmp`) |
 | structlog | 26.1.0 | 2026-06-06 | MIT OR Apache-2.0 | |
 | openai (optional adapter) | 3.60.0 | 2026-11-26 | Apache-2.0 | only if a thin httpx adapter is not enough (ADR-0008) |
@@ -179,4 +179,4 @@ GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-s
 
 pytest, Ruff, mypy, Vitest, Playwright, ESLint, Prettier, Testcontainers, Bandit, pip-audit, Trivy, Gitleaks, OWASP ZAP (MIT/Apache-2.0/BSD), Semgrep CE (LGPL-2.1; registry rules have their own terms, used in CI only). Their licences do not affect the project licence.
 
-Backend development dependencies (`backend/pyproject.toml`, 2026-12-01): pytest 9.2.0 (MIT), pytest-asyncio 1.5.0 (Apache-2.0), pytest-cov 7.1.0 (MIT), ruff 0.17.6 (MIT), mypy 2.4.1 (MIT), testcontainers 4.15.0 (Apache-2.0), httpx2 2.17.0 (BSD-3-Clause; required by the Starlette test client, which deprecated httpx), hypothesis 6.170.17 (MPL-2.0, file-level copyleft, development only; property-based tests since #20) with sortedcontainers 2.4.0 (Apache-2.0). The runtime HTTP client for Paperless-ngx and AI providers (httpx or httpx2) is chosen in M4.
+Backend development dependencies (`backend/pyproject.toml`, 2026-12-01): pytest 9.2.0 (MIT), pytest-asyncio 1.5.0 (Apache-2.0), pytest-cov 7.1.0 (MIT), ruff 0.17.6 (MIT), mypy 2.4.1 (MIT), testcontainers 4.15.0 (Apache-2.0), hypothesis 6.170.17 (MPL-2.0, file-level copyleft, development only; property-based tests since #20) with sortedcontainers 2.4.0 (Apache-2.0). The Starlette test client uses the runtime dependency httpx2 (see above).

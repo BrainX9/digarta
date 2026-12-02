@@ -66,6 +66,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Paperless-ngx instances and connections (#26, ADR-0011, ADR-0005):
+  - Admins manage instances (`/api/v1/admin/paperless-instances`); every user saves, checks and removes their own API token (`/api/v1/paperless/instances/{id}/connection`). Tokens are checked against `GET /api/ui_settings/` before they are stored, never returned and never logged.
+  - Minimum supported version: Paperless-ngx 3.0 (API version 10).
+  - Encryption of stored credentials: AES-256-GCM bound to the row, master key from `DIGARTA_SECRET_KEY_FILE`, new command `digarta generate-key`. Compose mounts the key as a Docker secret from `./secrets/digarta.key`.
+  - SSRF protection for every outbound request: checks after DNS resolution, connection to the checked address, private targets only through `DIGARTA_OUTBOUND_ALLOWED_PRIVATE`, HTTPS for public targets, no redirects, no proxies, size and time limits.
+  - Token checks are rate-limited per user. Migration `0010` adds `paperless_instances`, `paperless_connections` and `paperless_check_throttle`.
+  - New *Paperless* page: connection status, token entry, check and removal for every user; instance management for admins.
+  - New runtime dependencies: httpx2 2.16.2 (previously a development dependency at 2.17.0) and cryptography 50.0.2 (previously transitive).
+  - **Upgrade note:** Compose now needs the key file `secrets/digarta.key` (see `docs/operations/docker.md`).
 - Retry of failed processing (#24, FR-51, ADR-0003):
   - `POST /api/v1/documents/{id}/retry` returns a failed document to the entry state of its stage and enqueues the job in the same transaction.
   - Only errors that another attempt can overcome are retryable, AI and export stages follow later, and retries count against the upload rate limit. Retries are audited.

@@ -52,3 +52,19 @@ def test_insecure_cookies_rejected_in_production() -> None:
     assert settings.cookie_secure is False
     assert settings.session_idle_minutes == 120
     assert settings.session_max_hours == 24
+
+
+def test_outbound_allowlist_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DIGARTA_DATABASE_URL", URL)
+    monkeypatch.setenv("DIGARTA_OUTBOUND_ALLOWED_PRIVATE", " Paperless, 192.168.1.0/24 ,, ")
+    settings = get_settings()
+    assert settings.outbound_allowed_private == ("paperless", "192.168.1.0/24")
+    assert settings.outbound_allowlist.hosts == {"paperless"}
+    monkeypatch.delenv("DIGARTA_OUTBOUND_ALLOWED_PRIVATE")
+    assert Settings(database_url=URL).outbound_allowed_private == ()
+
+
+@pytest.mark.parametrize("value", ["bad host!", 5])
+def test_outbound_allowlist_rejects_bad_values(value: object) -> None:
+    with pytest.raises(ValidationError, match="outbound_allowed_private"):
+        Settings(database_url=URL, outbound_allowed_private=value)
