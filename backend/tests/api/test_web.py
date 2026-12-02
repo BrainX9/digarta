@@ -142,6 +142,7 @@ def test_meta_returns_version_and_source(client: TestClient) -> None:
     assert response.json() == {
         "version": __version__,
         "source_url": "https://github.com/BrainX9/digarta",
+        "upload_max_bytes": 100 * 1024 * 1024,
     }
 
 

@@ -38,6 +38,10 @@ pnpm api:generate   # needs uv; runs `digarta openapi` and openapi-typescript
 
 CI (`API client up to date`) fails when the checked-in files differ from the backend.
 
+The only exception to the typed client is the file upload (`src/api/upload.ts`). It uses
+`XMLHttpRequest`, because `fetch` cannot report upload progress. It adds the same CSRF header
+and maps every status of `POST /api/v1/documents/upload` to a typed result.
+
 ## Translations
 
 UI strings live in `src/locales/de.json` and `src/locales/en.json`; both must have the same

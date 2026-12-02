@@ -65,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Personal document queue API (#15): `GET /api/v1/documents` (newest first, keyset pagination with `before`, 1–100 per page) and `GET /api/v1/documents/{id}`, session only and own documents only (admins included; foreign IDs give 404). Index `(owner_id, id)` (migration `0006`).
 
 #### Frontend
 
@@ -75,6 +76,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Footer with version and source code link (FR-55, `GET /api/v1/meta`, `DIGARTA_SOURCE_URL`).
   - German and English UI (#4); the browser language is used by default, and the choice is remembered.
   - Typed API client generated from the backend's OpenAPI schema (`digarta openapi`, `pnpm api:generate`).
+- Documents page (#15, FR-10, FR-12) replaces the start page:
+  - Upload by drag and drop or file selection. Files are uploaded one after another with a progress bar (XMLHttpRequest). Rejections are explained per file (duplicate, too large, empty, wrong type, incomplete, too many uploads with waiting time, storage full, session expired), and failed uploads can be retried.
+  - Files that are empty or larger than the server limit are rejected before sending; `GET /api/v1/meta` now includes `upload_max_bytes`.
+  - The personal queue lists name, type, size, upload time, source (web or API) and a state badge for all 13 states in German and English, with "load more" paging.
 - API keys page (#13): create a key and copy it once, list keys with status and last use, revoke with confirmation; navigation in the header.
 - The app serves the built frontend: hashed assets are cached for a year, `index.html` is always revalidated, and client routes fall back to `index.html` (API paths never do).
 - Security headers on every response: a strict Content-Security-Policy without inline scripts, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, COOP and CORP.

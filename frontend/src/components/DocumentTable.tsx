@@ -1,0 +1,80 @@
+import { useTranslation } from "react-i18next";
+
+import { useDocuments } from "@/api/queries";
+import { StateBadge } from "@/components/StateBadge";
+import { Button } from "@/components/ui/button";
+import { formatBytes } from "@/lib/format";
+
+export function DocumentTable() {
+  const { t, i18n } = useTranslation();
+  const documents = useDocuments();
+  const dateTime = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  if (documents.isPending) {
+    return <p className="mt-4 text-sm text-slate-600">{t("status.loading")}</p>;
+  }
+  if (documents.isError) {
+    return (
+      <p role="alert" className="mt-4 text-sm text-red-800">
+        {t("documents.list.loadError")}
+      </p>
+    );
+  }
+  const items = documents.data.pages.flatMap((page) => page.items);
+  if (items.length === 0) {
+    return <p className="mt-4 text-sm text-slate-600">{t("documents.list.empty")}</p>;
+  }
+
+  return (
+    <>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-600">
+            <tr>
+              {(["name", "kind", "size", "uploaded", "source", "state"] as const).map((column) => (
+                <th key={column} scope="col" className="py-2 pr-4 font-medium">
+                  {t(`documents.list.columns.${column}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((document) => (
+              <tr key={document.id} className="border-b border-slate-100">
+                <td className="max-w-xs truncate py-3 pr-4 text-slate-900">
+                  {document.filename ?? (
+                    <span className="text-slate-500 italic">{t("documents.list.untitled")}</span>
+                  )}
+                </td>
+                <td className="py-3 pr-4">{t(`documents.list.kinds.${document.kind}`)}</td>
+                <td className="py-3 pr-4 whitespace-nowrap">
+                  {formatBytes(document.size_bytes, i18n.language)}
+                </td>
+                <td className="py-3 pr-4 whitespace-nowrap">
+                  {dateTime.format(new Date(document.created_at))}
+                </td>
+                <td className="py-3 pr-4">{t(`documents.list.sources.${document.source}`)}</td>
+                <td className="py-3">
+                  <StateBadge state={document.state} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {documents.hasNextPage && (
+        <Button
+          variant="outline"
+          className="mt-4"
+          disabled={documents.isFetchingNextPage}
+          onClick={() => void documents.fetchNextPage()}
+        >
+          {t("documents.list.loadMore")}
+        </Button>
+      )}
+    </>
+  );
+}

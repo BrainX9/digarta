@@ -21,18 +21,8 @@
     "throttled_other": "Too many failed attempts. Please try again in {{count}} minutes.",
     "error": "Sign-in is currently not possible. Please try again later."
   },
-  "home": {
-    "title": "Welcome",
-    "signedInAs": "Signed in as {{name}}",
-    "role": "Role: {{role}}",
-    "roles": {
-      "admin": "Administrator",
-      "user": "User"
-    },
-    "nextSteps": "Document upload and review follow in the next milestones."
-  },
   "nav": {
-    "home": "Home",
+    "documents": "Documents",
     "apiKeys": "API keys",
     "main": "Main navigation",
     "logout": "Sign out"
@@ -93,5 +83,73 @@
     "revokeYes": "Revoke now",
     "cancel": "Cancel",
     "revokeError": "The key could not be revoked. Please try again."
+  },
+  "documents": {
+    "title": "Documents",
+    "signedInAs": "Signed in as {{name}}",
+    "upload": {
+      "title": "Upload",
+      "hint": "Drop PDF files or e-mails (.eml) here, or choose them from your device. Up to {{size}} per file.",
+      "choose": "Choose files",
+      "inputLabel": "Files to upload",
+      "dropActive": "Release to upload",
+      "queueLabel": "Uploads",
+      "waiting": "Waiting",
+      "uploading": "Uploading… {{percent}} %",
+      "done": "Uploaded",
+      "retry": "Retry",
+      "dismiss": "Remove",
+      "clearFinished": "Clear finished uploads",
+      "errors": {
+        "duplicate": "You have already uploaded this file.",
+        "tooLarge": "The file is larger than {{size}}.",
+        "empty": "The file is empty.",
+        "unsupported": "Only PDF files and e-mails (.eml) are accepted.",
+        "malformed": "The upload was incomplete. Please try again.",
+        "throttled_one": "Too many uploads. Please try again in {{count}} minute.",
+        "throttled_other": "Too many uploads. Please try again in {{count}} minutes.",
+        "storageFull": "The server is running out of storage space. Please contact your administrator.",
+        "unauthorized": "Your session has expired. Please sign in again.",
+        "error": "The upload failed. Please try again."
+      }
+    },
+    "list": {
+      "title": "Your documents",
+      "empty": "You have not uploaded any documents yet.",
+      "loadError": "Your documents could not be loaded.",
+      "loadMore": "Load more",
+      "untitled": "Untitled",
+      "columns": {
+        "name": "Name",
+        "kind": "Type",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "source": "Source",
+        "state": "State"
+      },
+      "kinds": {
+        "pdf": "PDF",
+        "eml": "E-mail"
+      },
+      "sources": {
+        "web": "Web",
+        "api": "API"
+      }
+    },
+    "states": {
+      "RECEIVED": "Received",
+      "OCR_PENDING": "Waiting for text recognition",
+      "OCR_PROCESSING": "Recognising text",
+      "READY_FOR_ANALYSIS": "Ready for analysis",
+      "AI_PROCESSING": "Analysing",
+      "REVIEW_REQUIRED": "Review required",
+      "APPROVED": "Approved",
+      "EXPORTING": "Transferring",
+      "EXPORT_VERIFYING": "Checking transfer",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "RECONCILING": "Checking transfer status",
+      "DISCARDED": "Discarded"
+    }
   }
 }

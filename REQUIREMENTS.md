@@ -23,9 +23,9 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **FR-05** Personal, revocable API keys (shown once on creation, stored hashed, scope `upload`).
 
 ### Document ingestion
-- **FR-10** Upload of PDF and EML files via the web UI.
+- **FR-10** Upload of PDF and EML files via the web UI. **(implemented 2026-12-02, #15)** Drag and drop or file selection on the documents page; files are uploaded one after another with progress and a clear reason for every rejection.
 - **FR-11** Upload via REST API: `POST /api/v1/documents/upload`, authenticated with a personal Bearer API key or a web session. Suitable for Apple Shortcuts. **(implemented 2026-12-02, #14)** `multipart/form-data` with one field `file`; the type is detected from the content (PDF or e-mail); limit 100 MB and 60 uploads per 10 minutes per user (configurable); answers 202 with the new document in state `RECEIVED`.
-- **FR-12** Each document belongs to exactly one user and appears in that user's personal queue.
+- **FR-12** Each document belongs to exactly one user and appears in that user's personal queue. **(implemented, #15)** `GET /api/v1/documents` (newest first, keyset pagination) and `GET /api/v1/documents/{id}` return only the signed-in user's documents; admins included, foreign IDs answer 404 like unknown ones.
 - **FR-13** Duplicate uploads by the same user are detected (content hash) and reported. **(implemented, #14)** 409 with the ID of the existing document; the same file uploaded by another user is not a duplicate, so uploads reveal nothing about other users.
 - **FR-14** EML handling **(open)** — proposal: mail body rendered as one document, each attachment selectable as a separate document.
 

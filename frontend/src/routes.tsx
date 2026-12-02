@@ -3,7 +3,7 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { RequireAuth } from "@/components/RequireAuth";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
-import { HomePage } from "@/pages/HomePage";
+import { DocumentsPage } from "@/pages/DocumentsPage";
 import { LoginPage } from "@/pages/LoginPage";
 
 export const routes: RouteObject[] = [
@@ -15,7 +15,7 @@ export const routes: RouteObject[] = [
         path: "/",
         element: (
           <RequireAuth>
-            <HomePage />
+            <DocumentsPage />
           </RequireAuth>
         ),
       },

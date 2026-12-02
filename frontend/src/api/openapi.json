@@ -241,6 +241,94 @@
         "title": "CurrentUser",
         "type": "object"
       },
+      "DocumentInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FileKind"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/UploadSource"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DocumentState"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "kind",
+          "state",
+          "size_bytes",
+          "sha256",
+          "source",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DocumentInfo",
+        "type": "object"
+      },
+      "DocumentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentInfo"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DocumentPage",
+        "type": "object"
+      },
       "DocumentState": {
         "description": "All states of ADR-0003; transitions follow with the state machine (#20).",
         "enum": [
@@ -325,6 +413,10 @@
             "title": "Source Url",
             "type": "string"
           },
+          "upload_max_bytes": {
+            "title": "Upload Max Bytes",
+            "type": "integer"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -332,7 +424,8 @@
         },
         "required": [
           "version",
-          "source_url"
+          "source_url",
+          "upload_max_bytes"
         ],
         "title": "InstanceMeta",
         "type": "object"
@@ -373,6 +466,14 @@
           "upload"
         ],
         "title": "Scope",
+        "type": "string"
+      },
+      "UploadSource": {
+        "enum": [
+          "web",
+          "api"
+        ],
+        "title": "UploadSource",
         "type": "string"
       },
       "UploadedDocument": {
@@ -661,6 +762,69 @@
         ]
       }
     },
+    "/api/v1/documents": {
+      "get": {
+        "description": "The signed-in user's documents, newest first. Admins see only their own as well.",
+        "operationId": "list_own_documents_api_v1_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Own Documents",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/upload": {
       "post": {
         "operationId": "upload_api_v1_documents_upload_post",
@@ -726,9 +890,55 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}": {
+      "get": {
+        "operationId": "get_own_document_api_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Own Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/meta": {
       "get": {
-        "description": "Version and source code link of this instance (AGPL-3.0 §13). No authentication.",
+        "description": "Version, source code link (AGPL-3.0 §13) and upload limit. No authentication.",
         "operationId": "meta_api_v1_meta_get",
         "responses": {
           "200": {
