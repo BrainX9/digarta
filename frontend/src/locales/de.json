@@ -188,6 +188,25 @@
         "unavailable": "Der Anhang ist nicht mehr verfügbar.",
         "error": "Der Anhang konnte nicht übernommen werden. Bitte versuche es erneut."
       }
+    },
+    "detail": {
+      "back": "Zurück zu den Dokumenten",
+      "notFound": "Dokument nicht gefunden",
+      "loadError": "Das Dokument konnte nicht geladen werden.",
+      "processing": "Das Dokument wird noch verarbeitet.",
+      "openEmail": "Zur E-Mail",
+      "preview": "Vorschau",
+      "noPreview": "Die Vorschau ist verfügbar, sobald die Verarbeitung abgeschlossen ist.",
+      "previewError": "Die Vorschau konnte nicht angezeigt werden.",
+      "text": "Text",
+      "noText": "In diesem Dokument wurde kein Text gefunden.",
+      "textError": "Der Text konnte nicht geladen werden.",
+      "page": "Seite {{number}}",
+      "pages_one": "{{count}} Seite",
+      "pages_other": "{{count}} Seiten",
+      "ocr": "Texterkennung",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern"
     }
   }
 }

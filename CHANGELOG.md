@@ -66,6 +66,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Document page with preview (#23, FR-23):
+  - The document name in the list opens `/documents/{id}`. The page shows state, error, a link to the parent e-mail and the e-mail's attachments.
+  - A PDF.js preview (pages rendered as they scroll into view, zoom from 50 to 200 %) and the extracted text per page, with OCR pages marked.
+  - `GET /api/v1/documents/{id}/preview` (OCR PDF, original or e-mail body PDF, never the raw `.eml`; download and sandbox headers) and `GET /api/v1/documents/{id}/texts`. Both are owner and session only.
+  - PDF.js runs without scripting, XFA, WebAssembly or annotation layer, in a lazily loaded chunk, with the CSP unchanged.
+  - New dependency: pdfjs-dist 6.5.438 (Apache-2.0).
 - E-mail processing (#22, ADR-0010):
   - E-mails are parsed in the sandbox, with limits of 200 parts and depth 10 and bounded attachment sizes.
   - HTML is reduced to plain text: no scripts, attributes or remote content.

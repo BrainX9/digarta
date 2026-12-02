@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { RequireAuth } from "@/components/RequireAuth";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
+import { DocumentPage } from "@/pages/DocumentPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { LoginPage } from "@/pages/LoginPage";
 
@@ -16,6 +17,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <DocumentsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/documents/:id",
+        element: (
+          <RequireAuth>
+            <DocumentPage />
           </RequireAuth>
         ),
       },

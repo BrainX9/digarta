@@ -53,3 +53,4 @@ keys (enforced by a test). Use `t("section.key")` from `react-i18next`; keys are
   origins. Do not add CDNs, inline `<script>` tags or `style` attributes in HTML.
 - State-changing requests carry the CSRF token automatically (`src/api/client.ts`).
 - Redirect targets after login are limited to paths inside the app.
+- **PDF preview (#23):** PDF.js is loaded on demand in its own chunk (`src/lib/pdf.ts`), and its worker is a same-origin asset. Only the core renderer draws pages onto `<canvas>`: no viewer, no text or annotation layer (links in PDFs are not clickable), `enableScripting: false`, `enableXfa: false` and `useWasm: false`. The strict CSP therefore needs no `unsafe-eval`, `wasm-unsafe-eval` or `blob:`. The `vendor` chunk excludes `pdfjs-dist` (`vite.config.ts`).

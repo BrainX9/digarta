@@ -30,6 +30,7 @@
     "i18next": "27.2.9",
     "i18next-browser-languagedetector": "8.3.1",
     "openapi-fetch": "0.17.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
