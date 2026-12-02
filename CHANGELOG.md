@@ -57,6 +57,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Derived files are replaced atomically. Deleting a document removes all of its files.
   - Writes are refused below `DIGARTA_STORAGE_MIN_FREE_MB` (default 1024). Leftover partial writes are removed hourly.
   - `serve` and `worker` create the layout at start-up and stop with a clear message if `/data` is not writable. `/readyz` checks the storage too.
+- Upload endpoint `POST /api/v1/documents/upload` (#14, FR-11, FR-13):
+  - Accepts a Bearer API key with scope `upload` or a web session with CSRF.
+  - Streaming multipart parser (python-multipart, now a direct dependency) with exactly one `file` field; nothing is spooled to memory or `/tmp`.
+  - Type detection from content only (PDF header, RFC 5322 e-mail headers). Size limit (default 100 MB) checked on `Content-Length` and while streaming.
+  - Rate limit per user (default 60 attempts per 10 minutes, every attempt counts) and a free-space guard (507).
+  - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
+  - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
+  - Audit events `document.upload` for successes and rejections, without file names or content.
 
 #### Frontend
 

@@ -1,0 +1,133 @@
+"""Document endpoints. Upload accepts a Bearer API key (scope ``upload``) or a web session."""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any, Final
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from digarta.auth.dependencies import AppSettings, DbSession, Now, require_scope
+from digarta.auth.principal import Principal, Scope
+from digarta.ingestion.models import Document, DocumentState
+from digarta.ingestion.throttle import UploadThrottledError
+from digarta.ingestion.upload import RejectReason, UploadRejectedError, receive_upload
+from digarta.storage.layout import FileKind, StorageLayout
+
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+log = structlog.get_logger(__name__)
+
+UploadPrincipal = Annotated[Principal, Depends(require_scope(Scope.UPLOAD))]
+
+_STATUS: Final = {
+    RejectReason.TOO_LARGE: (status.HTTP_413_CONTENT_TOO_LARGE, "file too large"),
+    RejectReason.UNSUPPORTED_TYPE: (
+        status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        "only PDF files and e-mail messages (EML) are accepted",
+    ),
+    RejectReason.MALFORMED: (
+        status.HTTP_400_BAD_REQUEST,
+        "expected multipart/form-data with exactly one file field named 'file'",
+    ),
+    RejectReason.STORAGE_FULL: (status.HTTP_507_INSUFFICIENT_STORAGE, "not enough storage space"),
+}
+
+# The body is parsed as a stream (no spooling), so FastAPI cannot infer the schema.
+_UPLOAD_BODY: Final[dict[str, Any]] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file"],
+                    "properties": {"file": {"type": "string", "format": "binary"}},
+                }
+            }
+        },
+    }
+}
+
+
+class UploadedDocument(BaseModel):
+    id: uuid.UUID
+    state: DocumentState
+    kind: FileKind
+    filename: str | None
+    size_bytes: int
+    sha256: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, document: Document) -> UploadedDocument:
+        return cls(
+            id=document.id,
+            state=DocumentState(document.state),
+            kind=FileKind(document.kind),
+            filename=document.original_filename,
+            size_bytes=document.size_bytes,
+            sha256=document.sha256,
+            created_at=document.created_at,
+        )
+
+
+class DuplicateDocument(BaseModel):
+    detail: str = "duplicate"
+    document_id: uuid.UUID
+
+
+def _content_length(request: Request) -> int | None:
+    value = request.headers.get("content-length")
+    return int(value) if value and value.isdigit() else None
+
+
+@router.post(
+    "/upload",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=UploadedDocument,
+    openapi_extra=_UPLOAD_BODY,
+    responses={
+        400: {"description": "Malformed multipart body"},
+        409: {"model": DuplicateDocument, "description": "Same file already uploaded"},
+        413: {"description": "File too large"},
+        415: {"description": "Not a PDF or e-mail message"},
+        429: {"description": "Too many uploads"},
+        507: {"description": "Not enough storage space"},
+    },
+)
+async def upload(
+    request: Request,
+    principal: UploadPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> UploadedDocument | JSONResponse:
+    try:
+        document = await receive_upload(
+            db,
+            principal,
+            body=request.stream(),
+            content_type=request.headers.get("content-type"),
+            content_length=_content_length(request),
+            layout=StorageLayout(settings.data_dir),
+            settings=settings,
+            now=now,
+        )
+    except UploadThrottledError as exc:
+        await log.awarning("upload throttled", user_id=str(principal.user_id))
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many uploads",
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from None
+    except UploadRejectedError as exc:
+        if exc.reason is RejectReason.DUPLICATE and exc.document_id is not None:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content=DuplicateDocument(document_id=exc.document_id).model_dump(mode="json"),
+            )
+        code, detail = _STATUS[exc.reason]
+        raise HTTPException(code, detail) from None
+    return UploadedDocument.of(document)

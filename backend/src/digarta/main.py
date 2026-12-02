@@ -9,6 +9,7 @@ from digarta import __version__
 from digarta.api import health
 from digarta.api.v1 import api_keys as api_keys_api
 from digarta.api.v1 import auth as auth_api
+from digarta.api.v1 import documents as documents_api
 from digarta.api.v1 import meta as meta_api
 from digarta.core.config import Settings, get_settings
 from digarta.core.db import create_engine, create_session_factory
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth_api.router)
     app.include_router(api_keys_api.router)
+    app.include_router(documents_api.router)
     app.include_router(meta_api.router)
     # Last: the frontend's catch-all route must not shadow API routes.
     mount_frontend(app, settings.static_dir)

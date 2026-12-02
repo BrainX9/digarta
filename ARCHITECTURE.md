@@ -95,6 +95,7 @@ Implemented so far (#6):
 
 - `users`: roles are stored in the `role` column (`user` or `admin`, enforced by a CHECK constraint) instead of a separate roles table (FR-03, ADR-0004).
 - `audit_log`: append-only, enforced by a trigger. The only permitted change is clearing `actor_user_id` when a user is deleted. Details are restricted to allowlisted scalar keys and at most 4 KB. It never stores document content.
+- `documents` (#14): owner (`RESTRICT`, so a user with documents cannot be deleted silently), kind (`pdf`/`eml`), state (CHECK over all ADR-0003 states), display-only original file name, SHA-256 (unique per owner), size, source (`web`/`api`). `upload_throttle` holds one fixed-window counter per user.
 - Primary keys are UUIDv7. Mutable tables carry a `version` column for optimistic locking.
 
 Prepared for RAG (ADR-0009): `embedding_models`, `document_chunks`, `chunk_embeddings` — not created before milestone M8.

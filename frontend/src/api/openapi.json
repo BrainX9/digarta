@@ -241,6 +241,54 @@
         "title": "CurrentUser",
         "type": "object"
       },
+      "DocumentState": {
+        "description": "All states of ADR-0003; transitions follow with the state machine (#20).",
+        "enum": [
+          "RECEIVED",
+          "OCR_PENDING",
+          "OCR_PROCESSING",
+          "READY_FOR_ANALYSIS",
+          "AI_PROCESSING",
+          "REVIEW_REQUIRED",
+          "APPROVED",
+          "EXPORTING",
+          "EXPORT_VERIFYING",
+          "COMPLETED",
+          "FAILED",
+          "RECONCILING",
+          "DISCARDED"
+        ],
+        "title": "DocumentState",
+        "type": "string"
+      },
+      "DuplicateDocument": {
+        "properties": {
+          "detail": {
+            "default": "duplicate",
+            "title": "Detail",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "DuplicateDocument",
+        "type": "object"
+      },
+      "FileKind": {
+        "description": "Accepted original formats; the value is the file extension.",
+        "enum": [
+          "pdf",
+          "eml"
+        ],
+        "title": "FileKind",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -326,6 +374,56 @@
         ],
         "title": "Scope",
         "type": "string"
+      },
+      "UploadedDocument": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FileKind"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DocumentState"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "kind",
+          "filename",
+          "size_bytes",
+          "sha256",
+          "created_at"
+        ],
+        "title": "UploadedDocument",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -560,6 +658,71 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/documents/upload": {
+      "post": {
+        "operationId": "upload_api_v1_documents_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Malformed multipart body"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateDocument"
+                }
+              }
+            },
+            "description": "Same file already uploaded"
+          },
+          "413": {
+            "description": "File too large"
+          },
+          "415": {
+            "description": "Not a PDF or e-mail message"
+          },
+          "429": {
+            "description": "Too many uploads"
+          },
+          "507": {
+            "description": "Not enough storage space"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "documents"
         ]
       }
     },

@@ -64,6 +64,9 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_API_KEYS_MAX_PER_USER` | `25` | Active (not revoked, not expired) API keys per user |
 | `DIGARTA_DATA_DIR` | `/data` | File storage for originals, derived files and in-flight writes; must be writable by the app user |
 | `DIGARTA_STORAGE_MIN_FREE_MB` | `1024` | Writes are refused below this much free space on the data volume |
+| `DIGARTA_UPLOAD_MAX_MB` | `100` | Maximum size of one uploaded file |
+| `DIGARTA_UPLOAD_RATE_LIMIT` | `60` | Upload attempts per user and window (rejected ones count too) |
+| `DIGARTA_UPLOAD_RATE_WINDOW_MINUTES` | `10` | Window for the upload rate limit |
 | `DIGARTA_LISTEN_HOST` / `DIGARTA_LISTEN_PORT` | `0.0.0.0` / `8000` | Bind address of `digarta serve` inside the container |
 | `DIGARTA_AUTO_MIGRATE` | `true` | `digarta serve` applies migrations before starting |
 | `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |
@@ -85,6 +88,26 @@ printf '%s\n' "$PASSWORD" | uv run digarta create-user --username <name> --passw
 ```
 
 Passwords need 12 to 256 characters.
+
+## Uploading documents
+
+`POST /api/v1/documents/upload` takes `multipart/form-data` with exactly one field `file` (a PDF or an e-mail message, detected from the content). Authenticate with a personal API key (created on the "API keys" page) or a web session with CSRF token:
+
+```sh
+curl --fail-with-body -H "Authorization: Bearer $DIGARTA_API_KEY" \
+     -F "file=@scan.pdf" https://digarta.example.org/api/v1/documents/upload
+```
+
+| Status | Meaning |
+|---|---|
+| 202 | Accepted; the body contains the new document (`id`, `state: RECEIVED`, `kind`, `filename`, `size_bytes`, `sha256`, `created_at`) |
+| 400 | Not a multipart body with exactly one `file` field |
+| 401 / 403 | Missing or invalid key; session without CSRF token |
+| 409 | The same file was already uploaded by you: `{"detail": "duplicate", "document_id": "…"}` |
+| 413 | Larger than `DIGARTA_UPLOAD_MAX_MB` |
+| 415 | Neither a PDF nor an e-mail message |
+| 429 | Too many uploads; retry after `Retry-After` seconds |
+| 507 | Not enough free space on the data volume |
 
 ## Background jobs
 

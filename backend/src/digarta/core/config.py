@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # Writes are refused below this much free space, so the NAS volume never fills up completely.
     storage_min_free_mb: int = Field(default=1024, ge=0, le=1024 * 1024)
 
+    # Uploads (#14)
+    upload_max_mb: int = Field(default=100, ge=1, le=2048)
+    upload_rate_limit: int = Field(default=60, ge=1, le=10_000)
+    upload_rate_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
+
     # Server (``digarta serve``)
     # Binding all interfaces is container-internal; Compose decides what is published.
     listen_host: str = "0.0.0.0"  # noqa: S104  # nosec B104
