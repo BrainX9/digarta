@@ -35,7 +35,7 @@ pytestmark = pytest.mark.integration
 Factory = async_sessionmaker[AsyncSession]
 ADMIN = "/api/v1/admin/paperless-instances"
 USER = "/api/v1/paperless/instances"
-TOKEN = "0123456789abcdef0123456789abcdef01234567"  # synthetic
+TOKEN = "a" * 40  # synthetic placeholder in the shape of a Paperless-ngx token
 
 
 class FakePaperless:

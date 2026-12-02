@@ -7,7 +7,7 @@ import { CSRF_HEADER } from "@/api/csrf";
 import { ALICE, json, META, mockApi, renderApp } from "@/test/render";
 
 const ID = "0190a000-0000-7000-8000-0000000000c1";
-const TOKEN = "0123456789abcdef0123456789abcdef01234567"; // synthetic
+const TOKEN = "a".repeat(40); // synthetic placeholder in the shape of a Paperless-ngx token
 const INSTANCE_URL = `/api/v1/paperless/instances/${ID}/connection`;
 const ADMIN_URL = "/api/v1/admin/paperless-instances";
 
