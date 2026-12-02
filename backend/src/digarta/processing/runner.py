@@ -20,7 +20,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from digarta.core.config import Settings
 from digarta.processing.models import TextSource
-from digarta.processing.sandbox import MIN_NATIVE_CHARS, OCR_FILE, RESULT_FILE
+from digarta.processing.sandbox import BODY_FILE, MIN_NATIVE_CHARS, OCR_FILE, RESULT_FILE
+from digarta.storage.layout import FileKind
 
 log = structlog.get_logger(__name__)
 
@@ -32,7 +33,14 @@ MAX_STDERR_LOG: Final = 2000
 # Signals that mean "a resource limit was hit": SIGKILL (memory/OOM), SIGXCPU and SIGXFSZ.
 _LIMIT_SIGNALS: Final = frozenset({signal.SIGKILL, signal.SIGXCPU, signal.SIGXFSZ, signal.SIGSEGV})
 
-ErrorName = Literal["pdf_encrypted", "pdf_invalid", "too_many_pages", "processing_resource_limit"]
+ErrorName = Literal[
+    "pdf_encrypted",
+    "pdf_invalid",
+    "too_many_pages",
+    "processing_resource_limit",
+    "email_invalid",
+    "email_too_complex",
+]
 
 
 class ExtractionError(Exception):
@@ -49,10 +57,22 @@ class _Page(BaseModel):
     text: Annotated[str, Field(max_length=MAX_PAGE_TEXT)]
 
 
+class _Attachment(BaseModel):
+    position: int = Field(ge=1, le=10_000)
+    filename: Annotated[str, Field(max_length=255)] | None
+    content_type: Annotated[str, Field(max_length=127)]
+    size_bytes: int = Field(ge=0)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    supported: bool
+    path: str | None = None
+
+
 class _Success(BaseModel):
     pages: list[_Page] = Field(max_length=100_000)
     ocr_pdf: bool
     versions: dict[str, Annotated[str, Field(max_length=64)]] = Field(max_length=8)
+    body_pdf: bool = False
+    attachments: list[_Attachment] = Field(default_factory=list, max_length=1000)
 
 
 class _Failure(BaseModel):
@@ -67,11 +87,24 @@ class ExtractedPage:
 
 
 @dataclass(frozen=True)
+class ExtractedAttachment:
+    position: int
+    filename: str | None
+    content_type: str
+    size_bytes: int
+    sha256: str
+    supported: bool
+    path: Path | None  # the decoded PDF in the work directory, for supported attachments
+
+
+@dataclass(frozen=True)
 class Extraction:
     pages: list[ExtractedPage]
     ocr_pdf: Path | None
     version: str
     languages: str
+    body_pdf: Path | None = None
+    attachments: tuple[ExtractedAttachment, ...] = ()
 
 
 def _sandbox_env(work_dir: Path) -> dict[str, str]:
@@ -105,16 +138,21 @@ def extraction_version(versions: dict[str, str], languages: str) -> str:
     return hashlib.sha256(material.encode()).hexdigest()[:16]
 
 
-async def extract_text(input_path: Path, work_dir: Path, settings: Settings) -> Extraction:
+async def extract_text(
+    input_path: Path, work_dir: Path, settings: Settings, *, kind: FileKind = FileKind.PDF
+) -> Extraction:
     """Run the sandbox on ``input_path``; ``work_dir`` must be an empty private directory."""
     request = work_dir / "request.json"
     request.write_text(
         json.dumps(
             {
+                "mode": kind.value,
                 "input": str(input_path),
                 "work_dir": str(work_dir),
                 "languages": settings.ocr_languages,
                 "max_pages": settings.ocr_max_pages,
+                "max_attachment_bytes": settings.upload_max_mb * 1024 * 1024,
+                "font_path": str(settings.body_font),
                 "limits": limits_for(settings),
             }
         ),
@@ -181,9 +219,27 @@ def _read_result(work_dir: Path, languages: str) -> Extraction:
         for p in success.pages
     ]
     ocr_pdf = work_dir / OCR_FILE
+    body_pdf = work_dir / BODY_FILE
     return Extraction(
         pages=pages,
         ocr_pdf=ocr_pdf if success.ocr_pdf and ocr_pdf.is_file() else None,
         version=extraction_version(success.versions, languages),
         languages=languages,
+        body_pdf=body_pdf if success.body_pdf and body_pdf.is_file() else None,
+        attachments=tuple(_attachment(work_dir, item) for item in success.attachments),
+    )
+
+
+def _attachment(work_dir: Path, item: _Attachment) -> ExtractedAttachment:
+    # Only the name the worker expects is accepted: no path from the subprocess is trusted.
+    expected = work_dir / f"attachment-{item.position}.pdf"
+    usable = item.supported and item.path == expected.name and expected.is_file()
+    return ExtractedAttachment(
+        position=item.position,
+        filename=item.filename,
+        content_type=item.content_type,
+        size_bytes=item.size_bytes,
+        sha256=item.sha256,
+        supported=usable,
+        path=expected if usable else None,
     )

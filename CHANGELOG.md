@@ -66,6 +66,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- E-mail processing (#22, ADR-0010):
+  - E-mails are parsed in the sandbox, with limits of 200 parts and depth 10 and bounded attachment sizes.
+  - HTML is reduced to plain text: no scripts, attributes or remote content.
+  - Headers are decoded and cleaned, and forwarded messages are appended.
+  - The body is rendered as a PDF with DejaVu Sans (`body.pdf`), and its text is stored per page.
+  - Every attachment is listed. PDF attachments, recognised by content, can be taken over as child documents (`parent_id`, source `email`) through `POST /api/v1/documents/{id}/attachments/{n}/import`. Processing starts at once; duplicates and repeated take-overs answer 409, and take-overs are audited.
+  - New error codes `email_invalid` and `email_too_complex`; migration `0009`.
+  - The documents page shows the attachments of processed e-mails, offers the take-over, and marks child documents.
+  - The image self-test also renders an e-mail with umlauts and checks its PDF attachment.
+  - `fonts-dejavu-core` is now an explicit image package.
 - Text extraction and OCR (#21, ADR-0006, ADR-0009):
   - PDFs are processed in a restricted sandbox subprocess, with limits on memory, CPU, file size and processes, a wall-clock timeout that kills the process group, a private work directory and no secrets in its environment.
   - Native text is taken per page with pypdf. Only pages without text are OCRed with OCRmyPDF and Tesseract (deu+eng, one thread, no Ghostscript).

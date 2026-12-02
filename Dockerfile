@@ -43,10 +43,11 @@ LABEL org.opencontainers.image.title="DIGARTA" \
       org.opencontainers.image.version="${VERSION}"
 
 # OCR engine with German and English models. No Ghostscript, unpaper or pngquant (ADR-0006).
+# DejaVu Sans renders the mail body PDF with umlauts and other Unicode characters (#22).
 # `upgrade` pulls in Debian security fixes released after the base image was built.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     # pip is not needed at runtime and ships vendored libraries with known CVEs
     && python -m pip uninstall --yes --quiet pip \

@@ -25,6 +25,7 @@ APP_TABLES = {
     "documents",
     "upload_throttle",
     "document_texts",
+    "email_attachments",
 }
 
 
@@ -61,4 +62,4 @@ async def test_models_match_migrations(engine: AsyncEngine) -> None:
 def test_single_head() -> None:
     """A new Procrastinate release with new revisions needs a merge revision."""
     heads = ScriptDirectory.from_config(alembic_config()).get_heads()
-    assert heads == ["0008"] or len(heads) == 1
+    assert heads == ["0009"] or len(heads) == 1

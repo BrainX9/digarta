@@ -10,7 +10,8 @@ from digarta import cli
 from digarta.core.config import Settings
 from digarta.processing import selftest
 from digarta.processing.models import TextSource
-from digarta.processing.runner import ExtractedPage, Extraction
+from digarta.processing.runner import ExtractedAttachment, ExtractedPage, Extraction
+from digarta.storage.layout import FileKind
 
 
 def test_mixed_pdf_has_a_text_page_and_an_image_page(tmp_path: Path) -> None:
@@ -22,8 +23,25 @@ def test_mixed_pdf_has_a_text_page_and_an_image_page(tmp_path: Path) -> None:
     assert not (reader.pages[1].extract_text() or "").strip()  # image only: needs OCR
 
 
-def _fake(monkeypatch: pytest.MonkeyPatch, pages: list[ExtractedPage], ocr: bool) -> None:
-    async def fake_extract(_source: Path, work_dir: Path, _settings: Any) -> Extraction:
+EMAIL_OK = (
+    [ExtractedPage(1, TextSource.NATIVE, f"From: x\n{selftest.EMAIL_TEXT}\n")],
+    (ExtractedAttachment(1, "a.pdf", "application/pdf", 10, "0" * 64, True, None),),
+)
+
+
+def _fake(
+    monkeypatch: pytest.MonkeyPatch,
+    pages: list[ExtractedPage],
+    ocr: bool,
+    email: tuple[list[ExtractedPage], tuple[ExtractedAttachment, ...]] = EMAIL_OK,
+) -> None:
+    async def fake_extract(
+        _source: Path, work_dir: Path, _settings: Any, kind: FileKind = FileKind.PDF
+    ) -> Extraction:
+        if kind is FileKind.EML:
+            return Extraction(
+                pages=email[0], ocr_pdf=None, version="0" * 16, languages="", attachments=email[1]
+            )
         return Extraction(
             pages=pages,
             ocr_pdf=work_dir / "ocr.pdf" if ocr else None,
@@ -72,3 +90,33 @@ def test_selftest_checks(
 def test_cli_command(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
     _fake(monkeypatch, GOOD, True)
     assert cli.main(["ocr-selftest"]) == 0
+
+
+@pytest.mark.parametrize(
+    ("email", "problem"),
+    [
+        (([ExtractedPage(1, TextSource.NATIVE, "Gr??e ? 12,50 ?")], EMAIL_OK[1]), "Unicode"),
+        ((EMAIL_OK[0], ()), "attachment"),
+    ],
+)
+def test_selftest_email_checks(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    capsys: pytest.CaptureFixture[str],
+    email: tuple[list[ExtractedPage], tuple[ExtractedAttachment, ...]],
+    problem: str,
+) -> None:
+    _fake(monkeypatch, GOOD, True, email)
+    assert selftest.main(settings) == 1
+    assert problem in capsys.readouterr().out
+
+
+def test_selftest_email_is_valid(tmp_path: Path) -> None:
+    from email import message_from_bytes
+    from email.policy import default
+
+    path = tmp_path / "mail.eml"
+    selftest.build_email(path)
+    parsed = message_from_bytes(path.read_bytes(), policy=default)
+    assert selftest.EMAIL_TEXT in parsed.get_body().get_content()  # type: ignore[union-attr]
+    assert [part.get_filename() for part in parsed.iter_attachments()] == ["a.pdf"]

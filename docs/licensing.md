@@ -104,6 +104,7 @@ Development only (not bundled): typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT
 | Component | Licence | Status |
 |---|---|---|
 | Tesseract OCR 5.5.0 + tessdata (deu, eng) | Apache-2.0 | required (Debian trixie package) |
+| DejaVu fonts 2.37 (`fonts-dejavu-core`) | Bitstream Vera / DejaVu licence (permissive, free) | renders the mail body PDF with Unicode (#22); was already pulled in by Tesseract, now explicit |
 | Leptonica | BSD-2-Clause | required (Tesseract) |
 | Ghostscript | AGPL-3.0 | **not installed** (verified unnecessary) |
 | unpaper | GPL-2.0 | not installed |

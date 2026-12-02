@@ -28,6 +28,8 @@ class ErrorCode(StrEnum):
     PDF_ENCRYPTED = "pdf_encrypted"
     PDF_INVALID = "pdf_invalid"
     TOO_MANY_PAGES = "too_many_pages"
+    EMAIL_INVALID = "email_invalid"
+    EMAIL_TOO_COMPLEX = "email_too_complex"
 
 
 class InvalidTransitionError(ValueError):

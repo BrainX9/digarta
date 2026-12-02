@@ -28,7 +28,7 @@ from digarta.documents.service import (
     change_state,
 )
 from digarta.documents.state import ErrorCode
-from digarta.ingestion.models import Document, DocumentState
+from digarta.ingestion.models import Document, DocumentState, EmailAttachment
 from digarta.jobs.app import QUEUE_MAINTENANCE, QUEUE_OCR, app
 from digarta.jobs.enqueue import defer_in_transaction
 from digarta.jobs.maintenance import session_factory
@@ -108,32 +108,55 @@ async def _process(factory: Factory, document_id: uuid.UUID) -> None:
     settings = get_settings()
     layout = StorageLayout(settings.data_dir)
     await _verify(layout, document_id, kind, sha256)
-    extraction = None
-    if kind is FileKind.PDF:  # e-mails follow in #22
-        extraction = await _extract(layout, document_id, kind, settings)
+    extraction = await _extract(layout, document_id, kind, settings)
     await _verify(layout, document_id, kind, sha256)  # the original is still untouched
 
     async with factory() as db:
         document = await db.get_one(Document, document_id)
         if document.state == DocumentState.OCR_PROCESSING:
-            if extraction is not None:
-                # Replace the text of an interrupted earlier attempt, in the same transaction.
-                await db.execute(
-                    delete(DocumentText).where(DocumentText.document_id == document_id)
+            # Replace results of an interrupted earlier attempt, in the same transaction.
+            await db.execute(delete(DocumentText).where(DocumentText.document_id == document_id))
+            db.add_all(
+                DocumentText(
+                    document_id=document_id,
+                    page=page.page,
+                    source=page.source.value,
+                    language=extraction.languages if page.source is TextSource.OCR else None,
+                    text=page.text,
+                    extraction_version=extraction.version,
                 )
-                db.add_all(
-                    DocumentText(
-                        document_id=document_id,
-                        page=page.page,
-                        source=page.source.value,
-                        language=extraction.languages if page.source is TextSource.OCR else None,
-                        text=page.text,
-                        extraction_version=extraction.version,
-                    )
-                    for page in extraction.pages
-                )
+                for page in extraction.pages
+            )
+            if kind is FileKind.EML:
+                await _replace_attachments(db, document_id, extraction)
             change_state(document, DocumentState.READY_FOR_ANALYSIS, now=_now())
             await db.commit()
+
+
+async def _replace_attachments(
+    db: AsyncSession, document_id: uuid.UUID, extraction: Extraction
+) -> None:
+    """Attachments already taken over keep their link to the child document."""
+    kept = {
+        row.position: row.child_document_id
+        for row in await db.scalars(
+            select(EmailAttachment).where(EmailAttachment.document_id == document_id)
+        )
+    }
+    await db.execute(delete(EmailAttachment).where(EmailAttachment.document_id == document_id))
+    db.add_all(
+        EmailAttachment(
+            document_id=document_id,
+            position=item.position,
+            filename=item.filename,
+            content_type=item.content_type,
+            size_bytes=item.size_bytes,
+            sha256=item.sha256,
+            supported=item.supported,
+            child_document_id=kept.get(item.position),
+        )
+        for item in extraction.attachments
+    )
 
 
 async def _verify(
@@ -148,25 +171,32 @@ async def _verify(
 async def _extract(
     layout: StorageLayout, document_id: uuid.UUID, kind: FileKind, settings: Settings
 ) -> Extraction:
-    """Run the sandbox in a private work directory; keep the OCR PDF as a derived file."""
+    """Run the sandbox in a private work directory; keep generated PDFs as derived files.
+
+    PDFs: ``ocr.pdf`` when OCR ran. E-mails (ADR-0010): ``body.pdf`` and every supported
+    attachment as ``attachment-<n>.pdf``, from which child documents are created later.
+    """
     work_dir = layout.tmp / f"extract-{secrets.token_hex(8)}"
     work_dir.mkdir(mode=0o700)
     try:
         try:
             extraction = await extract_text(
-                layout.original_path(document_id, kind), work_dir, settings
+                layout.original_path(document_id, kind), work_dir, settings, kind=kind
             )
         except ExtractionError as exc:
             raise _Unprocessable(ErrorCode(exc.code)) from None
-        if extraction.ocr_pdf is not None:
-            await store_derived(
-                layout,
-                document_id,
-                "ocr.pdf",
-                _read_chunks(extraction.ocr_pdf),
-                max_bytes=limits_for(settings)["file_bytes"],
-                min_free_bytes=settings.storage_min_free_mb * 1024 * 1024,
-            )
+        derived = [("ocr.pdf", extraction.ocr_pdf), ("body.pdf", extraction.body_pdf)]
+        derived += [(f"attachment-{a.position}.pdf", a.path) for a in extraction.attachments]
+        for name, path in derived:
+            if path is not None:
+                await store_derived(
+                    layout,
+                    document_id,
+                    name,
+                    _read_chunks(path),
+                    max_bytes=limits_for(settings)["file_bytes"],
+                    min_free_bytes=settings.storage_min_free_mb * 1024 * 1024,
+                )
         return extraction
     finally:
         await asyncio.to_thread(shutil.rmtree, work_dir, ignore_errors=True)

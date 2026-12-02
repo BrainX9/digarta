@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     ocr_memory_mb: int = Field(default=768, ge=128, le=8192)
     ocr_max_processes: int = Field(default=256, ge=8, le=65536)
     ocr_max_pages: int = Field(default=500, ge=1, le=10_000)
+    # TrueType font for the generated mail body PDF (#22); Unicode needs it (DejaVu in the image).
+    body_font: Path = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
     # Uploads (#14)
     upload_max_mb: int = Field(default=100, ge=1, le=2048)

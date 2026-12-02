@@ -133,8 +133,10 @@
       },
       "sources": {
         "web": "Web",
-        "api": "API"
-      }
+        "api": "API",
+        "email": "E-mail attachment"
+      },
+      "fromEmail": "Attachment of an e-mail"
     },
     "states": {
       "RECEIVED": "Received",
@@ -159,13 +161,33 @@
       "processing_resource_limit": "The file needs more memory or computing time than allowed. It may be damaged or unusually complex.",
       "pdf_encrypted": "The PDF is password-protected. Please upload a version without a password.",
       "pdf_invalid": "The PDF is damaged and cannot be read.",
-      "too_many_pages": "The PDF has more pages than allowed."
+      "too_many_pages": "The PDF has more pages than allowed.",
+      "email_invalid": "The e-mail cannot be read.",
+      "email_too_complex": "The e-mail has too many parts, is nested too deeply or its attachments are too large."
     },
     "stages": {
-      "ocr": "text recognition",
+      "ocr": "processing (text and OCR)",
       "ai": "analysis",
       "export": "transfer to Paperless-ngx"
     },
-    "failedStage": "Step: {{stage}}"
+    "failedStage": "Step: {{stage}}",
+    "attachments": {
+      "show": "Show attachments",
+      "hide": "Hide attachments",
+      "title": "Attachments",
+      "none": "This e-mail has no attachments.",
+      "loadError": "The attachments could not be loaded.",
+      "unsupported": "not supported yet",
+      "imported": "Taken over as a document",
+      "import": "Take over as document",
+      "errors": {
+        "duplicate": "You have already uploaded this file.",
+        "already_imported": "This attachment has already been taken over.",
+        "unsupported": "Only PDF attachments can be taken over.",
+        "not_ready": "The e-mail is still being processed.",
+        "unavailable": "The attachment is no longer available.",
+        "error": "The attachment could not be taken over. Please try again."
+      }
+    }
   }
 }

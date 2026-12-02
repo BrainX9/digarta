@@ -133,8 +133,10 @@
       },
       "sources": {
         "web": "Web",
-        "api": "API"
-      }
+        "api": "API",
+        "email": "E-Mail-Anhang"
+      },
+      "fromEmail": "Anhang einer E-Mail"
     },
     "states": {
       "RECEIVED": "Empfangen",
@@ -159,13 +161,33 @@
       "processing_resource_limit": "Die Datei braucht mehr Speicher oder Rechenzeit als erlaubt. Sie ist möglicherweise beschädigt oder ungewöhnlich komplex.",
       "pdf_encrypted": "Das PDF ist passwortgeschützt. Bitte lade eine Version ohne Passwort hoch.",
       "pdf_invalid": "Das PDF ist beschädigt und kann nicht gelesen werden.",
-      "too_many_pages": "Das PDF hat mehr Seiten als erlaubt."
+      "too_many_pages": "Das PDF hat mehr Seiten als erlaubt.",
+      "email_invalid": "Die E-Mail kann nicht gelesen werden.",
+      "email_too_complex": "Die E-Mail hat zu viele Teile, ist zu tief verschachtelt oder ihre Anhänge sind zu groß."
     },
     "stages": {
-      "ocr": "Texterkennung",
+      "ocr": "Verarbeitung (Text und OCR)",
       "ai": "Analyse",
       "export": "Übertragung an Paperless-ngx"
     },
-    "failedStage": "Schritt: {{stage}}"
+    "failedStage": "Schritt: {{stage}}",
+    "attachments": {
+      "show": "Anhänge anzeigen",
+      "hide": "Anhänge ausblenden",
+      "title": "Anhänge",
+      "none": "Diese E-Mail hat keine Anhänge.",
+      "loadError": "Die Anhänge konnten nicht geladen werden.",
+      "unsupported": "noch nicht unterstützt",
+      "imported": "Als Dokument übernommen",
+      "import": "Als Dokument übernehmen",
+      "errors": {
+        "duplicate": "Diese Datei hast du bereits hochgeladen.",
+        "already_imported": "Dieser Anhang wurde bereits übernommen.",
+        "unsupported": "Nur PDF-Anhänge können übernommen werden.",
+        "not_ready": "Die E-Mail wird noch verarbeitet.",
+        "unavailable": "Der Anhang ist nicht mehr verfügbar.",
+        "error": "Der Anhang konnte nicht übernommen werden. Bitte versuche es erneut."
+      }
+    }
   }
 }

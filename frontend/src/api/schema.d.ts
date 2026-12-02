@@ -144,6 +144,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Email Attachments */
+        get: operations["list_email_attachments_api_v1_documents__document_id__attachments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/attachments/{position}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Email Attachment
+         * @description Take a PDF attachment over as a separate document; its processing starts at once.
+         */
+        post: operations["import_email_attachment_api_v1_documents__document_id__attachments__position__import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -242,6 +279,31 @@ export interface components {
          * @enum {string}
          */
         ApiKeyStatus: "active" | "expired" | "revoked";
+        /** AttachmentConflict */
+        AttachmentConflict: {
+            /** Detail */
+            detail: string;
+            /** Document Id */
+            document_id?: string | null;
+        };
+        /** AttachmentInfo */
+        AttachmentInfo: {
+            /** Child Document Id */
+            child_document_id: string | null;
+            /** Content Type */
+            content_type: string;
+            /** Filename */
+            filename: string | null;
+            /** Position */
+            position: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Supported
+             * @description Only PDF attachments can become documents (ADR-0010)
+             */
+            supported: boolean;
+        };
         /** CreateApiKeyRequest */
         CreateApiKeyRequest: {
             /**
@@ -316,6 +378,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["FileKind"];
+            /** Parent Id */
+            parent_id?: string | null;
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
@@ -359,7 +423,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex";
         /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.
@@ -416,7 +480,7 @@ export interface components {
          * UploadSource
          * @enum {string}
          */
-        UploadSource: "web" | "api";
+        UploadSource: "web" | "api" | "email";
         /** UploadedDocument */
         UploadedDocument: {
             /**
@@ -770,6 +834,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_email_attachments_api_v1_documents__document_id__attachments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentInfo"][];
+                };
+            };
+            /** @description Unknown document or not an e-mail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_email_attachment_api_v1_documents__document_id__attachments__position__import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown document or attachment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_ready, unsupported, unavailable, already_imported or duplicate */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentConflict"];
+                };
             };
             /** @description Validation Error */
             422: {
