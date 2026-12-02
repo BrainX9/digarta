@@ -45,7 +45,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 
 ### Paperless-ngx integration
 - **FR-40** Retrieve existing correspondents, document types, tags and custom fields from Paperless-ngx (cached, refreshable).
-- **FR-41** Data model supports multiple Paperless-ngx instances; connection model **(open)**.
+- **FR-41** Data model supports multiple Paperless-ngx instances. Admins configure the instances; every user stores their own API token per instance, so exports belong to that user and respect their Paperless-ngx permissions (decided in #25, ADR-0011).
 - **FR-42** Manual editing of all metadata.
 - **FR-43** Explicit user approval before every transfer, bound to the exact document and metadata revision. Any change after approval invalidates it.
 - **FR-44** Transfer to Paperless-ngx and monitoring of the consumption task until Paperless-ngx confirms success.
