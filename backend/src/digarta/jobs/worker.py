@@ -8,6 +8,7 @@ import structlog
 
 from digarta.core.config import Settings
 from digarta.core.db import create_engine, create_session_factory
+from digarta.documents.tasks import defer_reconcile_at_start
 from digarta.jobs.app import QUEUE_AI, QUEUE_EXPORT, QUEUE_MAINTENANCE, QUEUE_OCR, app
 
 log = structlog.get_logger(__name__)
@@ -55,6 +56,7 @@ async def run_workers(
                 ),
             ]
             _stop_on_signals(loops)
+            await defer_reconcile_at_start()
             await log.ainfo("workers started", concurrency=settings.worker_concurrency)
             await asyncio.gather(*loops)
     except asyncio.CancelledError:

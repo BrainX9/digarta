@@ -58,7 +58,7 @@ async def test_list_and_detail_show_own_documents(
     assert page["next_before"] is None
     item = page["items"][0]
     assert item["filename"] == "b.pdf"
-    assert item["state"] == "RECEIVED"
+    assert item["state"] == "OCR_PENDING"
     assert item["source"] == "web"
     assert item["kind"] == "pdf"
 

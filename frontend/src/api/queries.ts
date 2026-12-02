@@ -114,6 +114,16 @@ export async function revokeApiKey(id: string): Promise<boolean> {
 }
 
 const DOCUMENT_PAGE_SIZE = 50;
+/** While any document is in one of these states, the list refreshes itself. */
+export const IN_PROGRESS_STATES: ReadonlySet<DocumentInfo["state"]> = new Set([
+  "OCR_PENDING",
+  "OCR_PROCESSING",
+  "AI_PROCESSING",
+  "EXPORTING",
+  "EXPORT_VERIFYING",
+  "RECONCILING",
+]);
+export const DOCUMENT_POLL_MS = 5000;
 
 /** The signed-in user's documents, newest first, loaded page by page. */
 export function useDocuments() {
@@ -134,5 +144,12 @@ export function useDocuments() {
       return data;
     },
     getNextPageParam: (lastPage) => lastPage.next_before ?? undefined,
+    // Poll only while background work is pending or running; otherwise stay quiet.
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) =>
+        page.items.some((item) => IN_PROGRESS_STATES.has(item.state)),
+      )
+        ? DOCUMENT_POLL_MS
+        : false,
   });
 }

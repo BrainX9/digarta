@@ -66,6 +66,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Document state machine (#20, ADR-0003):
+  - A pure transition function that mirrors ADR-0003, and a single service that persists changes with optimistic locking. Failure details (`failed_stage`, `error_code`, `attempt`) are kept in migration `0007`.
+  - Uploads now enqueue processing in the same transaction and answer with state `OCR_PENDING`.
+  - The idempotent `process_document` job (queue `ocr`) verifies the original and moves the document to `READY_FOR_ANALYSIS`. It makes 3 attempts of 15 minutes each and then sets `FAILED` with an error code.
+  - The `reconcile_documents` job runs at worker start and every 5 minutes. It re-enqueues lost jobs and fails interrupted processing.
+  - The documents page refreshes every 5 seconds while documents are being processed, and explains failures with the failed step.
+  - New development dependency: Hypothesis (property-based tests).
 - Personal document queue API (#15): `GET /api/v1/documents` (newest first, keyset pagination with `before`, 1–100 per page) and `GET /api/v1/documents/{id}`, session only and own documents only (admins included; foreign IDs give 404). Index `(owner_id, id)` (migration `0006`).
 
 #### Frontend

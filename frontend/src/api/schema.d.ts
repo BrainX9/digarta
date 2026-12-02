@@ -306,6 +306,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            error_code?: components["schemas"]["ErrorCode"] | null;
+            failed_stage?: components["schemas"]["Stage"] | null;
             /** Filename */
             filename: string | null;
             /**
@@ -353,6 +355,12 @@ export interface components {
             document_id: string;
         };
         /**
+         * ErrorCode
+         * @description Why a document failed; shown to the user, never contains document content.
+         * @enum {string}
+         */
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted";
+        /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.
          * @enum {string}
@@ -398,6 +406,12 @@ export interface components {
          * @enum {string}
          */
         Scope: "upload";
+        /**
+         * Stage
+         * @description Processing stage a failure belongs to; a retry re-enters this stage.
+         * @enum {string}
+         */
+        Stage: "ocr" | "ai" | "export";
         /**
          * UploadSource
          * @enum {string}

@@ -59,6 +59,18 @@ export function DocumentTable() {
                 <td className="py-3 pr-4">{t(`documents.list.sources.${document.source}`)}</td>
                 <td className="py-3">
                   <StateBadge state={document.state} />
+                  {document.state === "FAILED" && document.error_code && (
+                    <p className="mt-1 max-w-xs text-xs text-red-800">
+                      {t(`documents.errors.${document.error_code}`)}
+                      {document.failed_stage && (
+                        <span className="block text-slate-600">
+                          {t("documents.failedStage", {
+                            stage: t(`documents.stages.${document.failed_stage}`),
+                          })}
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </td>
               </tr>
             ))}

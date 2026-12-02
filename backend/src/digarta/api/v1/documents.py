@@ -18,6 +18,7 @@ from digarta.auth.dependencies import (
 )
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
+from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion.models import Document, DocumentState, UploadSource
 from digarta.ingestion.queries import MAX_PAGE_SIZE, get_document, list_documents
 from digarta.ingestion.throttle import UploadThrottledError
@@ -151,6 +152,8 @@ class DocumentInfo(BaseModel):
     source: UploadSource
     created_at: datetime
     updated_at: datetime
+    failed_stage: Stage | None = None
+    error_code: ErrorCode | None = None
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -164,6 +167,8 @@ class DocumentInfo(BaseModel):
             source=UploadSource(document.source),
             created_at=document.created_at,
             updated_at=document.updated_at,
+            failed_stage=Stage(document.failed_stage) if document.failed_stage else None,
+            error_code=ErrorCode(document.error_code) if document.error_code else None,
         )
 
 

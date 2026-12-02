@@ -150,6 +150,18 @@
       "FAILED": "Fehlgeschlagen",
       "RECONCILING": "Übertragungsstatus wird geprüft",
       "DISCARDED": "Verworfen"
-    }
+    },
+    "errors": {
+      "original_modified": "Das gespeicherte Original wurde verändert oder fehlt. Die Verarbeitung wurde deshalb aus Sicherheitsgründen gestoppt.",
+      "processing_failed": "Die Verarbeitung ist wiederholt fehlgeschlagen.",
+      "processing_timeout": "Die Verarbeitung hat zu lange gedauert und wurde abgebrochen.",
+      "processing_interrupted": "Die Verarbeitung wurde unterbrochen."
+    },
+    "stages": {
+      "ocr": "Texterkennung",
+      "ai": "Analyse",
+      "export": "Übertragung an Paperless-ngx"
+    },
+    "failedStage": "Schritt: {{stage}}"
   }
 }

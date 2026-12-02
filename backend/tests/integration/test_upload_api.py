@@ -119,7 +119,7 @@ async def test_upload_with_api_key(
     )
     assert response.status_code == 202, response.text
     body = response.json()
-    assert body["state"] == "RECEIVED"
+    assert body["state"] == "OCR_PENDING"
     assert body["kind"] == "pdf"
     assert body["filename"] == "Rechnung März.pdf"
     assert body["size_bytes"] == len(content)
@@ -135,7 +135,7 @@ async def test_upload_with_api_key(
         document = await db.get_one(Document, document_id)
     assert document.owner_id == user.id
     assert document.source == "api"
-    assert document.state == "RECEIVED"
+    assert document.state == "OCR_PENDING"
 
     [event] = await _events(session_factory, user)
     assert event.outcome == "success"

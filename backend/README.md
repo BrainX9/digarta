@@ -100,7 +100,7 @@ curl --fail-with-body -H "Authorization: Bearer $DIGARTA_API_KEY" \
 
 | Status | Meaning |
 |---|---|
-| 202 | Accepted; the body contains the new document (`id`, `state: RECEIVED`, `kind`, `filename`, `size_bytes`, `sha256`, `created_at`) |
+| 202 | Accepted; the body contains the new document (`id`, `state: OCR_PENDING`, `kind`, `filename`, `size_bytes`, `sha256`, `created_at`); processing has been queued |
 | 400 | Not a multipart body with exactly one `file` field |
 | 401 / 403 | Missing or invalid key; session without CSRF token |
 | 409 | The same file was already uploaded by you: `{"detail": "duplicate", "document_id": "…"}` |

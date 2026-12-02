@@ -40,6 +40,10 @@ Implementation consequences: delivery is at least once, so tasks must be idempot
 - **Maintenance:** sessions and throttling clean-up; finished jobs are removed after the retention period.
 - **Retries:** `RetryStrategy.max_attempts` counts retries, not attempts.
 
+## Document reconciler (2026-12-02, #20)
+
+`recover_stalled_jobs` re-queues jobs of dead workers. `reconcile_documents` covers what is left: documents whose job was deleted, failed for good or never enqueued. It runs once at worker start (enqueued with a queueing lock) and every 5 minutes. The rules are described in ADR-0003.
+
 ## Alternatives considered
 
 - Celery + Valkey (Redis transport): mature, but an extra container and a second state store requiring an outbox pattern. Remains the documented fallback.

@@ -59,7 +59,8 @@ backend/src/digarta/
   users/       users, roles, API keys
   ingestion/   upload endpoints, validation, storage
   processing/  text extraction, OCR, EML parsing
-  jobs/        document state machine, job definitions, reconciler
+  documents/   document state machine (pure transition function), state changes, processing jobs, reconciler
+  jobs/        job queue app, worker, enqueueing in the caller's transaction, maintenance jobs
   ai/          provider abstraction, adapters, prompts, output schemas
   paperless/   API client, metadata cache, export, task tracking
   review/      metadata revisions, chat, approval
@@ -79,6 +80,13 @@ RECEIVED → OCR_PENDING → OCR_PROCESSING → READY_FOR_ANALYSIS → AI_PROCES
 Side states: FAILED (with failed_stage), RECONCILING (export state unclear), DISCARDED (by user)
 ```
 
+Implemented in #20 (`digarta.documents`):
+
+- `transition()` in `documents/state.py` is the only validation of state changes, and `change_state()` in `documents/service.py` is the only way to persist one.
+- An upload creates the document and moves it from `RECEIVED` to `OCR_PENDING` in one transaction, together with its `process_document` job.
+- The job moves the document from `OCR_PENDING` to `OCR_PROCESSING` and then to `READY_FOR_ANALYSIS`. Text extraction (#21) and e-mail processing (#22) plug into this step.
+- The reconciler re-enqueues lost jobs and fails interrupted processing.
+
 Key rules:
 
 - Manual metadata entry may go from `READY_FOR_ANALYSIS` directly to `REVIEW_REQUIRED` (no AI required).
@@ -95,7 +103,7 @@ Implemented so far (#6):
 
 - `users`: roles are stored in the `role` column (`user` or `admin`, enforced by a CHECK constraint) instead of a separate roles table (FR-03, ADR-0004).
 - `audit_log`: append-only, enforced by a trigger. The only permitted change is clearing `actor_user_id` when a user is deleted. Details are restricted to allowlisted scalar keys and at most 4 KB. It never stores document content.
-- `documents` (#14): owner (`RESTRICT`, so a user with documents cannot be deleted silently), kind (`pdf`/`eml`), state (CHECK over all ADR-0003 states), display-only original file name, SHA-256 (unique per owner), size, source (`web`/`api`). `upload_throttle` holds one fixed-window counter per user.
+- `documents` (#14, #20): state change time and, while `FAILED`, the failed stage and an error code (#20). Owner (`RESTRICT`, so a user with documents cannot be deleted silently), kind (`pdf`/`eml`), state (CHECK over all ADR-0003 states), display-only original file name, SHA-256 (unique per owner), size, source (`web`/`api`). `upload_throttle` holds one fixed-window counter per user.
 - Primary keys are UUIDv7. Mutable tables carry a `version` column for optimistic locking.
 
 Prepared for RAG (ADR-0009): `embedding_models`, `document_chunks`, `chunk_embeddings` — not created before milestone M8.

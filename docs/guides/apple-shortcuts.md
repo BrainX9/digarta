@@ -43,7 +43,7 @@ Use this to send PDFs and e-mails (`.eml`) from Files, Mail attachments, Safari 
    - In the *If* branch, add **Show Notification** (Mitteilung anzeigen) with the text `Uploaded to DIGARTA`.
    - In the *Otherwise* (Sonst) branch, add **Get Dictionary Value** for key `detail` in **Contents of URL**, then **Show Notification** with the text `DIGARTA: ` followed by that *Dictionary Value*.
 
-Share a PDF and choose **Send to DIGARTA**. The document then appears in the web UI under **Documents** with the source "API" and the state "Received".
+Share a PDF and choose **Send to DIGARTA**. The document then appears in the web UI under **Documents** with the source "API". Its state changes from "Waiting for text recognition" to "Ready for analysis" once processing is done.
 
 ## Shortcut 2: "Scan to DIGARTA"
 

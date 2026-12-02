@@ -35,6 +35,25 @@ Rules:
 - Every metadata change creates an immutable revision. An approval stores document SHA-256, revision ID, user and timestamp. Export uses exactly the approved revision; any later change invalidates the approval.
 - Reconciliation checks the Paperless task ID and the document checksum in Paperless-ngx before any new upload.
 
+## Implementation (2026-12-02, #20)
+
+- **Pure function and service:**
+  - `digarta.documents.state.transition()` holds the table above and is the only validation.
+  - `digarta.documents.service.change_state()` is the only writer of `documents.state`.
+  - The `version` column makes concurrent changes fail with `StaleDataError` instead of overwriting.
+- **Stages and retries:** the stages are `ocr`, `ai` and `export`.
+  - `FAILED` stores `failed_stage` (the stage of the state that failed), `error_code` and an `attempt` counter. A CHECK constraint keeps them present exactly while the document is `FAILED`.
+  - A retry may only go to the entry state of the stored stage (`OCR_PENDING`, `READY_FOR_ANALYSIS`, `RECONCILING`) or to `DISCARDED`.
+- **Error codes:** `original_modified`, `processing_failed`, `processing_timeout`, `processing_interrupted`. The UI shows a translated text for each; they never contain document content.
+- **`RECEIVED` is transient:** an upload inserts the document and moves it to `OCR_PENDING` in the same transaction that enqueues its processing job.
+- **Processing job:** `process_document` (queue `ocr`) uses a queueing lock `process:<id>` and a lock `document:<id>`. It is idempotent: it continues from `OCR_PROCESSING` after a crash and does nothing in any other state.
+  - Up to 3 attempts, 15 minutes each. After the last attempt the job sets `FAILED` itself.
+  - In #20 the step only verifies the original's hash; #21 and #22 add the actual processing there.
+- **Reconciler:** `reconcile_documents` runs at worker start and every 5 minutes.
+  - It re-enqueues `OCR_PENDING` documents without a job.
+  - It fails `OCR_PROCESSING` documents without a job after 20 minutes with `processing_interrupted`.
+- **Tests:** the table is compared with this ADR, and property-based tests (Hypothesis) cover random walks. A worker SIGKILL test shows that nothing is lost and nothing is processed twice.
+
 ## Consequences
 
 - Clear, testable behaviour; property-based tests over the transition table.
