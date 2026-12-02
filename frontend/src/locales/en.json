@@ -32,6 +32,9 @@
     "nextSteps": "Document upload and review follow in the next milestones."
   },
   "nav": {
+    "home": "Home",
+    "apiKeys": "API keys",
+    "main": "Main navigation",
     "logout": "Sign out"
   },
   "status": {
@@ -40,5 +43,55 @@
   "footer": {
     "version": "Version {{version}}",
     "source": "Source code (AGPL-3.0)"
+  },
+  "apiKeys": {
+    "title": "API keys",
+    "intro": "Personal API keys let automations such as Apple Shortcuts upload documents on your behalf. Send the key in the header \"Authorization: Bearer <key>\". A key can only upload; it cannot sign in or manage keys.",
+    "name": "Name",
+    "namePlaceholder": "e.g. iPhone shortcut",
+    "nameRequired": "Please enter a name.",
+    "nameTooLong": "The name can be at most 64 characters long.",
+    "nameInvalid": "The name must not contain control characters.",
+    "expiry": "Expires",
+    "expiryOptions": {
+      "30": "in 30 days",
+      "90": "in 90 days",
+      "365": "in 1 year",
+      "never": "never"
+    },
+    "create": "Create key",
+    "limit": "You have reached the maximum number of active keys. Revoke a key you no longer need first.",
+    "createError": "The key could not be created. Please try again later.",
+    "createdTitle": "Your new key \"{{name}}\"",
+    "createdHint": "Copy the key now and store it safely. It is shown only once and cannot be displayed again.",
+    "keyLabel": "New API key",
+    "copy": "Copy",
+    "copied": "Key copied to the clipboard.",
+    "copyFailed": "Copying failed. Please select the key and copy it manually.",
+    "done": "Done",
+    "listTitle": "Your keys",
+    "loadError": "Your keys could not be loaded.",
+    "empty": "You have no API keys yet.",
+    "columns": {
+      "name": "Name",
+      "key": "Key",
+      "created": "Created",
+      "expires": "Expires",
+      "lastUsed": "Last used",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "never": "Never",
+    "neverUsed": "Not used yet",
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke \"{{name}}\"? Automations using this key stop working immediately.",
+    "revokeYes": "Revoke now",
+    "cancel": "Cancel",
+    "revokeError": "The key could not be revoked. Please try again."
   }
 }

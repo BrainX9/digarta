@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Literal, Protocol
 
 from fastapi import Request
@@ -14,6 +15,15 @@ from digarta.users.models import Role
 type AuthMethod = Literal["session", "api_key"]
 
 
+class Scope(StrEnum):
+    """What an API key may do. Sessions have every scope."""
+
+    UPLOAD = "upload"
+
+
+ALL_SCOPES = frozenset(Scope)
+
+
 @dataclass(frozen=True)
 class Principal:
     user_id: uuid.UUID
@@ -21,6 +31,7 @@ class Principal:
     role: Role
     auth_method: AuthMethod
     session_id: str | None = None
+    scopes: frozenset[Scope] = ALL_SCOPES
 
     @property
     def is_admin(self) -> bool:

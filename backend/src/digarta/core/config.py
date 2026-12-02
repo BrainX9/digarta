@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     login_max_failures_per_ip: int = Field(default=20, ge=1, le=1000)
     login_window_minutes: int = Field(default=15, ge=1, le=24 * 60)
     login_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+    # Personal API keys (FR-05)
+    api_keys_max_per_user: int = Field(default=25, ge=1, le=1000)
 
     # Server (``digarta serve``)
     # Binding all interfaces is container-internal; Compose decides what is published.

@@ -44,6 +44,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `compose.yaml` (production) and `compose.dev.yaml` with exactly three services, a read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, resource limits, health checks and log rotation.
   - New commands `digarta serve` (migrations plus server) and `digarta healthcheck app|worker`.
   - Idle footprint measured at about 203 MiB RAM for the whole stack.
+- Personal API keys (#13, FR-05):
+  - Format `dgk_<prefix>_<secret>` with a public 12-character prefix and a 256-bit secret; only the SHA-256 of the key is stored, and the comparison runs in constant time.
+  - Scope `upload`; optional expiry (30, 90 or 365 days, or none; default 365); revocation keeps the record; last use is recorded at most once per minute.
+  - `GET/POST /api/v1/api-keys` and `DELETE /api/v1/api-keys/{id}`, session and CSRF only; at most 25 active keys per user (`DIGARTA_API_KEYS_MAX_PER_USER`).
+  - Bearer authentication is accepted only by endpoints that opt in with `require_scope()`; a request with an `Authorization` header is never authenticated by its session cookie (session endpoints reject it).
+  - Audit events `api_key.create` and `api_key.revoke`; rejected keys are logged with their prefix only.
+  - Keys of other users are indistinguishable from unknown keys (404), also for admins.
 
 #### Frontend
 
@@ -54,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Footer with version and source code link (FR-55, `GET /api/v1/meta`, `DIGARTA_SOURCE_URL`).
   - German and English UI (#4); the browser language is used by default, and the choice is remembered.
   - Typed API client generated from the backend's OpenAPI schema (`digarta openapi`, `pnpm api:generate`).
+- API keys page (#13): create a key and copy it once, list keys with status and last use, revoke with confirmation; navigation in the header.
 - The app serves the built frontend: hashed assets are cached for a year, `index.html` is always revalidated, and client routes fall back to `index.html` (API paths never do).
 - Security headers on every response: a strict Content-Security-Policy without inline scripts, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, COOP and CORP.
 - The image gains a frontend build stage; Node.js is not part of the runtime image.
