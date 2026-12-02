@@ -14,6 +14,7 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 1. Put `compose.yaml` and a `.env` file (from `.env.example`) into one directory.
 2. Set `DIGARTA_DB_PASSWORD` to a URL-safe random value: `openssl rand -hex 24`.
+   Set `DIGARTA_VERSION` to the release you want to run, for example `0.1.0` (required; there is no `latest` tag during the beta). Releases: <https://github.com/BrainX9/digarta/releases>. To verify the image, see [docs/releasing.md](../releasing.md#verifying-an-image).
 3. Start the stack:
 
    ```sh
@@ -33,6 +34,8 @@ Synology-specific instructions, backup and restore follow in milestone M7.
 
 ### Updating
 
+Back up first (see M7), set the new `DIGARTA_VERSION` in `.env`, then:
+
 ```sh
 docker compose pull
 docker compose up -d       # app applies new migrations before it reports healthy
@@ -44,6 +47,7 @@ To run migrations manually instead (not recommended), set `DIGARTA_AUTO_MIGRATE=
 
 ```sh
 export DIGARTA_DB_PASSWORD=$(openssl rand -hex 24)   # or use a .env file
+export DIGARTA_VERSION=dev   # required by compose.yaml; the dev override builds digarta:dev anyway
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
