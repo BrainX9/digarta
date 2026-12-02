@@ -207,6 +207,14 @@ def _cmd_openapi(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ocr_selftest(_args: argparse.Namespace) -> int:
+    from digarta.core.config import Settings
+    from digarta.processing import selftest
+
+    # Needs no database; limits and languages come from the environment as in the worker.
+    return selftest.main(Settings(database_url="postgresql+psycopg://selftest@localhost/x"))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="digarta", description="DIGARTA administration")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -229,6 +237,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     openapi = commands.add_parser("openapi", help="print the OpenAPI schema as JSON")
     openapi.set_defaults(handler=_cmd_openapi)
+
+    selftest = commands.add_parser(
+        "ocr-selftest", help="run text extraction and OCR on a synthetic PDF (image check)"
+    )
+    selftest.set_defaults(handler=_cmd_ocr_selftest)
 
     health = commands.add_parser("healthcheck", help="container health check (exit code)")
     health.add_argument("target", choices=["app", "worker"])

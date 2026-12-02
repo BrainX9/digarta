@@ -2,6 +2,17 @@
 
 Target: all three containers together ≤ 500 MB RAM when idle and ≤ 1.5 GB during OCR; no idle polling that keeps the CPU awake.
 
+## 2026-12-02: text extraction and OCR (#21)
+
+Same environment (arm64 VM, local `docker compose` build).
+
+- **Image:** 679 MB, previously 479 MB. OCRmyPDF and its Python dependencies (pikepdf, pypdfium2, Pillow, lxml and others) add about 200 MB; Tesseract was already included.
+- **OCR of 5 synthetic scanned A4 pages at 300 dpi:** 8 s end to end. The `worker` container, including the sandbox and Tesseract, peaked at **214 MiB**, against a limit of 1 GiB. Sampled with `docker stats` (4 samples), so short peaks may be higher.
+- **Idle after processing:** `db` 58 MiB, `app` 95 MiB, `worker` 81 MiB, **≈ 234 MiB** in total.
+- **Decompression bomb** (70 KB file that inflates to 70 MB of page content): stopped by the sandbox memory limit (`processing_resource_limit`), and the worker stayed healthy.
+
+Measurements on the production NAS (amd64, real scans) follow in M7.
+
 ## 2026-12-01: idle stack with the frontend (#8)
 
 Same environment and method as below. Image `digarta:dev` 478 MB (the built frontend adds about 1 MB; Node.js stays in the build stage). Idle after 1 minute: `db` 51 MiB, `app` 85 MiB, `worker` 71 MiB, **≈ 206 MiB** in total.

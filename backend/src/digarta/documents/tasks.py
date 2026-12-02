@@ -6,18 +6,22 @@ when there is something left to do.
 
 import asyncio
 import contextlib
+import secrets
+import shutil
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Final
 
 import procrastinate
 import structlog
 from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.job_context import JobContext
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from digarta.core.config import get_settings
+from digarta.core.config import Settings, get_settings
 from digarta.documents.service import (
     DOCUMENT_LOCK,
     PROCESS_QUEUEING_LOCK,
@@ -28,7 +32,9 @@ from digarta.ingestion.models import Document, DocumentState
 from digarta.jobs.app import QUEUE_MAINTENANCE, QUEUE_OCR, app
 from digarta.jobs.enqueue import defer_in_transaction
 from digarta.jobs.maintenance import session_factory
-from digarta.storage.files import OriginalModifiedError, verify_original
+from digarta.processing.models import DocumentText, TextSource
+from digarta.processing.runner import Extraction, ExtractionError, extract_text, limits_for
+from digarta.storage.files import OriginalModifiedError, store_derived, verify_original
 from digarta.storage.layout import FileKind, StorageLayout
 
 log = structlog.get_logger(__name__)
@@ -99,19 +105,77 @@ async def _process(factory: Factory, document_id: uuid.UUID) -> None:
             return
         kind, sha256 = FileKind(document.kind), document.sha256
 
-    layout = StorageLayout(get_settings().data_dir)
-    try:
-        await verify_original(layout, document_id, kind, sha256)
-    except OriginalModifiedError, FileNotFoundError:
-        raise _Unprocessable(ErrorCode.ORIGINAL_MODIFIED) from None
-    # Text extraction and OCR (#21) and e-mail processing (#22) run here; their results are
-    # written as derived files, which replace earlier partial results on a retry.
+    settings = get_settings()
+    layout = StorageLayout(settings.data_dir)
+    await _verify(layout, document_id, kind, sha256)
+    extraction = None
+    if kind is FileKind.PDF:  # e-mails follow in #22
+        extraction = await _extract(layout, document_id, kind, settings)
+    await _verify(layout, document_id, kind, sha256)  # the original is still untouched
 
     async with factory() as db:
         document = await db.get_one(Document, document_id)
         if document.state == DocumentState.OCR_PROCESSING:
+            if extraction is not None:
+                # Replace the text of an interrupted earlier attempt, in the same transaction.
+                await db.execute(
+                    delete(DocumentText).where(DocumentText.document_id == document_id)
+                )
+                db.add_all(
+                    DocumentText(
+                        document_id=document_id,
+                        page=page.page,
+                        source=page.source.value,
+                        language=extraction.languages if page.source is TextSource.OCR else None,
+                        text=page.text,
+                        extraction_version=extraction.version,
+                    )
+                    for page in extraction.pages
+                )
             change_state(document, DocumentState.READY_FOR_ANALYSIS, now=_now())
             await db.commit()
+
+
+async def _verify(
+    layout: StorageLayout, document_id: uuid.UUID, kind: FileKind, sha256: str
+) -> None:
+    try:
+        await verify_original(layout, document_id, kind, sha256)
+    except OriginalModifiedError, FileNotFoundError:
+        raise _Unprocessable(ErrorCode.ORIGINAL_MODIFIED) from None
+
+
+async def _extract(
+    layout: StorageLayout, document_id: uuid.UUID, kind: FileKind, settings: Settings
+) -> Extraction:
+    """Run the sandbox in a private work directory; keep the OCR PDF as a derived file."""
+    work_dir = layout.tmp / f"extract-{secrets.token_hex(8)}"
+    work_dir.mkdir(mode=0o700)
+    try:
+        try:
+            extraction = await extract_text(
+                layout.original_path(document_id, kind), work_dir, settings
+            )
+        except ExtractionError as exc:
+            raise _Unprocessable(ErrorCode(exc.code)) from None
+        if extraction.ocr_pdf is not None:
+            await store_derived(
+                layout,
+                document_id,
+                "ocr.pdf",
+                _read_chunks(extraction.ocr_pdf),
+                max_bytes=limits_for(settings)["file_bytes"],
+                min_free_bytes=settings.storage_min_free_mb * 1024 * 1024,
+            )
+        return extraction
+    finally:
+        await asyncio.to_thread(shutil.rmtree, work_dir, ignore_errors=True)
+
+
+async def _read_chunks(path: Path) -> AsyncIterator[bytes]:
+    with path.open("rb") as handle:
+        while chunk := await asyncio.to_thread(handle.read, 1024 * 1024):
+            yield chunk
 
 
 async def _fail(factory: Factory, document_id: uuid.UUID, code: ErrorCode) -> None:

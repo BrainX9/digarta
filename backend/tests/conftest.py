@@ -26,6 +26,9 @@ def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "data"
     StorageLayout(path).ensure()
     monkeypatch.setenv("DIGARTA_DATA_DIR", str(path))
+    # RLIMIT_NPROC counts all processes of the user; on a developer machine that can exceed the
+    # container default, so the sandbox keeps the existing hard limit (it only ever tightens).
+    monkeypatch.setenv("DIGARTA_OCR_MAX_PROCESSES", "65536")
     return path
 
 

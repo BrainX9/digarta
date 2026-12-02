@@ -66,6 +66,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Text extraction and OCR (#21, ADR-0006, ADR-0009):
+  - PDFs are processed in a restricted sandbox subprocess, with limits on memory, CPU, file size and processes, a wall-clock timeout that kills the process group, a private work directory and no secrets in its environment.
+  - Native text is taken per page with pypdf. Only pages without text are OCRed with OCRmyPDF and Tesseract (deu+eng, one thread, no Ghostscript).
+  - Text is stored per page in `document_texts` with its source (native or OCR), language and an extraction version (migration `0008`). It is written in the same transaction as the state change, and a retry replaces it. The OCR PDF is kept as the derived file `ocr.pdf`.
+  - The original is verified before and after processing.
+  - New error codes: `pdf_encrypted`, `pdf_invalid`, `too_many_pages`, `processing_resource_limit`.
+  - New settings `DIGARTA_OCR_*`, including `DIGARTA_OCR_CONCURRENCY` (default 1).
+  - `digarta ocr-selftest` runs real OCR in the image check on amd64 and arm64.
+  - New runtime dependencies: ocrmypdf 17.14.2 and pypdf 7.1.1. Four transitive packages are constrained to releases that are at least 7 days old.
+  - Fixed: the processing tests of #20 used a fixed time of day and failed once the wall clock passed 14:00 UTC.
 - Document state machine (#20, ADR-0003):
   - A pure transition function that mirrors ADR-0003, and a single service that persists changes with optimistic locking. Failure details (`failed_stage`, `error_code`, `attempt`) are kept in migration `0007`.
   - Uploads now enqueue processing in the same transaction and answer with state `OCR_PENDING`.

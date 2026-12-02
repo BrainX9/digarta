@@ -155,7 +155,11 @@
       "original_modified": "Das gespeicherte Original wurde verändert oder fehlt. Die Verarbeitung wurde deshalb aus Sicherheitsgründen gestoppt.",
       "processing_failed": "Die Verarbeitung ist wiederholt fehlgeschlagen.",
       "processing_timeout": "Die Verarbeitung hat zu lange gedauert und wurde abgebrochen.",
-      "processing_interrupted": "Die Verarbeitung wurde unterbrochen."
+      "processing_interrupted": "Die Verarbeitung wurde unterbrochen.",
+      "processing_resource_limit": "Die Datei braucht mehr Speicher oder Rechenzeit als erlaubt. Sie ist möglicherweise beschädigt oder ungewöhnlich komplex.",
+      "pdf_encrypted": "Das PDF ist passwortgeschützt. Bitte lade eine Version ohne Passwort hoch.",
+      "pdf_invalid": "Das PDF ist beschädigt und kann nicht gelesen werden.",
+      "too_many_pages": "Das PDF hat mehr Seiten als erlaubt."
     },
     "stages": {
       "ocr": "Texterkennung",

@@ -35,7 +35,8 @@ pytestmark = pytest.mark.integration
 
 Factory = async_sessionmaker[AsyncSession]
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+# Real time: the worker's maintenance jobs use the wall clock (for example session clean-up).
+NOW = datetime.now(UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -143,7 +144,9 @@ async def test_processing_reaches_ready_for_analysis(
     assert document.version == 3  # OCR_PENDING -> OCR_PROCESSING -> READY_FOR_ANALYSIS
     assert document.failed_stage is None
     assert [status for _, status, _, _ in await _jobs(engine, document_id)] == ["succeeded"]
-    listed = web.get(f"/api/v1/documents/{document_id}").json()
+    response = web.get(f"/api/v1/documents/{document_id}")
+    assert response.status_code == 200, response.text
+    listed = response.json()
     assert listed["state"] == "READY_FOR_ANALYSIS"
     assert listed["error_code"] is None
 
@@ -372,8 +375,14 @@ async def test_concurrent_change_during_processing_wins(
 ) -> None:
     document_id = await _upload(web, session_factory)
 
+    calls = 0
+
     async def meanwhile(*_: Any) -> None:
         # Something else (for example the reconciler) marks the document failed meanwhile.
+        nonlocal calls
+        calls += 1
+        if calls > 1:  # the original is verified before and after extraction
+            return
         async with session_factory() as db:
             document = await db.get_one(Document, document_id)
             change_state(
@@ -390,3 +399,142 @@ async def test_concurrent_change_during_processing_wins(
     assert (document.state, document.error_code) == ("FAILED", "processing_interrupted")
     await tasks._fail(session_factory, document_id, ErrorCode.PROCESSING_FAILED)  # no-op now
     assert (await _document(session_factory, document_id)).error_code == "processing_interrupted"
+
+
+async def _texts(engine: AsyncEngine, document_id: uuid.UUID) -> list[tuple[int, str, Any, str]]:
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "SELECT page, source, language, extraction_version FROM document_texts "
+                "WHERE document_id = :id ORDER BY page"
+            ),
+            {"id": str(document_id)},
+        )
+        return [(row[0], row[1], row[2], row[3]) for row in rows]
+
+
+async def test_pdf_text_is_stored_per_page(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine, data_dir: Path
+) -> None:
+    document_id = await _upload(web, session_factory)
+    original = data_dir / "originals" / document_id.hex[-2:] / f"{document_id}.pdf"
+    before = original.read_bytes()
+    await _drain()
+    assert (await _document(session_factory, document_id)).state == "READY_FOR_ANALYSIS"
+    [(page, source, language, version)] = await _texts(engine, document_id)
+    assert (page, source, language, len(version)) == (1, "native", None, 16)
+    async with engine.connect() as connection:
+        stored = await connection.scalar(
+            text("SELECT text FROM document_texts WHERE document_id = :id"),
+            {"id": str(document_id)},
+        )
+    assert "Synthetic test document" in stored
+    assert original.read_bytes() == before  # the original is unchanged
+    assert not list((data_dir / "tmp").iterdir())  # the work directory was removed
+    assert not (data_dir / "derived" / document_id.hex[-2:] / str(document_id)).exists()
+
+
+async def test_ocr_result_and_pdf_are_kept(
+    web: TestClient,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from digarta.processing.models import TextSource
+    from digarta.processing.runner import ExtractedPage, Extraction
+
+    document_id = await _upload(web, session_factory)
+
+    async def fake_extract(_source: Path, work_dir: Path, _settings: Any) -> Extraction:
+        ocr_pdf = work_dir / "ocr.pdf"
+        ocr_pdf.write_bytes(b"%PDF-1.7 synthetic OCR output")
+        return Extraction(
+            pages=[
+                ExtractedPage(1, TextSource.NATIVE, "native page"),
+                ExtractedPage(2, TextSource.OCR, "recognised page"),
+            ],
+            ocr_pdf=ocr_pdf,
+            version="abcdef0123456789",
+            languages="deu+eng",
+        )
+
+    monkeypatch.setattr(tasks, "extract_text", fake_extract)
+    await tasks.process_document.func(_context(session_factory), document_id=str(document_id))
+    assert await _texts(engine, document_id) == [
+        (1, "native", None, "abcdef0123456789"),
+        (2, "ocr", "deu+eng", "abcdef0123456789"),
+    ]
+    derived = data_dir / "derived" / document_id.hex[-2:] / str(document_id) / "ocr.pdf"
+    assert derived.read_bytes() == b"%PDF-1.7 synthetic OCR output"
+
+
+async def test_retry_replaces_earlier_text(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine
+) -> None:
+    from digarta.processing.models import DocumentText
+
+    document_id = await _upload(web, session_factory)
+    async with session_factory() as db:
+        document = await db.get_one(Document, document_id)
+        change_state(document, DocumentState.OCR_PROCESSING, now=NOW)  # an interrupted attempt
+        db.add(
+            DocumentText(
+                document_id=document_id,
+                page=7,
+                source="ocr",
+                language="deu",
+                text="stale partial result",
+                extraction_version="0" * 16,
+            )
+        )
+        await db.commit()
+    await tasks.process_document.func(_context(session_factory), document_id=str(document_id))
+    assert [page for page, *_ in await _texts(engine, document_id)] == [1]
+
+
+async def test_broken_pdf_fails_with_a_clear_code(
+    web: TestClient, session_factory: Factory
+) -> None:
+    await _signed_in(web, session_factory)
+    response = web.post(
+        UPLOAD,
+        files={"file": ("broken.pdf", b"%PDF-1.7\nbroken synthetic file\n", "application/pdf")},
+        headers=_csrf(web),
+    )
+    document_id = uuid.UUID(response.json()["id"])
+    await _drain()
+    document = await _document(session_factory, document_id)
+    assert (document.state, document.failed_stage, document.error_code) == (
+        "FAILED",
+        "ocr",
+        "pdf_invalid",
+    )
+
+
+async def test_emails_skip_text_extraction_for_now(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine
+) -> None:
+    from tests.integration.test_upload_api import EML
+
+    await _signed_in(web, session_factory)
+    response = web.post(
+        UPLOAD, files={"file": ("mail.eml", EML, "message/rfc822")}, headers=_csrf(web)
+    )
+    document_id = uuid.UUID(response.json()["id"])
+    await _drain()
+    assert (await _document(session_factory, document_id)).state == "READY_FOR_ANALYSIS"
+    assert await _texts(engine, document_id) == []
+
+
+async def test_texts_are_deleted_with_the_document(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine
+) -> None:
+    document_id = await _upload(web, session_factory)
+    await _drain()
+    assert await _texts(engine, document_id)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("DELETE FROM documents WHERE id = :id"), {"id": str(document_id)}
+        )
+    assert await _texts(engine, document_id) == []

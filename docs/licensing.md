@@ -50,9 +50,9 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | alembic | 1.20.1 | 2026-10-22 | MIT | |
 | psycopg (`binary`, `pool`) | 3.3.9 | 2026-11-12 | LGPL-3.0-only | |
 | procrastinate | 3.12.0 | 2026-11-19 | MIT | brings attrs (MIT), croniter (MIT), python-dateutil (BSD-3-Clause), asgiref (BSD-3-Clause) |
-| pypdf | 7.2.0 | 2026-11-26 | BSD-3-Clause | |
-| ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | |
-| pikepdf | 10.18.3 | 2026-11-26 | MPL-2.0 | OCRmyPDF dependency |
+| pypdf | 7.1.1 | 2026-11-18 | BSD-3-Clause | runtime since #21; 7.2.0 waits for the 7-day minimum release age |
+| ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | runtime since #21 (Python API in the sandbox subprocess) |
+| pikepdf | 10.18.2 | 2026-11-16 | MPL-2.0 | OCRmyPDF dependency; 10.18.3 constrained out until it is 7 days old (`[tool.uv] constraint-dependencies`) |
 | pypdfium2 | 5.15.2 | 2026-11-09 | BSD-3-Clause / Apache-2.0 (bundled PDFium: BSD-style) | OCRmyPDF rasteriser |
 | img2pdf | 0.6.3 | 2025-11-05 | LGPL-3.0 | OCRmyPDF dependency; low release cadence |
 | fpdf2 | 2.9.0 | 2026-10-29 | LGPL-3.0-only | OCRmyPDF dependency |
@@ -60,6 +60,7 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | pillow | 13.0.0 | 2026-10-16 | MIT-CMU | |
 | uharfbuzz | 0.57.0 | – | Apache-2.0 | OCRmyPDF dependency |
 | fonttools, pluggy, rich | – | – | MIT | OCRmyPDF dependencies |
+| lxml, jsonschema, referencing, rpds-py | 6.1.3, 4.26.0, 0.37.0, 2026.9.1 | – | BSD-3-Clause, MIT | OCRmyPDF dependencies (#21); lxml 6.2.x and fonttools 4.69.x are constrained out until they are 7 days old, so fonttools stays at 4.68.0 and cryptography at 50.0.2 |
 | packaging | 26.4 | 2026-11-23 | Apache-2.0 OR BSD-2-Clause | |
 | cryptography | 50.0.2 | 2026-09-30 | Apache-2.0 OR BSD-3-Clause | |
 | argon2-cffi | 25.1.0 | 2025-06-03 | MIT | stable, low release cadence; brings argon2-cffi-bindings 26.2.0 (MIT), cffi (MIT-0) and pycparser (BSD-3-Clause) |

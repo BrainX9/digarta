@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from fpdf import FPDF
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -32,12 +33,12 @@ MIB = 1024 * 1024
 
 
 def synthetic_pdf(tag: str = "") -> bytes:
-    """A small, unique, synthetic PDF-like file (content is not parsed at upload time)."""
-    return (
-        b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << /Type /Catalog >> endobj\n"
-        + f"% synthetic {tag} {uuid.uuid4()}\n".encode()
-        + b"%%EOF\n"
-    )
+    """A small, unique, valid PDF with a text layer (processed without OCR)."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.multi_cell(0, 8, f"Synthetic test document {tag} {uuid.uuid4()}")
+    return bytes(pdf.output())
 
 
 EML = (

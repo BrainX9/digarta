@@ -67,6 +67,12 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_UPLOAD_MAX_MB` | `100` | Maximum size of one uploaded file |
 | `DIGARTA_UPLOAD_RATE_LIMIT` | `60` | Upload attempts per user and window (rejected ones count too) |
 | `DIGARTA_UPLOAD_RATE_WINDOW_MINUTES` | `10` | Window for the upload rate limit |
+| `DIGARTA_OCR_CONCURRENCY` | `1` | Documents processed at the same time (OCR is CPU- and memory-heavy) |
+| `DIGARTA_OCR_LANGUAGES` | `deu+eng` | Tesseract languages; only models installed in the image work |
+| `DIGARTA_OCR_TIMEOUT_SECONDS` | `600` | Wall-clock and CPU limit of one extraction subprocess |
+| `DIGARTA_OCR_MEMORY_MB` | `768` | Address-space limit of the extraction subprocess and each Tesseract child |
+| `DIGARTA_OCR_MAX_PROCESSES` | `256` | Process limit of the extraction subprocess (`RLIMIT_NPROC`) |
+| `DIGARTA_OCR_MAX_PAGES` | `500` | Larger PDFs fail with `too_many_pages` |
 | `DIGARTA_LISTEN_HOST` / `DIGARTA_LISTEN_PORT` | `0.0.0.0` / `8000` | Bind address of `digarta serve` inside the container |
 | `DIGARTA_AUTO_MIGRATE` | `true` | `digarta serve` applies migrations before starting |
 | `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |

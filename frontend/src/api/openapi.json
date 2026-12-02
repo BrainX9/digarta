@@ -394,7 +394,11 @@
           "original_modified",
           "processing_failed",
           "processing_timeout",
-          "processing_interrupted"
+          "processing_interrupted",
+          "processing_resource_limit",
+          "pdf_encrypted",
+          "pdf_invalid",
+          "too_many_pages"
         ],
         "title": "ErrorCode",
         "type": "string"

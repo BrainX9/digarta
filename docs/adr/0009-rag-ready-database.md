@@ -16,6 +16,15 @@ RAG is planned for a later milestone (M8). Switching database images or re-proce
 - Every chunk carries `owner_id`; retrieval goes exclusively through a repository function with a mandatory user filter (covered by IDOR tests). Retention and deletion cascade to chunks and embeddings. Embeddings via external providers follow the same privacy controls as AI analysis.
 - Index memory on the production NAS is measured before M8; fallback IVFFlat or exact search for small datasets.
 
+## Implementation (2026-12-02, #21)
+
+`document_texts` exists since migration `0008`:
+
+- Columns: `document_id` (cascade), `page` (unique per document), `source` (`native` or `ocr`), `language` (OCR languages, NULL for native text), `text`, and `extraction_version`.
+- `extraction_version` is a 16-character hash of the pypdf, OCRmyPDF and Tesseract versions, the OCR languages and the threshold for native text.
+- A page counts as native text when it has at least 20 non-whitespace characters; otherwise it is OCRed.
+- Text and the state change to `READY_FOR_ANALYSIS` are written in one transaction, and a retry replaces earlier text.
+
 ## Verification (2026-11-30, #3)
 
 The PostgreSQL major version is **18**, with the image `pgvector/pgvector:0.8.7-pg18-trixie` pinned by digest in [docs/licensing.md](../licensing.md#runtimes-and-base-images). PostgreSQL 19 is re-evaluated before v1.0.
