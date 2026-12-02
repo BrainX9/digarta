@@ -57,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Derived files are replaced atomically. Deleting a document removes all of its files.
   - Writes are refused below `DIGARTA_STORAGE_MIN_FREE_MB` (default 1024). Leftover partial writes are removed hourly.
   - `serve` and `worker` create the layout at start-up and stop with a clear message if `/data` is not writable. `/readyz` checks the storage too.
+- Retention decision (#19, FR-54): document content is deleted 30 days after completion or discarding (configurable 0–365 days); a minimal record for duplicate detection and the audit log are kept. Implementation follows in #40.
 - Upload endpoint `POST /api/v1/documents/upload` (#14, FR-11, FR-13):
   - Accepts a Bearer API key with scope `upload` or a web session with CSRF.
   - Streaming multipart parser (python-multipart, now a direct dependency) with exactly one `file` field; nothing is spooled to memory or `/tmp`.
