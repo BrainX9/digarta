@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # Personal API keys (FR-05)
     api_keys_max_per_user: int = Field(default=25, ge=1, le=1000)
 
+    # File storage (#16): originals, derived files and in-flight writes below one directory.
+    data_dir: Path = Path("/data")
+    # Writes are refused below this much free space, so the NAS volume never fills up completely.
+    storage_min_free_mb: int = Field(default=1024, ge=0, le=1024 * 1024)
+
     # Server (``digarta serve``)
     # Binding all interfaces is container-internal; Compose decides what is published.
     listen_host: str = "0.0.0.0"  # noqa: S104  # nosec B104

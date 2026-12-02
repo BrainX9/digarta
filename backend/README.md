@@ -62,6 +62,8 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_LOGIN_WINDOW_MINUTES` | `15` | Counting window for failed logins |
 | `DIGARTA_LOGIN_LOCKOUT_MINUTES` | `15` | Duration of a lock |
 | `DIGARTA_API_KEYS_MAX_PER_USER` | `25` | Active (not revoked, not expired) API keys per user |
+| `DIGARTA_DATA_DIR` | `/data` | File storage for originals, derived files and in-flight writes; must be writable by the app user |
+| `DIGARTA_STORAGE_MIN_FREE_MB` | `1024` | Writes are refused below this much free space on the data volume |
 | `DIGARTA_LISTEN_HOST` / `DIGARTA_LISTEN_PORT` | `0.0.0.0` / `8000` | Bind address of `digarta serve` inside the container |
 | `DIGARTA_AUTO_MIGRATE` | `true` | `digarta serve` applies migrations before starting |
 | `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |

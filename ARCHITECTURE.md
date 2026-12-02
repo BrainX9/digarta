@@ -28,7 +28,13 @@ Paperless-ngx and Ollama are operated independently and are not part of this sta
 | `app` | project image | FastAPI (uvicorn): REST API under `/api/v1`, serves the built React frontend, security headers, sessions |
 | `worker` | project image (other command) | Procrastinate worker: text extraction, OCR (sandboxed subprocess), AI calls, Paperless export and task tracking, reconciliation, retention |
 
-Volumes: `db-data`, `originals` (write-once, mounted read-only into processing), `derived` (processing results), `tmp` (per-job scratch). TLS is terminated by the NAS reverse proxy.
+Volumes: `db` (PostgreSQL) and `data` (mounted at `/data` in `app` and `worker`; #16) with three subdirectories:
+
+- `originals/<xx>/<document-id>.<pdf|eml>`: write-once (published with `link`, which fails if the target exists), mode 0440;
+- `derived/<xx>/<document-id>/<name>`: processing results, replaced atomically;
+- `tmp/`: in-flight writes, on the same filesystem so publishing is atomic; leftovers older than 24 h are removed hourly.
+
+`<xx>` are the last two hex digits of the document UUID. Paths are built only from UUIDs and allowlisted names and never pass through symbolic links. TLS is terminated by the NAS reverse proxy.
 
 ## 3. Technology
 
@@ -48,6 +54,7 @@ Concrete versions are verified and pinned in milestone M1.
 ```
 backend/src/digarta/
   core/        configuration, database, crypto, security primitives, logging
+  storage/     server-generated file paths, write-once originals, hashing, deletion
   auth/        sessions, CSRF, password hashing, OIDC-ready interface
   users/       users, roles, API keys
   ingestion/   upload endpoints, validation, storage

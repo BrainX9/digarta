@@ -609,7 +609,7 @@
     },
     "/readyz": {
       "get": {
-        "description": "Readiness: the database is reachable.",
+        "description": "Readiness: the database is reachable and the data directory is writable.",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {

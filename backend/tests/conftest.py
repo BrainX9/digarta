@@ -1,10 +1,12 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from argon2 import PasswordHasher
 
 from digarta.auth import passwords
 from digarta.core.config import Environment, Settings, get_settings
+from digarta.storage.layout import StorageLayout
 
 TEST_DATABASE_URL = "postgresql+psycopg://test:test@localhost:1/test"
 
@@ -16,6 +18,15 @@ def settings() -> Settings:
         database_url=TEST_DATABASE_URL,
         log_level="DEBUG",
     )
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A fresh, prepared storage directory per test (also inherited by worker subprocesses)."""
+    path = tmp_path / "data"
+    StorageLayout(path).ensure()
+    monkeypatch.setenv("DIGARTA_DATA_DIR", str(path))
+    return path
 
 
 @pytest.fixture(autouse=True)

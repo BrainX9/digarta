@@ -54,6 +54,8 @@ services:
       <<: *app-environment
     ports:
       - "${DIGARTA_PORT:-8030}:8000"
+    volumes:
+      - data:/data
     tmpfs:
       - /tmp
     depends_on:
@@ -75,6 +77,8 @@ services:
     command: ["worker"]
     environment:
       <<: *app-environment
+    volumes:
+      - data:/data
     tmpfs:
       - /tmp
     depends_on:
@@ -93,3 +97,5 @@ services:
 
 volumes:
   db:
+  # Originals, derived files and in-flight writes (#16). Back it up together with db.
+  data:

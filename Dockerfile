@@ -51,7 +51,9 @@ RUN apt-get update \
     # pip is not needed at runtime and ships vendored libraries with known CVEs
     && python -m pip uninstall --yes --quiet pip \
     && groupadd --system --gid 10001 digarta \
-    && useradd --system --uid 10001 --gid digarta --no-create-home --shell /usr/sbin/nologin digarta
+    && useradd --system --uid 10001 --gid digarta --no-create-home --shell /usr/sbin/nologin digarta \
+    # Storage mount point (#16); a new named volume inherits this owner and mode.
+    && install -d -o 10001 -g 10001 -m 0750 /data
 
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app

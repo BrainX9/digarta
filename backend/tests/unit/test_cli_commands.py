@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -73,3 +74,27 @@ def test_healthcheck_app_honours_listen_port(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     assert cli.main(["healthcheck", "app"]) == 0
     assert seen == ["http://127.0.0.1:9123/healthz"]
+
+
+@pytest.mark.usefixtures("env")
+@pytest.mark.parametrize("command", ["serve", "worker"])
+def test_start_fails_clearly_without_writable_storage(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    readonly = tmp_path / "readonly"
+    readonly.mkdir()
+    readonly.chmod(0o500)
+    monkeypatch.setenv("DIGARTA_DATA_DIR", str(readonly / "data"))
+    started: list[str] = []
+    monkeypatch.setattr(cli, "_migrate", lambda: started.append("migrate"))
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: started.append("uvicorn"))
+    monkeypatch.setattr("digarta.jobs.worker.run_workers", lambda *_: started.append("worker"))
+    try:
+        assert cli.main([command]) == 1
+    finally:
+        readonly.chmod(0o700)
+    assert started == []
+    assert "is not writable" in capsys.readouterr().err
