@@ -48,6 +48,8 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
         CheckConstraint("size_bytes > 0", name="size_positive"),
         # Duplicate detection per user (FR-13), safe against concurrent uploads.
         Index("uq_documents_owner_sha256", "owner_id", "sha256", unique=True),
+        # The personal queue: newest first per owner (keyset pagination over the UUIDv7 id).
+        Index("ix_documents_owner_id_id", "owner_id", "id"),
     )
 
     # RESTRICT: a user with documents cannot be deleted silently (files would be orphaned).

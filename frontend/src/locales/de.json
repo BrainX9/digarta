@@ -21,18 +21,8 @@
     "throttled_other": "Zu viele Fehlversuche. Bitte versuche es in {{count}} Minuten erneut.",
     "error": "Die Anmeldung ist gerade nicht möglich. Bitte versuche es später erneut."
   },
-  "home": {
-    "title": "Willkommen",
-    "signedInAs": "Angemeldet als {{name}}",
-    "role": "Rolle: {{role}}",
-    "roles": {
-      "admin": "Administrator",
-      "user": "Benutzer"
-    },
-    "nextSteps": "Hochladen und Prüfen von Dokumenten folgen in den nächsten Meilensteinen."
-  },
   "nav": {
-    "home": "Start",
+    "documents": "Dokumente",
     "apiKeys": "API-Schlüssel",
     "main": "Hauptnavigation",
     "logout": "Abmelden"
@@ -93,5 +83,73 @@
     "revokeYes": "Jetzt widerrufen",
     "cancel": "Abbrechen",
     "revokeError": "Der Schlüssel konnte nicht widerrufen werden. Bitte versuche es erneut."
+  },
+  "documents": {
+    "title": "Dokumente",
+    "signedInAs": "Angemeldet als {{name}}",
+    "upload": {
+      "title": "Hochladen",
+      "hint": "Lege PDF-Dateien oder E-Mails (.eml) hier ab oder wähle sie auf deinem Gerät aus. Bis zu {{size}} pro Datei.",
+      "choose": "Dateien auswählen",
+      "inputLabel": "Dateien zum Hochladen",
+      "dropActive": "Loslassen zum Hochladen",
+      "queueLabel": "Uploads",
+      "waiting": "Wartet",
+      "uploading": "Wird hochgeladen… {{percent}} %",
+      "done": "Hochgeladen",
+      "retry": "Erneut versuchen",
+      "dismiss": "Entfernen",
+      "clearFinished": "Erledigte Uploads ausblenden",
+      "errors": {
+        "duplicate": "Diese Datei hast du bereits hochgeladen.",
+        "tooLarge": "Die Datei ist größer als {{size}}.",
+        "empty": "Die Datei ist leer.",
+        "unsupported": "Es werden nur PDF-Dateien und E-Mails (.eml) angenommen.",
+        "malformed": "Der Upload war unvollständig. Bitte versuche es erneut.",
+        "throttled_one": "Zu viele Uploads. Bitte versuche es in {{count}} Minute erneut.",
+        "throttled_other": "Zu viele Uploads. Bitte versuche es in {{count}} Minuten erneut.",
+        "storageFull": "Auf dem Server wird der Speicherplatz knapp. Bitte wende dich an deinen Administrator.",
+        "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+        "error": "Der Upload ist fehlgeschlagen. Bitte versuche es erneut."
+      }
+    },
+    "list": {
+      "title": "Deine Dokumente",
+      "empty": "Du hast noch keine Dokumente hochgeladen.",
+      "loadError": "Deine Dokumente konnten nicht geladen werden.",
+      "loadMore": "Mehr laden",
+      "untitled": "Ohne Namen",
+      "columns": {
+        "name": "Name",
+        "kind": "Typ",
+        "size": "Größe",
+        "uploaded": "Hochgeladen",
+        "source": "Quelle",
+        "state": "Zustand"
+      },
+      "kinds": {
+        "pdf": "PDF",
+        "eml": "E-Mail"
+      },
+      "sources": {
+        "web": "Web",
+        "api": "API"
+      }
+    },
+    "states": {
+      "RECEIVED": "Empfangen",
+      "OCR_PENDING": "Wartet auf Texterkennung",
+      "OCR_PROCESSING": "Texterkennung läuft",
+      "READY_FOR_ANALYSIS": "Bereit zur Analyse",
+      "AI_PROCESSING": "Analyse läuft",
+      "REVIEW_REQUIRED": "Prüfung erforderlich",
+      "APPROVED": "Freigegeben",
+      "EXPORTING": "Wird übertragen",
+      "EXPORT_VERIFYING": "Übertragung wird geprüft",
+      "COMPLETED": "Abgeschlossen",
+      "FAILED": "Fehlgeschlagen",
+      "RECONCILING": "Übertragungsstatus wird geprüft",
+      "DISCARDED": "Verworfen"
+    }
   }
 }

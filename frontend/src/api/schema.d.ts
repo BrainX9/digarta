@@ -90,6 +90,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Own Documents
+         * @description The signed-in user's documents, newest first. Admins see only their own as well.
+         */
+        get: operations["list_own_documents_api_v1_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/upload": {
         parameters: {
             query?: never;
@@ -107,6 +127,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Own Document */
+        get: operations["get_own_document_api_v1_documents__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -116,7 +153,7 @@ export interface paths {
         };
         /**
          * Meta
-         * @description Version and source code link of this instance (AGPL-3.0 §13). No authentication.
+         * @description Version, source code link (AGPL-3.0 §13) and upload limit. No authentication.
          */
         get: operations["meta_api_v1_meta_get"];
         put?: never;
@@ -262,6 +299,40 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** DocumentInfo */
+        DocumentInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Filename */
+            filename: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["FileKind"];
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            source: components["schemas"]["UploadSource"];
+            state: components["schemas"]["DocumentState"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DocumentPage */
+        DocumentPage: {
+            /** Items */
+            items: components["schemas"]["DocumentInfo"][];
+            /** Next Before */
+            next_before?: string | null;
+        };
         /**
          * DocumentState
          * @description All states of ADR-0003; transitions follow with the state machine (#20).
@@ -304,6 +375,8 @@ export interface components {
         InstanceMeta: {
             /** Source Url */
             source_url: string;
+            /** Upload Max Bytes */
+            upload_max_bytes: number;
             /** Version */
             version: string;
         };
@@ -325,6 +398,11 @@ export interface components {
          * @enum {string}
          */
         Scope: "upload";
+        /**
+         * UploadSource
+         * @enum {string}
+         */
+        UploadSource: "web" | "api";
         /** UploadedDocument */
         UploadedDocument: {
             /**
@@ -549,6 +627,38 @@ export interface operations {
             };
         };
     };
+    list_own_documents_api_v1_documents_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_api_v1_documents_upload_post: {
         parameters: {
             query?: never;
@@ -617,6 +727,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_own_document_api_v1_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

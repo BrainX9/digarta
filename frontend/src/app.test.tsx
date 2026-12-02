@@ -27,7 +27,7 @@ describe("authentication", () => {
     const { router } = await renderApp("/login");
     await fillLogin();
     expect(await screen.findByText("Signed in as Alice Example")).toBeInTheDocument();
-    expect(screen.getByText("Role: User")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Documents" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
     const login = requests.find((r) => r.method === "POST");
     expect(await login?.json()).toEqual({ username: "alice", password: "correct horse battery" });

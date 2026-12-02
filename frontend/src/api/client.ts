@@ -7,6 +7,9 @@ export type CurrentUser = components["schemas"]["CurrentUser"];
 export type InstanceMeta = components["schemas"]["InstanceMeta"];
 export type ApiKeyInfo = components["schemas"]["ApiKeyInfo"];
 export type CreatedApiKey = components["schemas"]["CreatedApiKey"];
+export type DocumentInfo = components["schemas"]["DocumentInfo"];
+export type DocumentState = components["schemas"]["DocumentState"];
+export type UploadedDocument = components["schemas"]["UploadedDocument"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 

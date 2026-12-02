@@ -35,7 +35,7 @@ export function AppLayout() {
             {user && (
               <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
                 <NavLink to="/" end className={navLinkClass}>
-                  {t("nav.home")}
+                  {t("nav.documents")}
                 </NavLink>
                 <NavLink to="/api-keys" className={navLinkClass}>
                   {t("nav.apiKeys")}

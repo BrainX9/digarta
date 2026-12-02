@@ -1,16 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import {
   api,
   type ApiKeyInfo,
   type CreatedApiKey,
   type CurrentUser,
+  type DocumentInfo,
   type InstanceMeta,
 } from "./client";
 
 export const meQueryKey = ["auth", "me"] as const;
 export const metaQueryKey = ["meta"] as const;
 export const apiKeysQueryKey = ["api-keys"] as const;
+export const documentsQueryKey = ["documents"] as const;
 
 /** The signed-in user, or `null` without a valid session. */
 export function useCurrentUser() {
@@ -109,4 +111,28 @@ export async function revokeApiKey(id: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+const DOCUMENT_PAGE_SIZE = 50;
+
+/** The signed-in user's documents, newest first, loaded page by page. */
+export function useDocuments() {
+  return useInfiniteQuery({
+    queryKey: documentsQueryKey,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({
+      pageParam,
+    }): Promise<{ items: DocumentInfo[]; next_before?: string | null }> => {
+      const { data, response } = await api.GET("/api/v1/documents", {
+        params: {
+          query: pageParam
+            ? { limit: DOCUMENT_PAGE_SIZE, before: pageParam }
+            : { limit: DOCUMENT_PAGE_SIZE },
+        },
+      });
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+    getNextPageParam: (lastPage) => lastPage.next_before ?? undefined,
+  });
 }

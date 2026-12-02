@@ -5,13 +5,21 @@ from datetime import datetime
 from typing import Annotated, Any, Final
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from digarta.auth.dependencies import AppSettings, DbSession, Now, require_scope
+from digarta.auth.dependencies import (
+    AppSettings,
+    CurrentPrincipal,
+    DbSession,
+    Now,
+    require_scope,
+)
+from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
-from digarta.ingestion.models import Document, DocumentState
+from digarta.ingestion.models import Document, DocumentState, UploadSource
+from digarta.ingestion.queries import MAX_PAGE_SIZE, get_document, list_documents
 from digarta.ingestion.throttle import UploadThrottledError
 from digarta.ingestion.upload import RejectReason, UploadRejectedError, receive_upload
 from digarta.storage.layout import FileKind, StorageLayout
@@ -131,3 +139,56 @@ async def upload(
         code, detail = _STATUS[exc.reason]
         raise HTTPException(code, detail) from None
     return UploadedDocument.of(document)
+
+
+class DocumentInfo(BaseModel):
+    id: uuid.UUID
+    filename: str | None
+    kind: FileKind
+    state: DocumentState
+    size_bytes: int
+    sha256: str
+    source: UploadSource
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, document: Document) -> DocumentInfo:
+        return cls(
+            id=document.id,
+            filename=document.original_filename,
+            kind=FileKind(document.kind),
+            state=DocumentState(document.state),
+            size_bytes=document.size_bytes,
+            sha256=document.sha256,
+            source=UploadSource(document.source),
+            created_at=document.created_at,
+            updated_at=document.updated_at,
+        )
+
+
+class DocumentPage(BaseModel):
+    items: list[DocumentInfo]
+    next_before: uuid.UUID | None = None
+
+
+@router.get("", response_model=DocumentPage)
+async def list_own_documents(
+    principal: CurrentPrincipal,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+    before: uuid.UUID | None = None,
+) -> DocumentPage:
+    """The signed-in user's documents, newest first. Admins see only their own as well."""
+    documents, next_before = await list_documents(db, principal, limit=limit, before=before)
+    return DocumentPage(items=[DocumentInfo.of(d) for d in documents], next_before=next_before)
+
+
+@router.get("/{document_id}", response_model=DocumentInfo, responses={404: {}})
+async def get_own_document(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> DocumentInfo:
+    try:
+        return DocumentInfo.of(await get_document(db, principal, document_id))
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None

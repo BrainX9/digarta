@@ -14,7 +14,13 @@ export const ALICE = {
   role: "user",
 } as const;
 
-export const META = { version: "0.1.0", source_url: "https://example.org/digarta" } as const;
+export const META = {
+  version: "0.1.0",
+  source_url: "https://example.org/digarta",
+  upload_max_bytes: 100 * 1024 * 1024,
+} as const;
+
+export const NO_DOCUMENTS = { items: [], next_before: null } as const;
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
@@ -33,7 +39,12 @@ export function mockApi(routes: Record<string, Handler>): Request[] {
     vi.fn(async (input: Request) => {
       requests.push(input.clone());
       const path = new URL(input.url).pathname;
-      const handler = routes[`${input.method} ${path}`];
+      // The documents page loads the list; tests that do not care get an empty one.
+      const handler =
+        routes[`${input.method} ${path}`] ??
+        (`${input.method} ${path}` === "GET /api/v1/documents"
+          ? () => json(NO_DOCUMENTS)
+          : undefined);
       if (!handler) throw new Error(`unexpected request ${input.method} ${path}`);
       return handler(input);
     }),
