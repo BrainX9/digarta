@@ -26,6 +26,8 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
     source: "web",
     created_at: "2026-12-02T09:00:00Z",
     updated_at: "2026-12-02T09:00:00Z",
+    attempt: 0,
+    retryable: false,
     ...overrides,
   };
 }
@@ -255,5 +257,104 @@ describe("lazy page rendering", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("retry", () => {
+  const failed = doc({
+    state: "FAILED",
+    failed_stage: "ocr",
+    error_code: "processing_interrupted",
+    attempt: 2,
+    retryable: true,
+  });
+
+  it("retries a failed document with the CSRF token and shows it processing", async () => {
+    document.cookie = "digarta_csrf=csrf-123; path=/";
+    loadsPdf(1);
+    let state: DocumentInfo = failed;
+    const requests = mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      [`GET /api/v1/documents/${ID}`]: () => json(state),
+      [`GET /api/v1/documents/${ID}/texts`]: () => json([]),
+      [`POST /api/v1/documents/${ID}/retry`]: () => {
+        state = doc({ state: "OCR_PENDING", attempt: 2 });
+        return json(state, 202);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/Failed attempts so far: 2/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findAllByText("The document is still being processed.")).not.toHaveLength(
+      0,
+    );
+    const post = requests.find((r) => r.method === "POST");
+    expect(post?.headers.get("X-CSRF-Token")).toBe("csrf-123");
+  });
+
+  it.each([
+    [json({ detail: "not_retryable" }, 409), "would fail again"],
+    [json({ detail: "conflict" }, 409), "changed in the meantime"],
+    [json({ detail: "other" }, 409), "could not be retried"],
+    [json({ detail: "x" }, 429, { "Retry-After": "120" }), "try again in 2 minutes"],
+    [json({ detail: "x" }, 429, { "Retry-After": "soon" }), "try again in 1 minute"],
+  ])("explains a refused retry (%#)", async (response, message) => {
+    loadsPdf(1);
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      [`GET /api/v1/documents/${ID}`]: () => json(failed),
+      [`GET /api/v1/documents/${ID}/texts`]: () => json([]),
+      [`POST /api/v1/documents/${ID}/retry`]: () => response,
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect((await screen.findAllByRole("alert")).at(-1)).toHaveTextContent(message);
+  });
+
+  it("handles network errors and hides the button for permanent errors", async () => {
+    loadsPdf(1);
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      [`GET /api/v1/documents/${ID}`]: () => json(failed),
+      [`GET /api/v1/documents/${ID}/texts`]: () => json([]),
+      [`POST /api/v1/documents/${ID}/retry`]: () => {
+        throw new TypeError("network down");
+      },
+    });
+    const view = await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect((await screen.findAllByRole("alert")).at(-1)).toHaveTextContent("could not be retried");
+    view.unmount();
+
+    loadsPdf(1);
+    api(doc({ state: "FAILED", failed_stage: "ocr", error_code: "pdf_invalid", attempt: 1 }));
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/Failed attempts so far: 1/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("offers the retry in the documents list", async () => {
+    let retried = false;
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/documents": () =>
+        json({ items: [retried ? doc({ state: "OCR_PENDING" }) : failed], next_before: null }),
+      [`POST /api/v1/documents/${ID}/retry`]: () => {
+        retried = true;
+        return json(doc({ state: "OCR_PENDING" }), 202);
+      },
+    });
+    await renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Waiting for text recognition")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });

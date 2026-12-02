@@ -207,6 +207,20 @@
       "ocr": "Texterkennung",
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern"
+    },
+    "retry": {
+      "button": "Erneut versuchen",
+      "attempts_one": "Bisherige Fehlversuche: {{count}}",
+      "attempts_other": "Bisherige Fehlversuche: {{count}}",
+      "errors": {
+        "not_failed": "Das Dokument ist nicht mehr fehlgeschlagen.",
+        "not_retryable": "Bei diesem Fehler würde ein neuer Versuch wieder scheitern.",
+        "not_supported_yet": "Dieser Schritt kann noch nicht wiederholt werden.",
+        "conflict": "Das Dokument wurde inzwischen geändert. Bitte lade die Seite neu.",
+        "throttled_one": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minute erneut.",
+        "throttled_other": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minuten erneut.",
+        "error": "Das Dokument konnte nicht erneut verarbeitet werden. Bitte versuche es später noch einmal."
+      }
     }
   }
 }

@@ -207,6 +207,20 @@
       "ocr": "text recognition",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"
+    },
+    "retry": {
+      "button": "Try again",
+      "attempts_one": "Failed attempts so far: {{count}}",
+      "attempts_other": "Failed attempts so far: {{count}}",
+      "errors": {
+        "not_failed": "The document is no longer in a failed state.",
+        "not_retryable": "Trying again would fail again for this error.",
+        "not_supported_yet": "This step cannot be retried yet.",
+        "conflict": "The document was changed in the meantime. Please reload.",
+        "throttled_one": "Too many uploads and retries. Please try again in {{count}} minute.",
+        "throttled_other": "Too many uploads and retries. Please try again in {{count}} minutes.",
+        "error": "The document could not be retried. Please try again later."
+      }
     }
   }
 }

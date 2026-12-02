@@ -66,6 +66,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Retry of failed processing (#24, FR-51, ADR-0003):
+  - `POST /api/v1/documents/{id}/retry` returns a failed document to the entry state of its stage and enqueues the job in the same transaction.
+  - Only errors that another attempt can overcome are retryable, AI and export stages follow later, and retries count against the upload rate limit. Retries are audited.
+  - The API reports `attempt` and `retryable`. The document page and the list show the failed attempts and a "Try again" button.
 - Document page with preview (#23, FR-23):
   - The document name in the list opens `/documents/{id}`. The page shows state, error, a link to the parent e-mail and the e-mail's attachments.
   - A PDF.js preview (pages rendered as they scroll into view, zoom from 50 to 200 %) and the extracted text per page, with OCR pages marked.

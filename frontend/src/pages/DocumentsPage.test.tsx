@@ -21,6 +21,8 @@ function doc(index: number, overrides: Partial<DocumentInfo> = {}): DocumentInfo
     source: "web",
     created_at: "2026-12-02T09:00:00Z",
     updated_at: "2026-12-02T09:00:00Z",
+    attempt: 0,
+    retryable: false,
     ...overrides,
   };
 }

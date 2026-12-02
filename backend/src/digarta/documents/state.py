@@ -76,6 +76,20 @@ STAGE_OF: Final = MappingProxyType(
     }
 )
 
+# Failures a new attempt can overcome (#24). The others are caused by the file itself and
+# would fail again: original_modified, pdf_encrypted, pdf_invalid, email_invalid,
+# email_too_complex. ``too_many_pages`` and ``processing_resource_limit`` can succeed after
+# an admin raised the limits.
+RETRYABLE_CODES: Final = frozenset(
+    {
+        ErrorCode.PROCESSING_FAILED,
+        ErrorCode.PROCESSING_TIMEOUT,
+        ErrorCode.PROCESSING_INTERRUPTED,
+        ErrorCode.PROCESSING_RESOURCE_LIMIT,
+        ErrorCode.TOO_MANY_PAGES,
+    }
+)
+
 TERMINAL: Final = frozenset({S.COMPLETED, S.DISCARDED})
 # States in which background work is pending or running (the UI polls while any exist).
 IN_PROGRESS: Final = frozenset(

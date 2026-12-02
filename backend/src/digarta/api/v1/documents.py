@@ -19,6 +19,8 @@ from digarta.auth.dependencies import (
 )
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
+from digarta.documents import retry
+from digarta.documents.retry import is_retryable
 from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion import attachments
 from digarta.ingestion.models import Document, DocumentState, UploadSource
@@ -159,6 +161,8 @@ class DocumentInfo(BaseModel):
     failed_stage: Stage | None = None
     error_code: ErrorCode | None = None
     parent_id: uuid.UUID | None = None
+    attempt: int = Field(default=0, description="Number of failures so far")
+    retryable: bool = Field(default=False, description="POST .../retry would be accepted")
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -175,6 +179,8 @@ class DocumentInfo(BaseModel):
             failed_stage=Stage(document.failed_stage) if document.failed_stage else None,
             error_code=ErrorCode(document.error_code) if document.error_code else None,
             parent_id=document.parent_id,
+            attempt=document.attempt,
+            retryable=is_retryable(document),
         )
 
 
@@ -337,3 +343,48 @@ async def document_texts(
         .order_by(DocumentText.page)
     )
     return [PageText(page=r.page, source=TextSource(r.source), text=r.text) for r in rows]
+
+
+class RetryConflict(BaseModel):
+    detail: str
+
+
+@router.post(
+    "/{document_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DocumentInfo,
+    responses={
+        404: {"description": "Unknown document"},
+        409: {
+            "model": RetryConflict,
+            "description": "not_failed, not_retryable, not_supported_yet or conflict",
+        },
+        429: {"description": "Too many uploads and retries"},
+    },
+)
+async def retry_failed_document(
+    document_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> DocumentInfo | JSONResponse:
+    """Retry the failed stage: the document returns to its entry state (ADR-0003)."""
+    try:
+        document = await retry.retry_document(
+            db, principal, document_id, now=now, settings=settings
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except UploadThrottledError as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many uploads",
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from None
+    except retry.RetryError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content=RetryConflict(detail=exc.reason).model_dump(),
+        )
+    return DocumentInfo.of(document)
