@@ -29,7 +29,7 @@ Assets: original documents and their content, extracted text, metadata, user cre
 - **Injection:** SQLAlchemy with bound parameters only; no shell invocation with user-controlled strings (subprocess with argument lists).
 - **XSS:** React escaping, strict Content Security Policy, sanitised e-mail HTML, PDF preview without script execution.
 - **CSRF:** `SameSite=Lax` cookies plus a per-session CSRF token. The token is delivered in a readable cookie, must be echoed in the `X-CSRF-Token` header on every state-changing session request (POST, PUT, PATCH, DELETE), and is compared in constant time against its stored hash. API-key requests are not cookie-authenticated.
-- **SSRF:** outbound targets (AI providers, Paperless) validated against an admin allowlist after DNS resolution; private address ranges only when explicitly allowed; no redirects followed.
+- **SSRF:** outbound targets (AI providers, Paperless) are validated after DNS resolution, and the connection goes to the checked address. Private address ranges are allowed only through an allowlist in the environment (ADR-0011); loopback, link-local and metadata addresses are always blocked. Public targets require HTTPS, and redirects are never followed.
 - **Path traversal / uploads:** server-generated UUID paths, magic-byte checks, size and page limits, encrypted or malformed PDFs handled safely.
 - **Prompt injection:** document text is passed as clearly delimited data; the model has no tools; output must match a JSON schema and known Paperless IDs; approval and export are never triggered by AI output.
 - **Secrets:** API keys hashed; external credentials encrypted at rest; the encryption key is provided as a separate file/secret, never stored in the database or the repository.
