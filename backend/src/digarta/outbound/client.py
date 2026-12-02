@@ -65,16 +65,23 @@ class OutboundClient:
         url: str,
         *,
         headers: Mapping[str, str] | None = None,
+        params: Mapping[str, str | int] | None = None,
         max_bytes: int = DEFAULT_MAX_BYTES,
     ) -> OutboundResponse:
+        """``url`` has no query string; query parameters go into ``params``."""
         try:
             async with asyncio.timeout(self.timeout_seconds):
-                return await self._request(method, url, headers or {}, max_bytes)
+                return await self._request(method, url, headers or {}, params or {}, max_bytes)
         except TimeoutError:
             raise OutboundError(OutboundErrorCode.TIMEOUT) from None
 
     async def _request(
-        self, method: str, url: str, headers: Mapping[str, str], max_bytes: int
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        params: Mapping[str, str | int],
+        max_bytes: int,
     ) -> OutboundResponse:
         target = await check_target(url, self.allowlist, self.resolver)
         original = httpx2.URL(url)
@@ -94,7 +101,11 @@ class OutboundClient:
         ) as client:
             try:
                 request = client.build_request(
-                    method, pinned, headers=request_headers, extensions=extensions
+                    method,
+                    pinned,
+                    headers=request_headers,
+                    params=dict(params),
+                    extensions=extensions,
                 )
                 response = await client.send(request, stream=True)
                 try:

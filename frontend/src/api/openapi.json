@@ -251,6 +251,9 @@
             "description": "Error code of the last check, null if it worked",
             "title": "Last Error"
           },
+          "metadata": {
+            "$ref": "#/components/schemas/MetadataStatus"
+          },
           "paperless_username": {
             "anyOf": [
               {
@@ -284,7 +287,8 @@
           "paperless_version",
           "checked_at",
           "last_error",
-          "updated_at"
+          "updated_at",
+          "metadata"
         ],
         "title": "ConnectionInfo",
         "type": "object"
@@ -460,6 +464,37 @@
           "role"
         ],
         "title": "CurrentUser",
+        "type": "object"
+      },
+      "CustomFieldItem": {
+        "properties": {
+          "data_type": {
+            "title": "Data Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "select_options": {
+            "items": {
+              "$ref": "#/components/schemas/SelectOption"
+            },
+            "title": "Select Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "data_type",
+          "select_options"
+        ],
+        "title": "CustomFieldItem",
         "type": "object"
       },
       "DocumentInfo": {
@@ -734,6 +769,97 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MetadataCounts": {
+        "properties": {
+          "correspondents": {
+            "title": "Correspondents",
+            "type": "integer"
+          },
+          "custom_fields": {
+            "title": "Custom Fields",
+            "type": "integer"
+          },
+          "document_types": {
+            "title": "Document Types",
+            "type": "integer"
+          },
+          "tags": {
+            "title": "Tags",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correspondents",
+          "document_types",
+          "tags",
+          "custom_fields"
+        ],
+        "title": "MetadataCounts",
+        "type": "object"
+      },
+      "MetadataStatus": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MetadataCounts"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Error code of the last refresh, null if it worked",
+            "title": "Error"
+          },
+          "refreshed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last successful refresh",
+            "title": "Refreshed At"
+          },
+          "refreshing": {
+            "description": "A refresh is waiting or running",
+            "title": "Refreshing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "refreshed_at",
+          "error",
+          "refreshing",
+          "counts"
+        ],
+        "title": "MetadataStatus",
+        "type": "object"
+      },
+      "NamedItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedItem",
+        "type": "object"
+      },
       "PageText": {
         "properties": {
           "page": {
@@ -754,6 +880,51 @@
           "text"
         ],
         "title": "PageText",
+        "type": "object"
+      },
+      "PaperlessMetadataView": {
+        "description": "What the user's token may see in Paperless-ngx, as of ``status.refreshed_at``.",
+        "properties": {
+          "correspondents": {
+            "items": {
+              "$ref": "#/components/schemas/NamedItem"
+            },
+            "title": "Correspondents",
+            "type": "array"
+          },
+          "custom_fields": {
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldItem"
+            },
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "document_types": {
+            "items": {
+              "$ref": "#/components/schemas/NamedItem"
+            },
+            "title": "Document Types",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MetadataStatus"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagItem"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "correspondents",
+          "document_types",
+          "tags",
+          "custom_fields"
+        ],
+        "title": "PaperlessMetadataView",
         "type": "object"
       },
       "PaperlessOverview": {
@@ -825,6 +996,24 @@
         "title": "Scope",
         "type": "string"
       },
+      "SelectOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "SelectOption",
+        "type": "object"
+      },
       "Stage": {
         "description": "Processing stage a failure belongs to; a retry re-enters this stage.",
         "enum": [
@@ -834,6 +1023,53 @@
         ],
         "title": "Stage",
         "type": "string"
+      },
+      "TagItem": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_inbox_tag": {
+            "title": "Is Inbox Tag",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "is_inbox_tag",
+          "parent"
+        ],
+        "title": "TagItem",
+        "type": "object"
       },
       "TextSource": {
         "enum": [
@@ -1993,6 +2229,105 @@
           }
         },
         "summary": "Check Connection",
+        "tags": [
+          "paperless"
+        ]
+      }
+    },
+    "/api/v1/paperless/instances/{instance_id}/metadata": {
+      "get": {
+        "operationId": "metadata_api_v1_paperless_instances__instance_id__metadata_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperlessMetadataView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No connection to this instance"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Metadata",
+        "tags": [
+          "paperless"
+        ]
+      }
+    },
+    "/api/v1/paperless/instances/{instance_id}/metadata/refresh": {
+      "post": {
+        "description": "Fetch the metadata again in the background; poll the overview for the result.",
+        "operationId": "refresh_metadata_api_v1_paperless_instances__instance_id__metadata_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance or no connection"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many checks"
+          },
+          "503": {
+            "description": "encryption_unavailable: the server has no key file"
+          }
+        },
+        "summary": "Refresh Metadata",
         "tags": [
           "paperless"
         ]

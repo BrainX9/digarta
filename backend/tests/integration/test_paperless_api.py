@@ -39,13 +39,14 @@ TOKEN = "a" * 40  # synthetic placeholder in the shape of a Paperless-ngx token
 
 
 class FakePaperless:
-    """Answers /api/ui_settings/ like Paperless-ngx 3.5.1; records every request."""
+    """Answers /api/profile/ and /api/ui_settings/ like Paperless-ngx 3.5.1; records requests."""
 
     def __init__(self) -> None:
         self.requests: list[httpx2.Request] = []
         self.valid_tokens = {TOKEN: "alice"}
         self.version = "3.5.1"
         self.fail: Exception | None = None
+        self.ui_settings_status = 200  # 403: the user may not view UI settings
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
@@ -56,6 +57,8 @@ class FakePaperless:
             return httpx2.Response(
                 401, content=b'{"detail":"Invalid token ' + token.encode() + b'"}'
             )
+        if request.url.path.endswith("/ui_settings/") and self.ui_settings_status != 200:
+            return httpx2.Response(self.ui_settings_status)
         return httpx2.Response(
             200,
             headers={"X-Version": self.version, "X-Api-Version": "10"},
@@ -74,6 +77,7 @@ async def _clean(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.execute(text("DELETE FROM paperless_instances"))
         await connection.execute(text("DELETE FROM paperless_check_throttle"))
+        await connection.execute(text("DELETE FROM procrastinate_jobs"))
 
 
 @pytest.fixture
@@ -309,9 +313,10 @@ async def test_connection_is_checked_and_stored_encrypted(
         "checked_at",
         "last_error",
         "updated_at",
+        "metadata",
     }
     request = paperless.requests[0]
-    assert str(request.url) == "http://172.18.0.5:8000/api/ui_settings/"
+    assert str(request.url) == "http://172.18.0.5:8000/api/profile/"
     assert request.headers["host"] == "paperless:8000"
 
     async with session_factory() as db:
@@ -536,3 +541,19 @@ async def test_production_client_uses_the_settings(settings: Settings) -> None:
     client = get_outbound_client(settings)
     assert client.allowlist == Allowlist.parse(["paperless"])
     assert client.timeout_seconds == settings.outbound_timeout_seconds
+
+
+async def test_user_without_ui_settings_permission(
+    admin_web: TestClient, web: TestClient, session_factory: Factory, paperless: FakePaperless
+) -> None:
+    created = await _instance(admin_web, session_factory)
+    await _signed_in(web, session_factory)
+    paperless.ui_settings_status = 403
+    response = _connect(web, created["id"])
+    assert response.status_code == 200, response.text
+    info = response.json()
+    assert (info["paperless_username"], info["paperless_version"], info["last_error"]) == (
+        None,
+        "3.5.1",
+        None,
+    )

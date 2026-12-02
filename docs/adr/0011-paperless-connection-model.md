@@ -40,10 +40,19 @@ These rules apply to every outbound HTTP request: Paperless-ngx now, AI provider
 ### Implementation (#26)
 
 - **Minimum version:** Paperless-ngx 3.0 with API version 10 (`Accept: application/json; version=10`). Paperless-ngx 2.x answers 406 and is reported as `unsupported_version`; the version comes from the `X-Version` response header.
-- **Token check:** `GET /api/ui_settings/` with `Authorization: Token …`. Only `user.username` and the version are kept; everything else in the response is ignored. (`/api/profile/` is not used: it does not name the user and returns the token itself.)
+- **Token check:** `GET /api/profile/` with `Authorization: Token …` decides whether the token works (401: rejected) and supplies the version; it answers for every signed-in Paperless user, and nothing from its body is used (it repeats the token). The user name comes from `GET /api/ui_settings/` (`user.username`), which needs the "view UI settings" permission in Paperless-ngx; without it the connection works and the name stays unknown (verified with Paperless-ngx 3.5.1, #27).
+- **Permissions per list:** a 403 on a metadata list means the user may not see that kind; it stays empty instead of failing the refresh.
 - **Client:** `digarta.outbound` resolves and checks the target, then connects to exactly the checked address while the Host header and TLS SNI keep the original name, so certificates are verified against that name. Redirects are not followed, proxy environment variables are ignored, there is a connect timeout and an overall deadline (`DIGARTA_OUTBOUND_TIMEOUT_SECONDS`), and response bodies are limited (1 MB for the token check). Remote error texts are reduced to an error code.
 - **Rate limit:** token checks count against a per-user limit (`DIGARTA_PAPERLESS_CHECK_RATE_LIMIT` per `DIGARTA_PAPERLESS_CHECK_RATE_WINDOW_MINUTES`), so tokens cannot be guessed through DIGARTA.
 - **Limitation:** certificates must be trusted by the system's CA store; a custom CA bundle for self-signed certificates may follow later.
+
+### Metadata cache (#27)
+
+- **Content:** correspondents, document types, tags (color, inbox flag, parent) and custom fields (data type, select options) in `paperless_metadata`, one row per entry and connection. Paperless-ngx filters these lists by the token user's object permissions, so the cache holds exactly what that user may see.
+- **Fetching:** the worker job `refresh_paperless_metadata` (queue `export`, one at a time per connection) reads `/api/correspondents/`, `/api/document_types/`, `/api/tags/` and `/api/custom_fields/` with `page` and `page_size=100`. DIGARTA builds the page URLs itself and never follows `next` links. At most 10 000 entries per kind; invalid entries are skipped. The new state replaces the old one in one transaction; on failure the old state stays and `metadata_error` gets a code. A result fetched with a token or URL that changed in the meantime is discarded.
+- **Refresh:** after a token is saved, on request (`POST …/metadata/refresh`, counted against the token check limit) and by the periodic job `refresh_stale_paperless_metadata` (every 15 minutes) for caches older than `DIGARTA_PAPERLESS_METADATA_MAX_AGE_MINUTES` (default 360). Connections whose token was rejected or cannot be decrypted are skipped until the user saves a new token.
+- **Invalidation:** a new token or a new instance URL empties the cache at once, because the new token may belong to another Paperless user or the URL to another server.
+- Storage paths are not cached yet (not part of FR-40).
 
 ## Consequences
 

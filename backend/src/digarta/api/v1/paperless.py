@@ -11,6 +11,7 @@ from typing import Annotated
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr, StringConstraints
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from digarta.auth.dependencies import AdminPrincipal, AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
@@ -20,14 +21,15 @@ from digarta.core.deps import get_app_settings
 from digarta.core.throttle import ThrottledError
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
-from digarta.paperless import connections, instances
+from digarta.paperless import cache, connections, instances
 from digarta.paperless.api import (
     MAX_TOKEN_LENGTH,
     TOKEN_PATTERN,
     PaperlessError,
     PaperlessErrorCode,
 )
-from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+from digarta.paperless.metadata import MetadataKind
+from digarta.paperless.models import PaperlessConnection, PaperlessInstance, PaperlessMetadata
 
 log = structlog.get_logger(__name__)
 
@@ -198,22 +200,57 @@ class SaveConnectionRequest(BaseModel):
     )
 
 
+class MetadataCounts(BaseModel):
+    correspondents: int
+    document_types: int
+    tags: int
+    custom_fields: int
+
+
+class MetadataStatus(BaseModel):
+    refreshed_at: datetime | None = Field(description="Last successful refresh")
+    error: str | None = Field(description="Error code of the last refresh, null if it worked")
+    refreshing: bool = Field(description="A refresh is waiting or running")
+    counts: MetadataCounts
+
+    @classmethod
+    def of(cls, connection: PaperlessConnection, counts: dict[MetadataKind, int]) -> MetadataStatus:
+        return cls(
+            refreshed_at=connection.metadata_refreshed_at,
+            error=connection.metadata_error,
+            refreshing=cache.is_refreshing(connection),
+            counts=MetadataCounts(
+                correspondents=counts[MetadataKind.CORRESPONDENT],
+                document_types=counts[MetadataKind.DOCUMENT_TYPE],
+                tags=counts[MetadataKind.TAG],
+                custom_fields=counts[MetadataKind.CUSTOM_FIELD],
+            ),
+        )
+
+
 class ConnectionInfo(BaseModel):
     paperless_username: str | None
     paperless_version: str | None
     checked_at: datetime | None
     last_error: str | None = Field(description="Error code of the last check, null if it worked")
     updated_at: datetime
+    metadata: MetadataStatus
 
     @classmethod
-    def of(cls, connection: PaperlessConnection) -> ConnectionInfo:
+    def of(cls, connection: PaperlessConnection, counts: dict[MetadataKind, int]) -> ConnectionInfo:
         return cls(
             paperless_username=connection.paperless_username,
             paperless_version=connection.paperless_version,
             checked_at=connection.checked_at,
             last_error=connection.last_error,
             updated_at=connection.updated_at,
+            metadata=MetadataStatus.of(connection, counts),
         )
+
+    @classmethod
+    async def load(cls, db: AsyncSession, connection: PaperlessConnection) -> ConnectionInfo:
+        counts = await cache.counts(db, [connection.id])
+        return cls.of(connection, counts[connection.id])
 
 
 class UserInstanceInfo(BaseModel):
@@ -262,6 +299,7 @@ def _throttled(exc: ThrottledError) -> HTTPException:
 @router.get("/instances", response_model=PaperlessOverview)
 async def overview(principal: CurrentPrincipal, db: DbSession, box: Box) -> PaperlessOverview:
     rows = await connections.list_for_user(db, principal.user_id)
+    counts = await cache.counts(db, [c.id for _, c in rows if c is not None])
     return PaperlessOverview(
         encryption_available=box is not None,
         instances=[
@@ -269,7 +307,9 @@ async def overview(principal: CurrentPrincipal, db: DbSession, box: Box) -> Pape
                 id=instance.id,
                 name=instance.name,
                 base_url=instance.base_url,
-                connection=ConnectionInfo.of(connection) if connection else None,
+                connection=ConnectionInfo.of(connection, counts[connection.id])
+                if connection
+                else None,
             )
             for instance, connection in rows
         ],
@@ -309,7 +349,7 @@ async def save_connection(
     except PaperlessError as exc:
         code = status.HTTP_409_CONFLICT if exc.code in _CONFLICT_CODES else 502
         raise HTTPException(code, exc.code) from None
-    return ConnectionInfo.of(connection)
+    return await ConnectionInfo.load(db, connection)
 
 
 @router.post(
@@ -334,7 +374,7 @@ async def check_connection(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
     except ThrottledError as exc:
         raise _throttled(exc) from None
-    return ConnectionInfo.of(connection)
+    return await ConnectionInfo.load(db, connection)
 
 
 @router.delete(
@@ -349,3 +389,97 @@ async def delete_connection(
         await connections.delete_connection(db, principal, instance_id)
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
+
+
+# --- Users: metadata cache (#27) --------------------------------------------------------------
+
+
+class NamedItem(BaseModel):
+    id: int
+    name: str
+
+
+class TagItem(NamedItem):
+    color: str | None
+    is_inbox_tag: bool
+    parent: int | None
+
+
+class SelectOption(BaseModel):
+    id: str
+    label: str
+
+
+class CustomFieldItem(NamedItem):
+    data_type: str
+    select_options: list[SelectOption]
+
+
+class PaperlessMetadataView(BaseModel):
+    """What the user's token may see in Paperless-ngx, as of ``status.refreshed_at``."""
+
+    status: MetadataStatus
+    correspondents: list[NamedItem]
+    document_types: list[NamedItem]
+    tags: list[TagItem]
+    custom_fields: list[CustomFieldItem]
+
+
+def _details(item: PaperlessMetadata) -> dict[str, object]:
+    return {"id": item.paperless_id, "name": item.name, **item.details}
+
+
+@router.get(
+    "/instances/{instance_id}/metadata",
+    response_model=PaperlessMetadataView,
+    responses={404: {"description": "No connection to this instance"}},
+)
+async def metadata(
+    instance_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> PaperlessMetadataView:
+    try:
+        view = await cache.load(db, principal.user_id, instance_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
+    by_kind: dict[MetadataKind, list[dict[str, object]]] = {kind: [] for kind in MetadataKind}
+    for item in view.items:
+        by_kind[MetadataKind(item.kind)].append(_details(item))
+    return PaperlessMetadataView(
+        status=MetadataStatus.of(
+            view.connection, {kind: len(items) for kind, items in by_kind.items()}
+        ),
+        correspondents=[NamedItem.model_validate(i) for i in by_kind[MetadataKind.CORRESPONDENT]],
+        document_types=[NamedItem.model_validate(i) for i in by_kind[MetadataKind.DOCUMENT_TYPE]],
+        tags=[TagItem.model_validate(i) for i in by_kind[MetadataKind.TAG]],
+        custom_fields=[
+            CustomFieldItem.model_validate({"select_options": [], **i})
+            for i in by_kind[MetadataKind.CUSTOM_FIELD]
+        ],
+    )
+
+
+@router.post(
+    "/instances/{instance_id}/metadata/refresh",
+    response_model=ConnectionInfo,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_CONNECTION_ERRORS,
+)
+async def refresh_metadata(
+    instance_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    box: Box,
+) -> ConnectionInfo:
+    """Fetch the metadata again in the background; poll the overview for the result."""
+    _require_box(box)
+    try:
+        connection = await cache.request_manual_refresh(
+            db, principal.user_id, instance_id, now=now, settings=settings
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
+    except ThrottledError as exc:
+        raise _throttled(exc) from None
+    return await ConnectionInfo.load(db, connection)

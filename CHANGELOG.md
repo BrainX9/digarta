@@ -66,8 +66,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Paperless-ngx metadata cache (#27, FR-40, ADR-0011):
+  - Correspondents, document types, tags and custom fields are cached per connection, with the connection's own token, so the cache respects the user's Paperless-ngx permissions (migration `0011`).
+  - Refreshed by the worker after a token is saved, on request and every 6 hours (`DIGARTA_PAPERLESS_METADATA_MAX_AGE_MINUTES`). Page URLs are built by DIGARTA, at most 10 000 entries per kind, invalid entries are skipped, and failed refreshes keep the previous state with an error code.
+  - A new token or instance URL empties the cache at once.
+  - `GET /api/v1/paperless/instances/{id}/metadata` and `POST …/metadata/refresh`; the *Paperless* page shows counts, the time of the last update and an "Update now" button.
+  - The outbound client takes query parameters separately (`params`), so URLs are still checked without a query string.
+  - A list the Paperless user may not read (403) stays empty instead of failing the refresh.
 - Paperless-ngx instances and connections (#26, ADR-0011, ADR-0005):
-  - Admins manage instances (`/api/v1/admin/paperless-instances`); every user saves, checks and removes their own API token (`/api/v1/paperless/instances/{id}/connection`). Tokens are checked against `GET /api/ui_settings/` before they are stored, never returned and never logged.
+  - Admins manage instances (`/api/v1/admin/paperless-instances`); every user saves, checks and removes their own API token (`/api/v1/paperless/instances/{id}/connection`). Tokens are checked against `GET /api/profile/` before they are stored, never returned and never logged; the Paperless user name is read from `GET /api/ui_settings/` when the user may view UI settings.
   - Minimum supported version: Paperless-ngx 3.0 (API version 10).
   - Encryption of stored credentials: AES-256-GCM bound to the row, master key from `DIGARTA_SECRET_KEY_FILE`, new command `digarta generate-key`. Compose mounts the key as a Docker secret from `./secrets/digarta.key`.
   - SSRF protection for every outbound request: checks after DNS resolution, connection to the checked address, private targets only through `DIGARTA_OUTBOUND_ALLOWED_PRIVATE`, HTTPS for public targets, no redirects, no proxies, size and time limits.

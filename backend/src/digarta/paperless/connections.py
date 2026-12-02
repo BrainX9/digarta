@@ -89,14 +89,17 @@ def _check_window(settings: Settings) -> timedelta:
     return timedelta(minutes=settings.paperless_check_rate_window_minutes)
 
 
-async def _count_check(db: AsyncSession, user_id: uuid.UUID, context: ConnectionContext) -> None:
+async def count_check(
+    db: AsyncSession, user_id: uuid.UUID, *, now: datetime, settings: Settings
+) -> None:
+    """Count one call to Paperless-ngx made on the user's behalf (``ThrottledError``)."""
     await throttle.register_attempt(
         db,
         PaperlessCheckThrottle,
         user_id,
-        now=context.now,
-        limit=context.settings.paperless_check_rate_limit,
-        window=_check_window(context.settings),
+        now=now,
+        limit=settings.paperless_check_rate_limit,
+        window=_check_window(settings),
     )
 
 
@@ -121,20 +124,26 @@ async def save_connection(
     """
     user_id = principal.user_id
     base_url = (await _instance(db, instance_id)).base_url
-    await _count_check(db, user_id, context)
+    await count_check(db, user_id, now=context.now, settings=context.settings)
     try:
         profile = await check_token(context.client, base_url, token)
     except PaperlessError as exc:
         await _audit(db, "save", user_id, instance_id, Outcome.FAILURE, exc.code)
         await db.commit()
         raise
+    from digarta.paperless import cache  # the cache module imports this one
+
     connection = await _own_connection(db, user_id, instance_id)
     if connection is None:
         connection = PaperlessConnection(id=uuid.uuid7(), user_id=user_id, instance_id=instance_id)
         db.add(connection)
+    else:
+        # The new token may belong to another Paperless user with other permissions.
+        await cache.clear(db, [connection.id])
     connection.token_ciphertext = context.box.encrypt(token, associated_data(user_id, instance_id))
     connection.key_id = context.box.key_id
     _apply(connection, profile, None, context.now)
+    await cache.request_refresh(db, connection, now=context.now)
     await _audit(db, "save", user_id, instance_id, Outcome.SUCCESS, None)
     await db.commit()
     await db.refresh(connection)
@@ -146,7 +155,7 @@ async def check_connection(
 ) -> PaperlessConnection:
     """Check the stored token again and record the result on the connection."""
     user_id = principal.user_id
-    await _count_check(db, user_id, context)
+    await count_check(db, user_id, now=context.now, settings=context.settings)
     connection = await _own_connection(db, user_id, instance_id)
     if connection is None:
         raise ObjectNotFoundError

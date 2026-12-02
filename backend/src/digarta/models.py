@@ -8,6 +8,7 @@ from digarta.paperless.models import (
     PaperlessCheckThrottle,
     PaperlessConnection,
     PaperlessInstance,
+    PaperlessMetadata,
 )
 from digarta.processing.models import DocumentText
 from digarta.users.models import User
@@ -23,6 +24,7 @@ __all__ = [
     "PaperlessCheckThrottle",
     "PaperlessConnection",
     "PaperlessInstance",
+    "PaperlessMetadata",
     "Session",
     "UploadThrottle",
     "User",

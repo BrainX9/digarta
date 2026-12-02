@@ -236,7 +236,8 @@
       "connected": "Verbunden als {{username}} (Paperless-ngx {{version}}).",
       "failed": "Letzte Prüfung fehlgeschlagen: {{reason}}",
       "unchecked": "Noch nicht geprüft.",
-      "checkedAt": "Zuletzt geprüft: {{checked}}"
+      "checkedAt": "Zuletzt geprüft: {{checked}}",
+      "connectedNoName": "Verbunden (Paperless-ngx {{version}})."
     },
     "token": "Dein API-Token",
     "replaceToken": "API-Token ersetzen",
@@ -263,7 +264,8 @@
       "invalid_response": "Die Antwort sah nicht nach Paperless-ngx aus. Prüfe die Adresse der Instanz.",
       "token_unreadable": "Das gespeicherte Token lässt sich nicht mehr entschlüsseln (der Serverschlüssel hat sich geändert). Bitte gib das Token neu ein.",
       "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; Tokens können nicht gespeichert werden.",
-      "unknown": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal."
+      "unknown": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
+      "refresh_failed": "Die Aktualisierung ist unerwartet fehlgeschlagen. Sie wird später erneut versucht."
     },
     "admin": {
       "title": "Instanzen verwalten",
@@ -286,6 +288,15 @@
         "invalid_url": "Bitte gib eine vollständige Adresse mit http:// oder https:// an, ohne Benutzername, Abfrage oder Fragment.",
         "error": "Die Instanz konnte nicht gespeichert werden."
       }
+    },
+    "metadata": {
+      "title": "Metadaten aus Paperless-ngx",
+      "counts": "{{correspondents}} Korrespondenten, {{documentTypes}} Dokumenttypen, {{tags}} Tags, {{customFields}} benutzerdefinierte Felder.",
+      "asOf": "Stand: {{refreshed}}.",
+      "none": "Noch nicht geladen.",
+      "refreshing": "Metadaten werden aus Paperless-ngx geladen…",
+      "failed": "Letzte Aktualisierung fehlgeschlagen: {{reason}}",
+      "refresh": "Jetzt aktualisieren"
     }
   }
 }

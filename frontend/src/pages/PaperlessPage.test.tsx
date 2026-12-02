@@ -11,12 +11,25 @@ const TOKEN = "a".repeat(40); // synthetic placeholder in the shape of a Paperle
 const INSTANCE_URL = `/api/v1/paperless/instances/${ID}/connection`;
 const ADMIN_URL = "/api/v1/admin/paperless-instances";
 
+const NO_METADATA: ConnectionInfo["metadata"] = {
+  refreshed_at: null,
+  error: null,
+  refreshing: false,
+  counts: { correspondents: 0, document_types: 0, tags: 0, custom_fields: 0 },
+};
+
 const CONNECTED: ConnectionInfo = {
   paperless_username: "alice",
   paperless_version: "3.5.1",
   checked_at: "2026-12-02T09:00:00Z",
   last_error: null,
   updated_at: "2026-12-02T09:00:00Z",
+  metadata: {
+    refreshed_at: "2026-12-02T09:01:00Z",
+    error: null,
+    refreshing: false,
+    counts: { correspondents: 12, document_types: 8, tags: 30, custom_fields: 3 },
+  },
 };
 
 function overview(connection: ConnectionInfo | null, encryption = true): PaperlessOverview {
@@ -177,6 +190,12 @@ describe("Paperless page for users", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
   });
 
+  it("shows a connection without a user name", async () => {
+    api(() => overview({ ...CONNECTED, paperless_username: null }));
+    await renderApp("/paperless");
+    expect(await screen.findByText("Connected (Paperless-ngx 3.5.1).")).toBeInTheDocument();
+  });
+
   it("disables tokens without an encryption key", async () => {
     api(() => overview({ ...CONNECTED, checked_at: null, paperless_username: null }, false));
     await renderApp("/paperless");
@@ -328,5 +347,82 @@ describe("Paperless page for admins", () => {
     expect(
       await screen.findByText("The Paperless-ngx instances could not be loaded."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Paperless metadata", () => {
+  it("shows counts and refreshes on request while polling", async () => {
+    document.cookie = "digarta_csrf=csrf-123; path=/";
+    let state = overview(CONNECTED);
+    const requests = api(() => state, {
+      [`POST ${INSTANCE_URL.replace("/connection", "/metadata/refresh")}`]: () => {
+        state = overview({ ...CONNECTED, metadata: { ...CONNECTED.metadata, refreshing: true } });
+        return json(state.instances[0]?.connection, 202);
+      },
+    });
+    await renderApp("/paperless");
+    expect(
+      await screen.findByText(
+        /12 correspondents, 8 document types, 30 tags, 3 custom fields\. As of/,
+      ),
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Update now" }));
+    expect(await screen.findByText("Loading metadata from Paperless-ngx…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeDisabled();
+    const post = requests.find((r) => r.url.endsWith("/metadata/refresh"));
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+
+    state = overview({
+      ...CONNECTED,
+      metadata: { ...CONNECTED.metadata, counts: { ...CONNECTED.metadata.counts, tags: 31 } },
+    });
+    expect(await screen.findByText(/31 tags/, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("shows a missing cache, a pending first load and a failed update", async () => {
+    let state = overview({ ...CONNECTED, metadata: NO_METADATA });
+    api(() => state);
+    const { queryClient } = await renderApp("/paperless");
+    expect(await screen.findByText("Not loaded yet.")).toBeInTheDocument();
+
+    state = overview({ ...CONNECTED, metadata: { ...NO_METADATA, refreshing: true } });
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText("Loading metadata from Paperless-ngx…")).toBeInTheDocument();
+    expect(screen.queryByText("Not loaded yet.")).not.toBeInTheDocument();
+
+    state = overview({
+      ...CONNECTED,
+      metadata: { ...CONNECTED.metadata, error: "token_rejected" },
+    });
+    await queryClient.invalidateQueries();
+    expect(
+      await screen.findByText(/Last update failed: Paperless-ngx rejected the token/),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [429, { detail: "x" }, { "Retry-After": "90" }, "about 2 min"],
+    [503, { detail: "encryption_unavailable" }, {}, "no encryption key"],
+    [500, { detail: "x" }, {}, "Something went wrong"],
+  ])("explains a refused update (%i)", async (status, body, headers, message) => {
+    api(() => overview(CONNECTED), {
+      [`POST ${INSTANCE_URL.replace("/connection", "/metadata/refresh")}`]: () =>
+        json(body, status, headers),
+    });
+    await renderApp("/paperless");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Update now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("reports a network failure", async () => {
+    api(() => overview(CONNECTED), {
+      [`POST ${INSTANCE_URL.replace("/connection", "/metadata/refresh")}`]: () => {
+        throw new Error("offline");
+      },
+    });
+    await renderApp("/paperless");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Update now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
   });
 });
