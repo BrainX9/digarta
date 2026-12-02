@@ -56,7 +56,12 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **FR-51** Error handling and retry of failed processing steps from the correct stage.
 - **FR-52** Audit log for security-relevant actions (logins, key changes, approvals, exports, external AI calls, admin changes).
 - **FR-53** Docker-based operation on a Synology NAS.
-- **FR-54** Retention and deletion of originals, extracted text and chat history **(open)** — proposal: 30 days after completion, configurable.
+- **FR-54** Retention and deletion of originals, extracted text and chat history **(decided 2026-12-02, #19)**:
+  - Content is deleted **30 days** after a document reaches `COMPLETED` (Paperless-ngx confirmed the transfer) or `DISCARDED`. The period is configurable by an admin from 0 to 365 days; until admin settings exist (FR-50), it is set with an environment variable.
+  - Deleted content: the original file, derived files, extracted text, chat history and AI suggestions, and the content of metadata revisions, including the original file name.
+  - Kept: a minimal record (document ID, owner, SHA-256, kind, size, state, timestamps, Paperless-ngx document ID). Duplicate detection (FR-13) and traceability therefore keep working, and the audit log is unaffected.
+  - Documents that are not finished (any other state, including `FAILED`) are never deleted automatically; the user can discard them.
+  - Implemented by a periodic job (#40); the retention period of the audit log is decided with #40.
 - **FR-55** The UI shows the version and a link to the corresponding source code (AGPL-3.0 §13); the link is configurable for modified deployments.
 
 ## 4. Non-functional requirements

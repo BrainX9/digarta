@@ -62,7 +62,7 @@ Rule-based automation, further formats, notifications, RAG (see ADR-0009), invoi
 | 3 | Paperless connection model | M4 | Per-user token, instance configured by admin |
 | 4 | Management of external AI credentials | M5 | Central by admin; users choose enabled models |
 | 5 | EML and attachments | M3 | **Decided** (#18, ADR-0010): body always one document, PDF attachments selectable as child documents |
-| 6 | Retention and deletion | M3 / M7 | 30 days after completion, configurable |
+| 6 | Retention and deletion | M3 / M7 | **Decided** (#19): content deleted 30 days after completion or discarding (admin-configurable 0–365); minimal record and audit log kept |
 | 7 | UI languages | M1 | German and English |
 | 8 | SSO timing | M8 | OIDC-ready from M1, integration later |
 | 9 | Licence | before any publication | **Decided:** AGPL-3.0-only; all planned dependencies are compatible, see `docs/licensing.md` |
