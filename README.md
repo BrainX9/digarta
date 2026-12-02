@@ -43,6 +43,7 @@ The web interface is then available at `http://127.0.0.1:8030` (API docs at `/do
 | [docs/adr/](docs/adr/) | Architecture Decision Records |
 | [docs/licensing.md](docs/licensing.md) | Dependency licence review |
 | [docs/operations/](docs/operations/) | Docker Compose operation, resource measurements |
+| [docs/guides/apple-shortcuts.md](docs/guides/apple-shortcuts.md) | Uploading from iPhone and iPad with Apple Shortcuts |
 | [docs/releasing.md](docs/releasing.md) | Version scheme and release steps |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
