@@ -24,6 +24,10 @@ class ErrorCode(StrEnum):
     PROCESSING_FAILED = "processing_failed"
     PROCESSING_TIMEOUT = "processing_timeout"
     PROCESSING_INTERRUPTED = "processing_interrupted"
+    PROCESSING_RESOURCE_LIMIT = "processing_resource_limit"
+    PDF_ENCRYPTED = "pdf_encrypted"
+    PDF_INVALID = "pdf_invalid"
+    TOO_MANY_PAGES = "too_many_pages"
 
 
 class InvalidTransitionError(ValueError):

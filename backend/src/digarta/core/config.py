@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     # Writes are refused below this much free space, so the NAS volume never fills up completely.
     storage_min_free_mb: int = Field(default=1024, ge=0, le=1024 * 1024)
 
+    # Text extraction and OCR (#21, ADR-0006): limits of the sandbox subprocess.
+    ocr_concurrency: int = Field(default=1, ge=1, le=4)
+    ocr_languages: str = Field(default="deu+eng", pattern=r"^[a-z_]{3,16}(\+[a-z_]{3,16}){0,4}$")
+    ocr_timeout_seconds: int = Field(default=600, ge=10, le=3600)
+    ocr_memory_mb: int = Field(default=768, ge=128, le=8192)
+    ocr_max_processes: int = Field(default=256, ge=8, le=65536)
+    ocr_max_pages: int = Field(default=500, ge=1, le=10_000)
+
     # Uploads (#14)
     upload_max_mb: int = Field(default=100, ge=1, le=2048)
     upload_rate_limit: int = Field(default=60, ge=1, le=10_000)

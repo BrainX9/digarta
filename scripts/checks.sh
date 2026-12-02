@@ -96,6 +96,9 @@ check_image() {
     done
     command -v tesseract >/dev/null
     digarta --help >/dev/null'
+  # Real text extraction and OCR in the sandbox, hardened like in Compose (#21).
+  docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    --memory 1g "$IMAGE_TAG" ocr-selftest
 
   local trivy archive="$WORKDIR/image"
   trivy="$(tool_image trivy)"

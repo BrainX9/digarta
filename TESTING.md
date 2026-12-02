@@ -82,7 +82,7 @@ scripts/checks.sh all        # or: lint | test | sast | audit | secrets | workfl
 | Frontend (lint, types, tests, audit) | `frontend` | ESLint (typescript-eslint strict, react-hooks, jsx-a11y), Prettier check, `tsc --noEmit`, Vitest with coverage ≥ 70 %, `pnpm audit --prod` |
 | API client up to date | `api-client` | Regenerates `frontend/src/api/openapi.json` and `schema.d.ts` from the backend and fails on any difference |
 | Workflow audit (zizmor) | `workflows` | GitHub Actions security issues |
-| Image (amd64), Image (arm64) | `image` | Hadolint, build on native runners, smoke test (UID 10001, no Ghostscript/unpaper/pngquant), Trivy image and config scan |
+| Image (amd64), Image (arm64) | `image` | Hadolint, build on native runners, smoke test (UID 10001, no Ghostscript/unpaper/pngquant), `digarta ocr-selftest` (real OCR of a synthetic mixed PDF in the hardened container), Trivy image and config scan |
 
 All of these are required status checks in the `protect-main` ruleset. End-to-end tests with Playwright follow with the first complete document flow.
 

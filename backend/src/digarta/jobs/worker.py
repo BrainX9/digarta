@@ -1,4 +1,4 @@
-"""Worker process: one loop for OCR (concurrency 1) and one for all other queues."""
+"""Worker process: one loop for OCR (``DIGARTA_OCR_CONCURRENCY``, default 1), one for the rest."""
 
 import asyncio
 import signal
@@ -46,7 +46,7 @@ async def run_workers(
     try:
         async with app.open_async():
             loops = [
-                asyncio.create_task(worker_loop("ocr", [QUEUE_OCR], 1)),
+                asyncio.create_task(worker_loop("ocr", [QUEUE_OCR], settings.ocr_concurrency)),
                 asyncio.create_task(
                     worker_loop(
                         "general",

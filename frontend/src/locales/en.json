@@ -155,7 +155,11 @@
       "original_modified": "The stored original was changed or is missing, so processing was stopped for safety.",
       "processing_failed": "Processing failed repeatedly.",
       "processing_timeout": "Processing took too long and was stopped.",
-      "processing_interrupted": "Processing was interrupted."
+      "processing_interrupted": "Processing was interrupted.",
+      "processing_resource_limit": "The file needs more memory or computing time than allowed. It may be damaged or unusually complex.",
+      "pdf_encrypted": "The PDF is password-protected. Please upload a version without a password.",
+      "pdf_invalid": "The PDF is damaged and cannot be read.",
+      "too_many_pages": "The PDF has more pages than allowed."
     },
     "stages": {
       "ocr": "text recognition",

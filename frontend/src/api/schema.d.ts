@@ -359,7 +359,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages";
         /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.

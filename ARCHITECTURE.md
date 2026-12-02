@@ -58,7 +58,7 @@ backend/src/digarta/
   auth/        sessions, CSRF, password hashing, OIDC-ready interface
   users/       users, roles, API keys
   ingestion/   upload endpoints, validation, storage
-  processing/  text extraction, OCR, EML parsing
+  processing/  text extraction and OCR in a restricted subprocess (#21), per-page text; EML parsing (#22)
   documents/   document state machine (pure transition function), state changes, processing jobs, reconciler
   jobs/        job queue app, worker, enqueueing in the caller's transaction, maintenance jobs
   ai/          provider abstraction, adapters, prompts, output schemas
