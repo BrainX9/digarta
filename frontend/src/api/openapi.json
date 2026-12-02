@@ -580,6 +580,28 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "PageText": {
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TextSource"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "source",
+          "text"
+        ],
+        "title": "PageText",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "user",
@@ -604,6 +626,14 @@
           "export"
         ],
         "title": "Stage",
+        "type": "string"
+      },
+      "TextSource": {
+        "enum": [
+          "native",
+          "ocr"
+        ],
+        "title": "TextSource",
         "type": "string"
       },
       "UploadSource": {
@@ -1188,6 +1218,103 @@
           }
         },
         "summary": "Import Email Attachment",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/preview": {
+      "get": {
+        "description": "PDF for the in-app preview (PDF.js); owner only. Never the raw e-mail.",
+        "operationId": "preview_document_api_v1_documents__document_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The PDF shown in the preview"
+          },
+          "404": {
+            "description": "Unknown document"
+          },
+          "409": {
+            "description": "No preview yet (still processing)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/texts": {
+      "get": {
+        "description": "Extracted text per page (empty until processing has finished); owner only.",
+        "operationId": "document_texts_api_v1_documents__document_id__texts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PageText"
+                  },
+                  "title": "Response Document Texts Api V1 Documents  Document Id  Texts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Texts",
         "tags": [
           "documents"
         ]

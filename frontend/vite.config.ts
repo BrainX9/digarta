@@ -17,7 +17,14 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
     rolldownOptions: {
       // Libraries change less often than app code: a separate chunk stays cached across releases.
-      output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] } },
+      output: {
+        codeSplitting: {
+          groups: [
+            // PDF.js stays out: it is loaded only on the document page (#23).
+            { name: "vendor", test: /^(?!.*[\\/]pdfjs-dist[\\/]).*[\\/]node_modules[\\/]/ },
+          ],
+        },
+      },
     },
   },
   server: {

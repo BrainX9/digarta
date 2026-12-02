@@ -188,6 +188,25 @@
         "unavailable": "The attachment is no longer available.",
         "error": "The attachment could not be taken over. Please try again."
       }
+    },
+    "detail": {
+      "back": "Back to documents",
+      "notFound": "Document not found",
+      "loadError": "The document could not be loaded.",
+      "processing": "The document is still being processed.",
+      "openEmail": "Open the e-mail",
+      "preview": "Preview",
+      "noPreview": "The preview is available once processing has finished.",
+      "previewError": "The preview could not be displayed.",
+      "text": "Text",
+      "noText": "No text was found in this document.",
+      "textError": "The text could not be loaded.",
+      "page": "Page {{number}}",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "ocr": "text recognition",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out"
     }
   }
 }

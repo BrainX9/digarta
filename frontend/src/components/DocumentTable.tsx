@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import type { DocumentInfo } from "@/api/client";
 import { useDocuments } from "@/api/queries";
@@ -88,11 +89,12 @@ function DocumentRow({
     <>
       <tr className="border-b border-slate-100">
         <td className="max-w-xs py-3 pr-4 text-slate-900">
-          <span className="block truncate">
-            {document.filename ?? (
-              <span className="text-slate-500 italic">{t("documents.list.untitled")}</span>
-            )}
-          </span>
+          <Link
+            to={`/documents/${document.id}`}
+            className="block truncate text-blue-900 underline-offset-2 hover:underline"
+          >
+            {document.filename ?? <span className="italic">{t("documents.list.untitled")}</span>}
+          </Link>
           {document.parent_id && (
             <span className="block text-xs text-slate-600">{t("documents.list.fromEmail")}</span>
           )}

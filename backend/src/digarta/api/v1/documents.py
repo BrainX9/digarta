@@ -6,8 +6,9 @@ from typing import Annotated, Any, Final
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from digarta.auth.dependencies import (
     AppSettings,
@@ -21,9 +22,11 @@ from digarta.auth.principal import Principal, Scope
 from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion import attachments
 from digarta.ingestion.models import Document, DocumentState, UploadSource
+from digarta.ingestion.preview import PREVIEW_HEADERS, preview_path
 from digarta.ingestion.queries import MAX_PAGE_SIZE, get_document, list_documents
 from digarta.ingestion.throttle import UploadThrottledError
 from digarta.ingestion.upload import RejectReason, UploadRejectedError, receive_upload
+from digarta.processing.models import DocumentText, TextSource
 from digarta.storage.layout import FileKind, StorageLayout
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -284,3 +287,53 @@ async def import_email_attachment(
             ),
         )
     return DocumentInfo.of(child)
+
+
+@router.get(
+    "/{document_id}/preview",
+    response_class=FileResponse,
+    responses={
+        200: {"content": {"application/pdf": {}}, "description": "The PDF shown in the preview"},
+        404: {"description": "Unknown document"},
+        409: {"description": "No preview yet (still processing)"},
+    },
+)
+async def preview_document(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, settings: AppSettings
+) -> FileResponse:
+    """PDF for the in-app preview (PDF.js); owner only. Never the raw e-mail."""
+    try:
+        document = await get_document(db, principal, document_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    path = preview_path(StorageLayout(settings.data_dir), document)
+    if path is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no preview yet")
+    return FileResponse(path, media_type="application/pdf", headers=PREVIEW_HEADERS)
+
+
+class PageText(BaseModel):
+    page: int
+    source: TextSource
+    text: str
+
+
+@router.get(
+    "/{document_id}/texts",
+    response_model=list[PageText],
+    responses={404: {"description": "Unknown document"}},
+)
+async def document_texts(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> list[PageText]:
+    """Extracted text per page (empty until processing has finished); owner only."""
+    try:
+        await get_document(db, principal, document_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    rows = await db.scalars(
+        select(DocumentText)
+        .where(DocumentText.document_id == document_id)
+        .order_by(DocumentText.page)
+    )
+    return [PageText(page=r.page, source=TextSource(r.source), text=r.text) for r in rows]

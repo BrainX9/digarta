@@ -33,7 +33,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **FR-20** Local text extraction; existing text layers are reused per page, OCR (German and English) only where needed. Mixed PDFs are supported.
 - **FR-21** Original files remain unchanged; processing results are stored separately.
 - **FR-22** Extracted text is stored per page with its source (native/OCR).
-- **FR-23** Integrated document preview.
+- **FR-23** Integrated document preview. **(implemented 2026-12-02, #23)** Document page with a PDF.js preview (OCR version for PDFs, body PDF for e-mails) and the extracted text per page; owner only.
 
 ### AI suggestions
 - **FR-30** Per-document selection of an AI model from the models an admin has enabled.

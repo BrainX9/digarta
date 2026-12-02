@@ -2,3 +2,6 @@
 # of dependencies unless allowed here.
 minimumReleaseAge: 10080
 onlyBuiltDependencies: []
+# Node-only canvas backend of pdfjs-dist; the browser uses its own canvas (#23).
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"
