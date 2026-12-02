@@ -3,6 +3,7 @@
 from digarta.audit.models import AuditEvent
 from digarta.auth.models import ApiKey, LoginThrottle, Session
 from digarta.core.models import Base
+from digarta.documents.models import DocumentApproval, DocumentRevision
 from digarta.ingestion.models import Document, EmailAttachment, UploadThrottle
 from digarta.paperless.models import (
     PaperlessCheckThrottle,
@@ -18,6 +19,8 @@ __all__ = [
     "AuditEvent",
     "Base",
     "Document",
+    "DocumentApproval",
+    "DocumentRevision",
     "DocumentText",
     "EmailAttachment",
     "LoginThrottle",

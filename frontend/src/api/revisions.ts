@@ -1,0 +1,121 @@
+import { useQuery } from "@tanstack/react-query";
+
+import {
+  api,
+  type DocumentInfo,
+  type FieldErrorInfo,
+  type PaperlessMetadataView,
+  type RevisionContent,
+  type RevisionInfo,
+} from "./client";
+
+export const revisionsQueryKey = (documentId: string) =>
+  ["documents", documentId, "revisions"] as const;
+export const metadataQueryKey = (instanceId: string) =>
+  ["paperless", "metadata", instanceId] as const;
+
+/** Conflicts the backend reports for revisions and approvals (ADR-0003, #28). */
+export const REVISION_CONFLICTS = [
+  "wrong_state",
+  "revision_outdated",
+  "not_connected",
+  "metadata_unavailable",
+  "too_many_revisions",
+  "original_modified",
+  "metadata_changed",
+  "conflict",
+] as const;
+export type RevisionConflict = (typeof REVISION_CONFLICTS)[number];
+
+function isConflict(value: unknown): value is RevisionConflict {
+  return typeof value === "string" && (REVISION_CONFLICTS as readonly string[]).includes(value);
+}
+
+function problemOf(error: unknown): { detail: unknown; errors: FieldErrorInfo[] } {
+  const body = error as { detail?: unknown; errors?: FieldErrorInfo[] } | undefined;
+  return { detail: body?.detail, errors: Array.isArray(body?.errors) ? body.errors : [] };
+}
+
+export function useRevisions(documentId: string, revision: number) {
+  return useQuery({
+    queryKey: [...revisionsQueryKey(documentId), revision],
+    enabled: revision > 0,
+    queryFn: async (): Promise<RevisionInfo[]> => {
+      const { data, response } = await api.GET("/api/v1/documents/{document_id}/revisions", {
+        params: { path: { document_id: documentId } },
+      });
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export function usePaperlessMetadata(instanceId: string) {
+  return useQuery({
+    queryKey: metadataQueryKey(instanceId),
+    enabled: instanceId !== "",
+    queryFn: async (): Promise<PaperlessMetadataView> => {
+      const { data, response } = await api.GET(
+        "/api/v1/paperless/instances/{instance_id}/metadata",
+        { params: { path: { instance_id: instanceId } } },
+      );
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export type ChangeResult =
+  | { kind: "ok"; document: DocumentInfo; created: boolean }
+  | { kind: "invalid"; errors: FieldErrorInfo[] }
+  | { kind: "conflict"; reason: RevisionConflict; errors: FieldErrorInfo[] }
+  | { kind: "error" };
+
+function failure(status: number, error: unknown): ChangeResult {
+  const { detail, errors } = problemOf(error);
+  if (status === 422) return { kind: "invalid", errors };
+  if (status === 409 && isConflict(detail)) return { kind: "conflict", reason: detail, errors };
+  return { kind: "error" };
+}
+
+export async function saveRevision(
+  documentId: string,
+  baseRevision: number,
+  content: RevisionContent,
+): Promise<ChangeResult> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/documents/{document_id}/revisions", {
+      params: { path: { document_id: documentId } },
+      body: { base_revision: baseRevision, content },
+    });
+    if (data) return { kind: "ok", document: data.document, created: data.created };
+    return failure(response.status, error);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function approveRevision(documentId: string, revision: number): Promise<ChangeResult> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/documents/{document_id}/approval", {
+      params: { path: { document_id: documentId } },
+      body: { revision },
+    });
+    if (data) return { kind: "ok", document: data, created: false };
+    return failure(response.status, error);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export async function revokeApproval(documentId: string): Promise<ChangeResult> {
+  try {
+    const { data, error, response } = await api.DELETE("/api/v1/documents/{document_id}/approval", {
+      params: { path: { document_id: documentId } },
+    });
+    if (data) return { kind: "ok", document: data, created: false };
+    return failure(response.status, error);
+  } catch {
+    return { kind: "error" };
+  }
+}

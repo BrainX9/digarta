@@ -1,0 +1,185 @@
+"""Metadata revisions and approval of a document (ADR-0003, FR-42, FR-43, #28).
+
+Web session with CSRF only, owner only (foreign IDs answer 404). Field errors answer 422 with
+``{"detail": "invalid_metadata", "errors": [{"field": ..., "code": ...}]}``.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from digarta.api.v1.documents import DocumentInfo
+from digarta.auth.dependencies import AppSettings, CurrentPrincipal, DbSession, Now
+from digarta.auth.permissions import ObjectNotFoundError
+from digarta.documents import revisions
+from digarta.documents.metadata import FieldError, RevisionContent
+from digarta.documents.models import DocumentRevision, RevisionSource
+from digarta.storage.layout import StorageLayout
+
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+
+
+class FieldErrorInfo(BaseModel):
+    field: str = Field(description="e.g. title, tags[2], custom_fields[0].value")
+    code: str
+
+
+class MetadataProblem(BaseModel):
+    detail: str
+    errors: list[FieldErrorInfo] = []
+
+
+class SaveRevisionRequest(BaseModel):
+    base_revision: Annotated[int, Field(ge=0, description="The revision the user edited (0: none)")]
+    content: RevisionContent
+
+
+class RevisionInfo(BaseModel):
+    number: int
+    instance_id: uuid.UUID
+    source: RevisionSource
+    created_at: datetime
+    content: RevisionContent
+
+    @classmethod
+    def of(cls, revision: DocumentRevision) -> RevisionInfo:
+        return cls(
+            number=revision.number,
+            instance_id=revision.instance_id,
+            source=RevisionSource(revision.source),
+            created_at=revision.created_at,
+            content=RevisionContent.model_validate(revision.content),
+        )
+
+
+class SavedRevisionInfo(BaseModel):
+    document: DocumentInfo
+    revision: RevisionInfo
+    created: bool = Field(description="False if the content equals the current revision")
+
+
+class ApproveRequest(BaseModel):
+    revision: Annotated[int, Field(ge=1, description="The revision the user saw and approves")]
+
+
+def _problem(detail: str, errors: list[FieldError], code: int) -> JSONResponse:
+    body = MetadataProblem(
+        detail=detail, errors=[FieldErrorInfo(field=e.field, code=e.code) for e in errors]
+    )
+    return JSONResponse(status_code=code, content=body.model_dump())
+
+
+def _conflict(exc: revisions.RevisionError) -> JSONResponse:
+    return _problem(exc.reason, exc.errors, status.HTTP_409_CONFLICT)
+
+
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Unknown or foreign document"},
+    409: {"model": MetadataProblem, "description": "State or revision conflict"},
+}
+
+
+@router.get(
+    "/{document_id}/revisions",
+    response_model=list[RevisionInfo],
+    responses={404: _ERRORS[404]},
+)
+async def list_revisions(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> list[RevisionInfo]:
+    """All metadata revisions, newest first."""
+    try:
+        return [
+            RevisionInfo.of(r) for r in await revisions.list_revisions(db, principal, document_id)
+        ]
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+
+
+@router.post(
+    "/{document_id}/revisions",
+    response_model=SavedRevisionInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        **_ERRORS,
+        200: {"model": SavedRevisionInfo, "description": "Unchanged: the current revision"},
+        422: {"model": MetadataProblem, "description": "invalid_metadata with field errors"},
+    },
+)
+async def save_revision(
+    document_id: uuid.UUID,
+    body: SaveRevisionRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+) -> SavedRevisionInfo | JSONResponse:
+    try:
+        saved = await revisions.save_revision(
+            db, principal, document_id, body.content, base_revision=body.base_revision, now=now
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except revisions.InvalidMetadataError as exc:
+        return _problem("invalid_metadata", exc.errors, status.HTTP_422_UNPROCESSABLE_CONTENT)
+    except revisions.RevisionError as exc:
+        return _conflict(exc)
+    info = SavedRevisionInfo(
+        document=DocumentInfo.of(saved.document),
+        revision=RevisionInfo.of(saved.revision),
+        created=saved.created,
+    )
+    if not saved.created:
+        return JSONResponse(status_code=status.HTTP_200_OK, content=info.model_dump(mode="json"))
+    return info
+
+
+@router.post(
+    "/{document_id}/approval",
+    response_model=DocumentInfo,
+    responses=_ERRORS,
+)
+async def approve(
+    document_id: uuid.UUID,
+    body: ApproveRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> DocumentInfo | JSONResponse:
+    """Approve exactly this revision for the transfer; the file hash is checked and stored."""
+    try:
+        document = await revisions.approve(
+            db,
+            principal,
+            document_id,
+            body.revision,
+            now=now,
+            layout=StorageLayout(settings.data_dir),
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except revisions.RevisionError as exc:
+        return _conflict(exc)
+    return DocumentInfo.of(document)
+
+
+@router.delete(
+    "/{document_id}/approval",
+    response_model=DocumentInfo,
+    responses=_ERRORS,
+)
+async def revoke(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, now: Now
+) -> DocumentInfo | JSONResponse:
+    """Withdraw the approval; the document needs review again."""
+    try:
+        document = await revisions.revoke_approval(db, principal, document_id, now=now)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except revisions.RevisionError as exc:
+        return _conflict(exc)
+    return DocumentInfo.of(document)

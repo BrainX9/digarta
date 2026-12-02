@@ -146,6 +146,21 @@
         "title": "ApiKeyStatus",
         "type": "string"
       },
+      "ApproveRequest": {
+        "properties": {
+          "revision": {
+            "description": "The revision the user saw and approves",
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "ApproveRequest",
+        "type": "object"
+      },
       "AttachmentConflict": {
         "properties": {
           "detail": {
@@ -497,8 +512,51 @@
         "title": "CustomFieldItem",
         "type": "object"
       },
+      "CustomFieldValue": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Field",
+            "type": "integer"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "CustomFieldValue",
+        "type": "object"
+      },
       "DocumentInfo": {
         "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revision with a valid approval (export uses exactly this one)",
+            "title": "Approved Revision"
+          },
           "attempt": {
             "default": 0,
             "description": "Number of failures so far",
@@ -566,6 +624,12 @@
             "description": "POST .../retry would be accepted",
             "title": "Retryable",
             "type": "boolean"
+          },
+          "revision": {
+            "default": 0,
+            "description": "Number of the current metadata revision",
+            "title": "Revision",
+            "type": "integer"
           },
           "sha256": {
             "title": "Sha256",
@@ -685,6 +749,25 @@
         "title": "ErrorCode",
         "type": "string"
       },
+      "FieldErrorInfo": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "description": "e.g. title, tags[2], custom_fields[0].value",
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code"
+        ],
+        "title": "FieldErrorInfo",
+        "type": "object"
+      },
       "FileKind": {
         "description": "Accepted original formats; the value is the file extension.",
         "enum": [
@@ -747,6 +830,7 @@
         "title": "InstanceMeta",
         "type": "object"
       },
+      "JsonValue": {},
       "LoginRequest": {
         "properties": {
           "password": {
@@ -795,6 +879,27 @@
           "custom_fields"
         ],
         "title": "MetadataCounts",
+        "type": "object"
+      },
+      "MetadataProblem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorInfo"
+            },
+            "title": "Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "MetadataProblem",
         "type": "object"
       },
       "MetadataStatus": {
@@ -962,6 +1067,142 @@
         "title": "RetryConflict",
         "type": "object"
       },
+      "RevisionContent": {
+        "additionalProperties": false,
+        "description": "What the user wants Paperless-ngx to store; validated again before every use.",
+        "properties": {
+          "archive_serial_number": {
+            "anyOf": [
+              {
+                "maximum": 4294967295.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Serial Number"
+          },
+          "correspondent": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "custom_fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValue"
+            },
+            "maxItems": 50,
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "title"
+        ],
+        "title": "RevisionContent",
+        "type": "object"
+      },
+      "RevisionInfo": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/RevisionContent"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RevisionSource"
+          }
+        },
+        "required": [
+          "number",
+          "instance_id",
+          "source",
+          "created_at",
+          "content"
+        ],
+        "title": "RevisionInfo",
+        "type": "object"
+      },
+      "RevisionSource": {
+        "enum": [
+          "manual",
+          "ai",
+          "chat"
+        ],
+        "title": "RevisionSource",
+        "type": "string"
+      },
       "Role": {
         "enum": [
           "user",
@@ -986,6 +1227,47 @@
           "token"
         ],
         "title": "SaveConnectionRequest",
+        "type": "object"
+      },
+      "SaveRevisionRequest": {
+        "properties": {
+          "base_revision": {
+            "description": "The revision the user edited (0: none)",
+            "minimum": 0.0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "content": {
+            "$ref": "#/components/schemas/RevisionContent"
+          }
+        },
+        "required": [
+          "base_revision",
+          "content"
+        ],
+        "title": "SaveRevisionRequest",
+        "type": "object"
+      },
+      "SavedRevisionInfo": {
+        "properties": {
+          "created": {
+            "description": "False if the content equals the current revision",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentInfo"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/RevisionInfo"
+          }
+        },
+        "required": [
+          "document",
+          "revision",
+          "created"
+        ],
+        "title": "SavedRevisionInfo",
         "type": "object"
       },
       "Scope": {
@@ -1765,6 +2047,128 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/approval": {
+      "delete": {
+        "description": "Withdraw the approval; the document needs review again.",
+        "operationId": "revoke_api_v1_documents__document_id__approval_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "State or revision conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Approve exactly this revision for the transfer; the file hash is checked and stored.",
+        "operationId": "approve_api_v1_documents__document_id__approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "State or revision conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/attachments": {
       "get": {
         "operationId": "list_email_attachments_api_v1_documents__document_id__attachments_get",
@@ -1984,6 +2388,131 @@
           }
         },
         "summary": "Retry Failed Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/revisions": {
+      "get": {
+        "description": "All metadata revisions, newest first.",
+        "operationId": "list_revisions_api_v1_documents__document_id__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionInfo"
+                  },
+                  "title": "Response List Revisions Api V1 Documents  Document Id  Revisions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Revisions",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "save_revision_api_v1_documents__document_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRevisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRevisionInfo"
+                }
+              }
+            },
+            "description": "Unchanged: the current revision"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRevisionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "State or revision conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "invalid_metadata with field errors"
+          }
+        },
+        "summary": "Save Revision",
         "tags": [
           "documents"
         ]

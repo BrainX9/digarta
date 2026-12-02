@@ -14,6 +14,10 @@ export type PaperlessOverview = components["schemas"]["PaperlessOverview"];
 export type UserInstanceInfo = components["schemas"]["UserInstanceInfo"];
 export type ConnectionInfo = components["schemas"]["ConnectionInfo"];
 export type AdminInstanceInfo = components["schemas"]["AdminInstanceInfo"];
+export type PaperlessMetadataView = components["schemas"]["PaperlessMetadataView"];
+export type RevisionInfo = components["schemas"]["RevisionInfo"];
+export type RevisionContent = components["schemas"]["RevisionContent"];
+export type FieldErrorInfo = components["schemas"]["FieldErrorInfo"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 

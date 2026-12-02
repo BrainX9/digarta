@@ -180,6 +180,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Approve exactly this revision for the transfer; the file hash is checked and stored.
+         */
+        post: operations["approve_api_v1_documents__document_id__approval_post"];
+        /**
+         * Revoke
+         * @description Withdraw the approval; the document needs review again.
+         */
+        delete: operations["revoke_api_v1_documents__document_id__approval_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/attachments": {
         parameters: {
             query?: never;
@@ -251,6 +275,27 @@ export interface paths {
          * @description Retry the failed stage: the document returns to its entry state (ADR-0003).
          */
         post: operations["retry_failed_document_api_v1_documents__document_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Revisions
+         * @description All metadata revisions, newest first.
+         */
+        get: operations["list_revisions_api_v1_documents__document_id__revisions_get"];
+        put?: never;
+        /** Save Revision */
+        post: operations["save_revision_api_v1_documents__document_id__revisions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -499,6 +544,14 @@ export interface components {
          * @enum {string}
          */
         ApiKeyStatus: "active" | "expired" | "revoked";
+        /** ApproveRequest */
+        ApproveRequest: {
+            /**
+             * Revision
+             * @description The revision the user saw and approves
+             */
+            revision: number;
+        };
         /** AttachmentConflict */
         AttachmentConflict: {
             /** Detail */
@@ -622,8 +675,21 @@ export interface components {
             /** Select Options */
             select_options: components["schemas"]["SelectOption"][];
         };
+        /** CustomFieldValue */
+        CustomFieldValue: {
+            /** Field */
+            field: number;
+            value?: components["schemas"]["JsonValue"];
+        };
         /** DocumentInfo */
         DocumentInfo: {
+            /** Approved At */
+            approved_at?: string | null;
+            /**
+             * Approved Revision
+             * @description Revision with a valid approval (export uses exactly this one)
+             */
+            approved_revision?: number | null;
             /**
              * Attempt
              * @description Number of failures so far
@@ -653,6 +719,12 @@ export interface components {
              * @default false
              */
             retryable: boolean;
+            /**
+             * Revision
+             * @description Number of the current metadata revision
+             * @default 0
+             */
+            revision: number;
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
@@ -697,6 +769,16 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex";
+        /** FieldErrorInfo */
+        FieldErrorInfo: {
+            /** Code */
+            code: string;
+            /**
+             * Field
+             * @description e.g. title, tags[2], custom_fields[0].value
+             */
+            field: string;
+        };
         /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.
@@ -725,6 +807,7 @@ export interface components {
             /** Version */
             version: string;
         };
+        JsonValue: unknown;
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -742,6 +825,16 @@ export interface components {
             document_types: number;
             /** Tags */
             tags: number;
+        };
+        /** MetadataProblem */
+        MetadataProblem: {
+            /** Detail */
+            detail: string;
+            /**
+             * Errors
+             * @default []
+             */
+            errors: components["schemas"]["FieldErrorInfo"][];
         };
         /** MetadataStatus */
         MetadataStatus: {
@@ -808,6 +901,59 @@ export interface components {
             detail: string;
         };
         /**
+         * RevisionContent
+         * @description What the user wants Paperless-ngx to store; validated again before every use.
+         */
+        RevisionContent: {
+            /** Archive Serial Number */
+            archive_serial_number?: number | null;
+            /** Correspondent */
+            correspondent?: number | null;
+            /** Created */
+            created?: string | null;
+            /**
+             * Custom Fields
+             * @default []
+             */
+            custom_fields: components["schemas"]["CustomFieldValue"][];
+            /** Document Type */
+            document_type?: number | null;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: number[];
+            /** Title */
+            title: string;
+        };
+        /** RevisionInfo */
+        RevisionInfo: {
+            content: components["schemas"]["RevisionContent"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Number */
+            number: number;
+            source: components["schemas"]["RevisionSource"];
+        };
+        /**
+         * RevisionSource
+         * @enum {string}
+         */
+        RevisionSource: "manual" | "ai" | "chat";
+        /**
          * Role
          * @enum {string}
          */
@@ -820,6 +966,25 @@ export interface components {
              * @description Paperless-ngx API token of your own Paperless user. Never returned.
              */
             token: string;
+        };
+        /** SaveRevisionRequest */
+        SaveRevisionRequest: {
+            /**
+             * Base Revision
+             * @description The revision the user edited (0: none)
+             */
+            base_revision: number;
+            content: components["schemas"]["RevisionContent"];
+        };
+        /** SavedRevisionInfo */
+        SavedRevisionInfo: {
+            /**
+             * Created
+             * @description False if the content equals the current revision
+             */
+            created: boolean;
+            document: components["schemas"]["DocumentInfo"];
+            revision: components["schemas"]["RevisionInfo"];
         };
         /**
          * Scope
@@ -1389,6 +1554,104 @@ export interface operations {
             };
         };
     };
+    approve_api_v1_documents__document_id__approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_v1_documents__document_id__approval_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_email_attachments_api_v1_documents__document_id__attachments_get: {
         parameters: {
             query?: never;
@@ -1571,6 +1834,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_revisions_api_v1_documents__document_id__revisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionInfo"][];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_revision_api_v1_documents__document_id__revisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Unchanged: the current revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRevisionInfo"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRevisionInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description invalid_metadata with field errors */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
             };
         };
     };

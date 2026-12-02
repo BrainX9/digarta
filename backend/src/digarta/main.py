@@ -12,6 +12,7 @@ from digarta.api.v1 import auth as auth_api
 from digarta.api.v1 import documents as documents_api
 from digarta.api.v1 import meta as meta_api
 from digarta.api.v1 import paperless as paperless_api
+from digarta.api.v1 import revisions as revisions_api
 from digarta.core.config import Settings, get_settings
 from digarta.core.db import create_engine, create_session_factory
 from digarta.core.logging import RequestLoggingMiddleware, configure_logging
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_api.router)
     app.include_router(api_keys_api.router)
     app.include_router(documents_api.router)
+    app.include_router(revisions_api.router)
     app.include_router(meta_api.router)
     app.include_router(paperless_api.router)
     app.include_router(paperless_api.admin_router)

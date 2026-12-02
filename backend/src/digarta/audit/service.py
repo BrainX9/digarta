@@ -31,6 +31,7 @@ ALLOWED_DETAIL_KEYS: Final = frozenset(
         "model",
         "provider",
         "reason",
+        "revision",
         "role",
         "scope",
         "size_bytes",
