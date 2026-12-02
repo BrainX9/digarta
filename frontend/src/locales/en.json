@@ -236,7 +236,8 @@
       "connected": "Connected as {{username}} (Paperless-ngx {{version}}).",
       "failed": "Last check failed: {{reason}}",
       "unchecked": "Not checked yet.",
-      "checkedAt": "Last checked: {{checked}}"
+      "checkedAt": "Last checked: {{checked}}",
+      "connectedNoName": "Connected (Paperless-ngx {{version}})."
     },
     "token": "Your API token",
     "replaceToken": "Replace API token",
@@ -263,7 +264,8 @@
       "invalid_response": "The answer did not look like Paperless-ngx. Check the address of the instance.",
       "token_unreadable": "The stored token can no longer be decrypted (the server key changed). Please enter the token again.",
       "encryption_unavailable": "The server has no encryption key, so tokens cannot be stored.",
-      "unknown": "Something went wrong. Please try again."
+      "unknown": "Something went wrong. Please try again.",
+      "refresh_failed": "Updating failed unexpectedly. It will be tried again later."
     },
     "admin": {
       "title": "Manage instances",
@@ -286,6 +288,15 @@
         "invalid_url": "Please enter a full address with http:// or https://, without user name, query or fragment.",
         "error": "The instance could not be saved."
       }
+    },
+    "metadata": {
+      "title": "Metadata from Paperless-ngx",
+      "counts": "{{correspondents}} correspondents, {{documentTypes}} document types, {{tags}} tags, {{customFields}} custom fields.",
+      "asOf": "As of {{refreshed}}.",
+      "none": "Not loaded yet.",
+      "refreshing": "Loading metadata from Paperless-ngx…",
+      "failed": "Last update failed: {{reason}}",
+      "refresh": "Update now"
     }
   }
 }

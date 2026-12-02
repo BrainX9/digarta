@@ -19,6 +19,7 @@ export const CONNECTION_ERRORS = [
   "invalid_response",
   "token_unreadable",
   "encryption_unavailable",
+  "refresh_failed",
 ] as const;
 export type ConnectionError = (typeof CONNECTION_ERRORS)[number];
 
@@ -35,9 +36,16 @@ function retryAfter(response: Response): number {
   return Number.isFinite(seconds) ? seconds : 0;
 }
 
+/** While a metadata refresh is waiting or running, the overview refreshes itself. */
+export const METADATA_POLL_MS = 3000;
+
 export function usePaperless() {
   return useQuery({
     queryKey: paperlessQueryKey,
+    refetchInterval: (query) =>
+      query.state.data?.instances.some((i) => i.connection?.metadata.refreshing)
+        ? METADATA_POLL_MS
+        : false,
     queryFn: async (): Promise<PaperlessOverview> => {
       const { data, response } = await api.GET("/api/v1/paperless/instances");
       if (!data) throw new Error(`unexpected status ${String(response.status)}`);
@@ -77,6 +85,30 @@ export async function checkConnection(instanceId: string): Promise<ConnectionRes
       { params: { path: { instance_id: instanceId } } },
     );
     if (data) return { kind: "ok", connection: data };
+    if (response.status === 429) {
+      return { kind: "throttled", retryAfterSeconds: retryAfter(response) };
+    }
+    const detail = detailOf(error);
+    return isConnectionError(detail) ? { kind: "failed", code: detail } : { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type RefreshResult =
+  | { kind: "ok" }
+  | { kind: "throttled"; retryAfterSeconds: number }
+  | { kind: "failed"; code: ConnectionError }
+  | { kind: "error" };
+
+/** Asks the worker to fetch the metadata again; the overview shows the progress. */
+export async function refreshMetadata(instanceId: string): Promise<RefreshResult> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/v1/paperless/instances/{instance_id}/metadata/refresh",
+      { params: { path: { instance_id: instanceId } } },
+    );
+    if (data) return { kind: "ok" };
     if (response.status === 429) {
       return { kind: "throttled", retryAfterSeconds: retryAfter(response) };
     }

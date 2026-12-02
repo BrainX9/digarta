@@ -352,6 +352,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/paperless/instances/{instance_id}/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metadata */
+        get: operations["metadata_api_v1_paperless_instances__instance_id__metadata_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/paperless/instances/{instance_id}/metadata/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Metadata
+         * @description Fetch the metadata again in the background; poll the overview for the result.
+         */
+        post: operations["refresh_metadata_api_v1_paperless_instances__instance_id__metadata_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -496,6 +533,7 @@ export interface components {
              * @description Error code of the last check, null if it worked
              */
             last_error: string | null;
+            metadata: components["schemas"]["MetadataStatus"];
             /** Paperless Username */
             paperless_username: string | null;
             /** Paperless Version */
@@ -572,6 +610,17 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Username */
             username: string;
+        };
+        /** CustomFieldItem */
+        CustomFieldItem: {
+            /** Data Type */
+            data_type: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Select Options */
+            select_options: components["schemas"]["SelectOption"][];
         };
         /** DocumentInfo */
         DocumentInfo: {
@@ -683,6 +732,43 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** MetadataCounts */
+        MetadataCounts: {
+            /** Correspondents */
+            correspondents: number;
+            /** Custom Fields */
+            custom_fields: number;
+            /** Document Types */
+            document_types: number;
+            /** Tags */
+            tags: number;
+        };
+        /** MetadataStatus */
+        MetadataStatus: {
+            counts: components["schemas"]["MetadataCounts"];
+            /**
+             * Error
+             * @description Error code of the last refresh, null if it worked
+             */
+            error: string | null;
+            /**
+             * Refreshed At
+             * @description Last successful refresh
+             */
+            refreshed_at: string | null;
+            /**
+             * Refreshing
+             * @description A refresh is waiting or running
+             */
+            refreshing: boolean;
+        };
+        /** NamedItem */
+        NamedItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** PageText */
         PageText: {
             /** Page */
@@ -690,6 +776,21 @@ export interface components {
             source: components["schemas"]["TextSource"];
             /** Text */
             text: string;
+        };
+        /**
+         * PaperlessMetadataView
+         * @description What the user's token may see in Paperless-ngx, as of ``status.refreshed_at``.
+         */
+        PaperlessMetadataView: {
+            /** Correspondents */
+            correspondents: components["schemas"]["NamedItem"][];
+            /** Custom Fields */
+            custom_fields: components["schemas"]["CustomFieldItem"][];
+            /** Document Types */
+            document_types: components["schemas"]["NamedItem"][];
+            status: components["schemas"]["MetadataStatus"];
+            /** Tags */
+            tags: components["schemas"]["TagItem"][];
         };
         /** PaperlessOverview */
         PaperlessOverview: {
@@ -726,12 +827,32 @@ export interface components {
          * @enum {string}
          */
         Scope: "upload";
+        /** SelectOption */
+        SelectOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /**
          * Stage
          * @description Processing stage a failure belongs to; a retry re-enters this stage.
          * @enum {string}
          */
         Stage: "ocr" | "ai" | "export";
+        /** TagItem */
+        TagItem: {
+            /** Color */
+            color: string | null;
+            /** Id */
+            id: number;
+            /** Is Inbox Tag */
+            is_inbox_tag: boolean;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: number | null;
+        };
         /**
          * TextSource
          * @enum {string}
@@ -1648,6 +1769,96 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionInfo"];
+                };
+            };
+            /** @description Unknown instance or no connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many checks */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable: the server has no key file */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    metadata_api_v1_paperless_instances__instance_id__metadata_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperlessMetadataView"];
+                };
+            };
+            /** @description No connection to this instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_metadata_api_v1_paperless_instances__instance_id__metadata_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

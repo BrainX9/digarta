@@ -12,6 +12,7 @@ import {
   deleteInstance,
   isConnectionError,
   paperlessQueryKey,
+  refreshMetadata,
   saveConnection,
   updateInstance,
   useAdminInstances,
@@ -106,17 +107,103 @@ function ConnectionStatus({ connection }: { connection: ConnectionInfo | null })
             reason: errorText(t, connection.last_error),
           })}
         </p>
-      ) : connection.paperless_username ? (
+      ) : connection.checked_at ? (
         <p className="text-green-800">
-          {t("paperless.status.connected", {
-            username: connection.paperless_username,
-            version: connection.paperless_version ?? "?",
-          })}
+          {connection.paperless_username
+            ? t("paperless.status.connected", {
+                username: connection.paperless_username,
+                version: connection.paperless_version ?? "?",
+              })
+            : t("paperless.status.connectedNoName", {
+                version: connection.paperless_version ?? "?",
+              })}
         </p>
       ) : (
         <p className="text-slate-700">{t("paperless.status.unchecked")}</p>
       )}
       {checked && <p className="text-slate-600">{t("paperless.status.checkedAt", { checked })}</p>}
+    </div>
+  );
+}
+
+function MetadataSummary({
+  instanceId,
+  connection,
+  canRefresh,
+}: {
+  instanceId: string;
+  connection: ConnectionInfo;
+  canRefresh: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const { metadata } = connection;
+  const refreshed = metadata.refreshed_at
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(
+        new Date(metadata.refreshed_at),
+      )
+    : null;
+
+  async function onRefresh() {
+    setBusy(true);
+    const result = await refreshMetadata(instanceId);
+    setBusy(false);
+    if (result.kind === "ok") {
+      setMessage(null);
+    } else if (result.kind === "throttled") {
+      setMessage({
+        tone: "error",
+        text: t("paperless.throttled", {
+          minutes: Math.max(1, Math.ceil(result.retryAfterSeconds / 60)),
+        }),
+      });
+    } else {
+      setMessage({
+        tone: "error",
+        text: result.kind === "failed" ? errorText(t, result.code) : t("paperless.errors.unknown"),
+      });
+    }
+    await queryClient.invalidateQueries({ queryKey: paperlessQueryKey });
+  }
+
+  return (
+    <div className="mt-4 rounded-md bg-slate-50 p-3 text-sm">
+      <p className="font-medium text-slate-900">{t("paperless.metadata.title")}</p>
+      {refreshed ? (
+        <p className="text-slate-700">
+          {t("paperless.metadata.counts", {
+            correspondents: metadata.counts.correspondents,
+            documentTypes: metadata.counts.document_types,
+            tags: metadata.counts.tags,
+            customFields: metadata.counts.custom_fields,
+          })}{" "}
+          {t("paperless.metadata.asOf", { refreshed })}
+        </p>
+      ) : (
+        !metadata.refreshing && <p className="text-slate-700">{t("paperless.metadata.none")}</p>
+      )}
+      {metadata.refreshing && (
+        <p role="status" className="text-slate-700">
+          {t("paperless.metadata.refreshing")}
+        </p>
+      )}
+      {metadata.error && !metadata.refreshing && (
+        <p className="text-red-800">
+          {t("paperless.metadata.failed", { reason: errorText(t, metadata.error) })}
+        </p>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-2"
+        disabled={busy || metadata.refreshing || !canRefresh}
+        onClick={() => void onRefresh()}
+      >
+        {t("paperless.metadata.refresh")}
+      </Button>
+      <MessageLine message={message} />
     </div>
   );
 }
@@ -206,6 +293,13 @@ function InstanceConnection({
       <div className="mt-4">
         <ConnectionStatus connection={instance.connection} />
       </div>
+      {instance.connection && (
+        <MetadataSummary
+          instanceId={instance.id}
+          connection={instance.connection}
+          canRefresh={canSave}
+        />
+      )}
       <form
         className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(e) => void onSave(e)}

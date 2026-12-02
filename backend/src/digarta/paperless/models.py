@@ -3,7 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, LargeBinary, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
@@ -45,9 +54,42 @@ class PaperlessConnection(UUIDPrimaryKey, Timestamps, Base):
     paperless_version: Mapped[str | None] = mapped_column(String(32))
     checked_at: Mapped[datetime | None]
     last_error: Mapped[str | None] = mapped_column(String(32))
+    # Metadata cache (#27): requested, last attempt finished, last success, error of the last
+    # attempt. A refresh is pending while requested_at is later than attempted_at.
+    metadata_requested_at: Mapped[datetime | None]
+    metadata_attempted_at: Mapped[datetime | None]
+    metadata_refreshed_at: Mapped[datetime | None]
+    metadata_error: Mapped[str | None] = mapped_column(String(32))
 
 
 class PaperlessCheckThrottle(ThrottleRow, Base):
     """Token checks per user in a fixed window, so tokens cannot be guessed through DIGARTA."""
 
     __tablename__ = "paperless_check_throttle"
+
+
+class PaperlessMetadata(Base):
+    """One correspondent, document type, tag or custom field as seen by one connection (#27).
+
+    ``details`` holds only validated fields: color, inbox flag and parent for tags; data type
+    and select options for custom fields.
+    """
+
+    __tablename__ = "paperless_metadata"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "kind", "paperless_id"),
+        CheckConstraint(
+            "kind IN ('correspondent', 'document_type', 'tag', 'custom_field')",
+            name="kind_valid",
+        ),
+        CheckConstraint("paperless_id > 0", name="paperless_id_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paperless_connections.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(16))
+    paperless_id: Mapped[int] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(128))
+    details: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)

@@ -79,6 +79,7 @@ All settings are environment variables with the prefix `DIGARTA_` (see `src/diga
 | `DIGARTA_OUTBOUND_TIMEOUT_SECONDS` | `15` | Overall deadline of one outbound request (connecting takes at most 5 s) |
 | `DIGARTA_PAPERLESS_CHECK_RATE_LIMIT` | `10` | Paperless-ngx token checks (save or check) per user and window |
 | `DIGARTA_PAPERLESS_CHECK_RATE_WINDOW_MINUTES` | `10` | Window for the token check limit |
+| `DIGARTA_PAPERLESS_METADATA_MAX_AGE_MINUTES` | `360` | Metadata caches older than this are refreshed by the worker (15 to 10080) |
 | `DIGARTA_LISTEN_HOST` / `DIGARTA_LISTEN_PORT` | `0.0.0.0` / `8000` | Bind address of `digarta serve` inside the container |
 | `DIGARTA_AUTO_MIGRATE` | `true` | `digarta serve` applies migrations before starting |
 | `DIGARTA_WORKER_CONCURRENCY` | `2` | Parallel jobs for the `ai`, `export` and `maintenance` queues (OCR always runs one at a time) |
@@ -121,8 +122,11 @@ Admins manage instances, and every user stores their own API token per instance 
 
 - `GET/POST /api/v1/admin/paperless-instances`, `PATCH/DELETE /api/v1/admin/paperless-instances/{id}` (admins only): name and base URL. Create and update responses carry `target_status`: `ok`, or why DIGARTA cannot contact the URL yet (`target_blocked`, `https_required`, `unresolvable`); the instance is saved either way. A new URL resets the last check of every connection; deleting an instance removes all connections to it. 409 `name_taken`, 422 `invalid_url`.
 - `GET /api/v1/paperless/instances`: all instances with the user's own connection (Paperless user name, version, last check and error code) and `encryption_available`.
-- `PUT /api/v1/paperless/instances/{id}/connection` with `{"token": "…"}`: checks the token with `GET /api/ui_settings/` and stores it encrypted only if the check works. 409 `token_rejected`, `unsupported_version`, `target_blocked`, `https_required` or `invalid_url`; 502 `unresolvable`, `unreachable`, `timeout`, `tls_error` or `invalid_response`; 503 `encryption_unavailable`; 429 with `Retry-After`.
+- `PUT /api/v1/paperless/instances/{id}/connection` with `{"token": "…"}`: checks the token with `GET /api/profile/` (validity, version) and stores it encrypted only if the check works. The Paperless user name comes from `GET /api/ui_settings/` and stays empty if the user lacks the "view UI settings" permission. 409 `token_rejected`, `unsupported_version`, `target_blocked`, `https_required` or `invalid_url`; 502 `unresolvable`, `unreachable`, `timeout`, `tls_error` or `invalid_response`; 503 `encryption_unavailable`; 429 with `Retry-After`.
 - `POST …/connection/check` checks the stored token again and records the result in `last_error` (200 either way; `token_unreadable` if the key changed). `DELETE …/connection` removes it.
+
+- `GET /api/v1/paperless/instances/{id}/metadata`: the user's cached correspondents, document types, tags (color, inbox flag, parent) and custom fields (data type, select options), sorted by name, with the cache status. Connection responses carry `metadata` with `refreshed_at`, `error`, `refreshing` and counts.
+- `POST …/metadata/refresh` (202) enqueues a refresh; it counts against the token check limit (429) and needs the key file (503).
 
 The token never appears in a response, log or audit event. Outbound requests go through `digarta.outbound`: the target is checked after DNS resolution, the request is sent to the checked address with the original Host header and TLS name, redirects are not followed, proxy variables are ignored, and responses are limited in size.
 
@@ -167,6 +171,7 @@ Periodic maintenance tasks (`src/digarta/jobs/maintenance.py`):
 
 | Task | Schedule | Purpose |
 |---|---|---|
+| `refresh_stale_paperless_metadata` | every 15 min | enqueue `refresh_paperless_metadata` (queue `export`) for caches older than `DIGARTA_PAPERLESS_METADATA_MAX_AGE_MINUTES`; no retries, the next run tries again |
 | `cleanup_auth_state` | every 15 min | delete expired sessions and stale login, upload and token check throttling rows (5 attempts, backoff 2/4/8/16 s, 60 s timeout) |
 | `recover_stalled_jobs` | every 5 min | re-queue jobs of workers that died without a heartbeat for 60 s (basis of the reconciler) |
 | `remove_old_jobs` | daily 03:17 | delete finished jobs older than `DIGARTA_JOB_RETENTION_DAYS` |

@@ -7,6 +7,7 @@ error texts from Paperless-ngx are never passed on.
 import json
 import re
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
@@ -28,6 +29,8 @@ _MAX_USERNAME_LENGTH: Final = 150
 class PaperlessErrorCode(StrEnum):
     TOKEN_REJECTED = "token_rejected"  # noqa: S105  # nosec B105 - an error code
     UNSUPPORTED_VERSION = "unsupported_version"
+    # 403: the token is valid, but its user may not read this endpoint.
+    PERMISSION_DENIED = "permission_denied"
 
 
 class PaperlessError(Exception):
@@ -40,7 +43,7 @@ class PaperlessError(Exception):
 
 @dataclass(frozen=True)
 class ProfileCheck:
-    username: str
+    username: str | None
     version: str
 
 
@@ -53,45 +56,78 @@ def parse_version(value: str) -> tuple[int, int] | None:
     return (int(match[1]), int(match[2])) if match else None
 
 
-def _clean_text(value: str, max_length: int) -> str:
+def clean_text(value: str, max_length: int) -> str:
+    """Remove control and format characters, trim, and cut to ``max_length``."""
     printable = "".join(c for c in value if unicodedata.category(c)[0] != "C")
     return printable.strip()[:max_length]
 
 
-async def check_token(client: OutboundClient, base_url: str, token: str) -> ProfileCheck:
-    """Identify the token's user; raise ``PaperlessError`` if the token cannot be used.
+async def get_json(
+    client: OutboundClient,
+    base_url: str,
+    path: str,
+    token: str,
+    params: Mapping[str, str | int] | None = None,
+) -> tuple[object, str]:
+    """GET an API path; return the parsed body and the ``X-Version`` header.
 
-    ``/api/ui_settings/`` names the user (``user.username``). ``/api/profile/`` does not, and
-    it returns the token itself, so it is not used.
+    Raises ``PaperlessError`` with a code for every unusable answer.
     """
     try:
         response = await client.request(
             "GET",
-            api_url(base_url, "ui_settings/"),
+            api_url(base_url, path),
             headers={"Authorization": f"Token {token}", "Accept": ACCEPT},
+            params=params,
         )
     except OutboundError as exc:
         raise PaperlessError(exc.code.value) from None
-    if response.status_code in {401, 403}:
+    if response.status_code == 401:
         raise PaperlessError(PaperlessErrorCode.TOKEN_REJECTED)
+    if response.status_code == 403:
+        raise PaperlessError(PaperlessErrorCode.PERMISSION_DENIED)
     if response.status_code == 406:  # the requested API version is not supported
         raise PaperlessError(PaperlessErrorCode.UNSUPPORTED_VERSION)
     if response.status_code != 200:
         raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
-    raw_version = response.headers.get("x-version", "")
+    try:
+        body: object = json.loads(response.body)
+    except ValueError:
+        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE) from None
+    return body, response.headers.get("x-version", "")
+
+
+async def check_token(client: OutboundClient, base_url: str, token: str) -> ProfileCheck:
+    """Check that the token works and the version is supported; find the user name if allowed.
+
+    ``/api/profile/`` answers for every signed-in Paperless user, so it decides whether the
+    token is valid and supplies the version; nothing from its body is used (it repeats the
+    token). The user name comes from ``/api/ui_settings/``, which needs the "view UI settings"
+    permission; without it the name stays unknown.
+    """
+    try:
+        _, raw_version = await get_json(client, base_url, "profile/", token)
+    except PaperlessError as exc:
+        if exc.code == PaperlessErrorCode.PERMISSION_DENIED:
+            raise PaperlessError(PaperlessErrorCode.TOKEN_REJECTED) from None
+        raise
     version = parse_version(raw_version)
     if version is None:
         raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
     if version < MINIMUM_VERSION:
         raise PaperlessError(PaperlessErrorCode.UNSUPPORTED_VERSION)
     try:
-        profile = json.loads(response.body)
-    except ValueError:
-        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE) from None
-    user = profile.get("user") if isinstance(profile, dict) else None
+        settings, _ = await get_json(client, base_url, "ui_settings/", token)
+    except PaperlessError as exc:
+        if exc.code != PaperlessErrorCode.PERMISSION_DENIED:
+            raise
+        settings = None
+    return ProfileCheck(username=_username(settings), version=raw_version.strip()[:32])
+
+
+def _username(ui_settings: object) -> str | None:
+    user = ui_settings.get("user") if isinstance(ui_settings, dict) else None
     username = user.get("username") if isinstance(user, dict) else None
-    if not isinstance(username, str) or not _clean_text(username, _MAX_USERNAME_LENGTH):
-        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
-    return ProfileCheck(
-        username=_clean_text(username, _MAX_USERNAME_LENGTH), version=raw_version.strip()[:32]
-    )
+    if not isinstance(username, str):
+        return None
+    return clean_text(username, _MAX_USERNAME_LENGTH) or None

@@ -35,5 +35,9 @@ def _pool_factory(**kwargs: Any) -> AsyncConnectionPool:
 
 app = procrastinate.App(
     connector=procrastinate.PsycopgConnector(pool_factory=_pool_factory),
-    import_paths=["digarta.jobs.maintenance", "digarta.documents.tasks"],
+    import_paths=[
+        "digarta.jobs.maintenance",
+        "digarta.documents.tasks",
+        "digarta.paperless.tasks",
+    ],
 )

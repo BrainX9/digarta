@@ -1,4 +1,4 @@
-"""Token check against the Paperless-ngx profile endpoint (#26)."""
+"""Token check against Paperless-ngx (#26, #27): validity from /api/profile/, name if allowed."""
 
 import json
 from collections.abc import Sequence
@@ -22,12 +22,16 @@ async def _resolve(host: str, port: int) -> Sequence[str]:
 
 
 def _client(
-    response: httpx2.Response, requests: list[httpx2.Request] | None = None
+    profile: httpx2.Response,
+    ui_settings: httpx2.Response | None = None,
+    requests: list[httpx2.Request] | None = None,
 ) -> OutboundClient:
     def handler(request: httpx2.Request) -> httpx2.Response:
         if requests is not None:
             requests.append(request)
-        return response
+        if request.url.path.endswith("/profile/"):
+            return profile
+        return ui_settings if ui_settings is not None else _settings()
 
     return OutboundClient(
         allowlist=Allowlist.parse(["paperless"]),
@@ -37,53 +41,73 @@ def _client(
     )
 
 
-def _profile(
-    username: object = "alice", version: str | None = "3.5.1", status: int = 200
-) -> httpx2.Response:
+def _profile(version: str | None = "3.5.1", status: int = 200) -> httpx2.Response:
     headers = {"X-Version": version} if version is not None else {}
+    # Paperless-ngx repeats the token in the profile; DIGARTA must not use the body.
+    return httpx2.Response(
+        status, headers=headers, content=json.dumps({"email": "x", "auth_token": "t0k"})
+    )
+
+
+def _settings(username: object = "alice", status: int = 200) -> httpx2.Response:
     return httpx2.Response(
         status,
-        headers=headers,
+        headers={"X-Version": "3.5.1"},
         content=json.dumps({"user": {"id": 2, "username": username}, "settings": {}}),
     )
 
 
 async def test_valid_token() -> None:
     requests: list[httpx2.Request] = []
-    result = await check_token(_client(_profile(), requests), "http://paperless:8000/base", "t0k")
+    result = await check_token(
+        _client(_profile(), requests=requests), "http://paperless:8000/base", "t0k"
+    )
     assert (result.username, result.version) == ("alice", "3.5.1")
-    assert requests[0].url.path == "/base/api/ui_settings/"
-    assert requests[0].headers["authorization"] == "Token t0k"
-    assert requests[0].headers["accept"] == ACCEPT
+    assert [r.url.path for r in requests] == ["/base/api/profile/", "/base/api/ui_settings/"]
+    assert {r.headers["authorization"] for r in requests} == {"Token t0k"}
+    assert {r.headers["accept"] for r in requests} == {ACCEPT}
 
 
 @pytest.mark.parametrize(
-    ("response", "code"),
+    "ui_settings",
     [
-        (_profile(status=401), "token_rejected"),
-        (_profile(status=403), "token_rejected"),
-        (_profile(status=406), "unsupported_version"),
-        (_profile(version="2.20.3"), "unsupported_version"),
-        (_profile(status=500), "invalid_response"),
-        (_profile(status=404), "invalid_response"),
-        (_profile(version=None), "invalid_response"),
-        (_profile(version="banana"), "invalid_response"),
-        (_profile(username=None), "invalid_response"),
-        (_profile(username="\x00\x01"), "invalid_response"),
-        (
-            httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b"<html>"),
-            "invalid_response",
-        ),
-        (httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b"[]"), "invalid_response"),
-        (
-            httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b'{"user": "x"}'),
-            "invalid_response",
-        ),
+        _settings(status=403),  # no "view UI settings" permission
+        _settings(username=None),
+        _settings(username="\x00\x01"),
+        httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b"[]"),
+        httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b'{"user": "x"}'),
     ],
 )
-async def test_failures(response: httpx2.Response, code: str) -> None:
+async def test_user_name_is_optional(ui_settings: httpx2.Response) -> None:
+    result = await check_token(_client(_profile(), ui_settings), "http://paperless", "t")
+    assert (result.username, result.version) == (None, "3.5.1")
+
+
+@pytest.mark.parametrize(
+    ("profile", "ui_settings", "code"),
+    [
+        (_profile(status=401), None, "token_rejected"),
+        (_profile(status=403), None, "token_rejected"),
+        (_profile(status=406), None, "unsupported_version"),
+        (_profile(version="2.20.3"), None, "unsupported_version"),
+        (_profile(status=500), None, "invalid_response"),
+        (_profile(status=404), None, "invalid_response"),
+        (_profile(version=None), None, "invalid_response"),
+        (_profile(version="banana"), None, "invalid_response"),
+        (
+            httpx2.Response(200, headers={"X-Version": "3.0.0"}, content=b"<html>"),
+            None,
+            "invalid_response",
+        ),
+        (_profile(), _settings(status=401), "token_rejected"),
+        (_profile(), _settings(status=500), "invalid_response"),
+    ],
+)
+async def test_failures(
+    profile: httpx2.Response, ui_settings: httpx2.Response | None, code: str
+) -> None:
     with pytest.raises(PaperlessError) as caught:
-        await check_token(_client(response), "http://paperless", "t")
+        await check_token(_client(profile, ui_settings), "http://paperless", "t")
     assert caught.value.code == code
 
 
@@ -96,8 +120,11 @@ async def test_blocked_target() -> None:
 
 async def test_username_is_cleaned() -> None:
     result = await check_token(
-        _client(_profile(username=" bob​\n" + "x" * 300)), "http://paperless", "t"
+        _client(_profile(), _settings(username=" bob\u200b\n" + "x" * 300)),
+        "http://paperless",
+        "t",
     )
+    assert result.username is not None
     assert result.username.startswith("bob")
     assert "\n" not in result.username
     assert len(result.username) == 150

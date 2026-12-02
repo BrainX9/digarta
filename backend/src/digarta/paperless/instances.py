@@ -17,6 +17,7 @@ from digarta.outbound.policy import (
     parse_url,
     system_resolver,
 )
+from digarta.paperless import cache
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
 
 
@@ -122,6 +123,15 @@ async def update_instance(
                     last_error=None,
                 )
             )
+            # Another server: cached metadata no longer applies.
+            connection_ids = list(
+                await db.scalars(
+                    select(PaperlessConnection.id).where(
+                        PaperlessConnection.instance_id == instance.id
+                    )
+                )
+            )
+            await cache.clear(db, connection_ids)
     if not changed:
         return instance
     await record_event(
