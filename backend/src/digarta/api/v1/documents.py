@@ -174,6 +174,9 @@ class DocumentInfo(BaseModel):
     export_result: str | None = Field(
         default=None, description="created, already_present (duplicate) or found_by_checksum"
     )
+    purged: bool = Field(
+        default=False, description="Content deleted after the retention period (FR-54)"
+    )
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -197,6 +200,7 @@ class DocumentInfo(BaseModel):
             approved_at=document.approved_at,
             paperless_document_id=document.paperless_document_id,
             export_result=document.export_result,
+            purged=document.purged_at is not None,
         )
 
 
@@ -318,6 +322,7 @@ async def import_email_attachment(
         200: {"content": {"application/pdf": {}}, "description": "The PDF shown in the preview"},
         404: {"description": "Unknown document"},
         409: {"description": "No preview yet (still processing)"},
+        410: {"description": "Content deleted after the retention period"},
     },
 )
 async def preview_document(
@@ -328,6 +333,8 @@ async def preview_document(
         document = await get_document(db, principal, document_id)
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    if document.purged_at is not None:
+        raise HTTPException(status.HTTP_410_GONE, "content deleted")
     path = preview_path(StorageLayout(settings.data_dir), document)
     if path is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "no preview yet")

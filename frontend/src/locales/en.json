@@ -218,7 +218,8 @@
       "pages_other": "{{count}} pages",
       "ocr": "text recognition",
       "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out"
+      "zoomOut": "Zoom out",
+      "purged": "The content of this document was deleted after the retention period (original, text and metadata). Only a minimal record remains, so duplicates are still recognised."
     },
     "retry": {
       "button": "Try again",

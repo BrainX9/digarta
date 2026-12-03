@@ -113,24 +113,32 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           <MetadataEditor document={document} />
         </Card>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {document.purged ? (
         <Card>
-          <h2 className="mb-3 text-lg font-semibold text-slate-900">
-            {t("documents.detail.preview")}
-          </h2>
-          {previewable ? (
-            <PdfPreview documentId={document.id} />
-          ) : (
-            <p className="text-sm text-slate-600">{t("documents.detail.noPreview")}</p>
-          )}
+          <p role="status" className="text-sm text-slate-700">
+            {t("documents.detail.purged")}
+          </p>
         </Card>
-        <Card>
-          <h2 className="mb-3 text-lg font-semibold text-slate-900">
-            {t("documents.detail.text")}
-          </h2>
-          <DocumentTexts documentId={document.id} ready={!processing} />
-        </Card>
-      </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <h2 className="mb-3 text-lg font-semibold text-slate-900">
+              {t("documents.detail.preview")}
+            </h2>
+            {previewable ? (
+              <PdfPreview documentId={document.id} />
+            ) : (
+              <p className="text-sm text-slate-600">{t("documents.detail.noPreview")}</p>
+            )}
+          </Card>
+          <Card>
+            <h2 className="mb-3 text-lg font-semibold text-slate-900">
+              {t("documents.detail.text")}
+            </h2>
+            <DocumentTexts documentId={document.id} ready={!processing} />
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

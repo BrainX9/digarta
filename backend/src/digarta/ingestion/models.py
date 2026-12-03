@@ -104,6 +104,8 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("documents.id", ondelete="RESTRICT"), index=True
     )
+    # Retention (FR-54, #40): when the content was deleted; only a minimal record remains.
+    purged_at: Mapped[datetime | None]
 
 
 class UploadThrottle(ThrottleRow, Base):

@@ -267,6 +267,12 @@ async def test_cleanup_storage_tmp(session_factory: Factory, data_dir: Path) -> 
     assert fresh.exists()
 
 
+async def test_purge_expired_documents_runs(session_factory: Factory, engine: AsyncEngine) -> None:
+    await _defer(session_factory, maintenance.purge_expired_documents, timestamp=0)
+    await _drain()
+    assert [status for status, _ in await _jobs(engine, "purge_expired_documents")] == ["succeeded"]
+
+
 def _start_worker(
     module: str = "tests.integration.worker_process", *args: str, **extra_env: str
 ) -> subprocess.Popen[bytes]:

@@ -29,6 +29,7 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
     attempt: 0,
     retryable: false,
     revision: 0,
+    purged: false,
     ...overrides,
   };
 }
@@ -99,6 +100,14 @@ describe("document page", () => {
     expect(screen.getByText("text recognition")).toBeInTheDocument(); // OCR marker on page 2
     unmount();
     expect(pdfMock.destroy).toHaveBeenCalled();
+  });
+
+  it("says when the content was deleted after the retention period", async () => {
+    api(doc({ state: "COMPLETED", filename: null, purged: true }), []);
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/deleted after the retention period/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Preview" })).not.toBeInTheDocument();
+    expect(pdfMock.loadPdf).not.toHaveBeenCalled();
   });
 
   it("zooms in and out within the limits", async () => {

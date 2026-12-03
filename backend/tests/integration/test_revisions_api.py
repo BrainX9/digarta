@@ -184,7 +184,9 @@ async def test_full_flow(
     info = approved.json()
     assert (info["state"], info["approved_revision"]) == ("APPROVED", 1)
     async with session_factory() as db:
-        approval = await db.scalar(select(DocumentApproval))
+        approval = await db.scalar(
+            select(DocumentApproval).where(DocumentApproval.document_id == uuid.UUID(document_id))
+        )
         document = await db.get_one(Document, uuid.UUID(document_id))
     assert approval is not None
     assert (approval.sha256, approval.revision_number, approval.approved_by) == (

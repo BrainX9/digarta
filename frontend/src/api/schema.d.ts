@@ -1066,6 +1066,12 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             /**
+             * Purged
+             * @description Content deleted after the retention period (FR-54)
+             * @default false
+             */
+            purged: boolean;
+            /**
              * Retryable
              * @description POST .../retry would be accepted
              * @default false
@@ -2932,6 +2938,13 @@ export interface operations {
             };
             /** @description No preview yet (still processing) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Content deleted after the retention period */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
