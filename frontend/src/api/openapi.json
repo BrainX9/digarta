@@ -307,6 +307,148 @@
         "title": "AvailableModel",
         "type": "object"
       },
+      "ChatMessageInfo": {
+        "properties": {
+          "ai_external": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai External"
+          },
+          "applied_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Revision"
+          },
+          "base_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The revision the proposal was made against",
+            "title": "Base Revision"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validated changes (title, created, correspondent, document_type, tags, custom_fields by ID); becomes a revision only through apply",
+            "title": "Proposal"
+          },
+          "report": {
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorInfo"
+            },
+            "title": "Report",
+            "type": "array"
+          },
+          "role": {
+            "description": "user or assistant",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "content",
+          "created_at"
+        ],
+        "title": "ChatMessageInfo",
+        "type": "object"
+      },
+      "ChatRequest": {
+        "properties": {
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paperless-ngx instance without a revision yet; optional with one connection",
+            "title": "Instance Id"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "message"
+        ],
+        "title": "ChatRequest",
+        "type": "object"
+      },
       "ConnectionInfo": {
         "properties": {
           "checked_at": {
@@ -3386,6 +3528,201 @@
           }
         },
         "summary": "Import Email Attachment",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/chat": {
+      "get": {
+        "description": "The chat history; only the document's owner sees it.",
+        "operationId": "list_chat_api_v1_documents__document_id__chat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatMessageInfo"
+                  },
+                  "title": "Response List Chat Api V1 Documents  Document Id  Chat Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Chat",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Send a message; the answer streams back. Changes come only as a proposal.",
+        "operationId": "send_chat_message_api_v1_documents__document_id__chat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            },
+            "description": "Server-sent events: `delta` {text}, then `done` (the answer as ChatMessageInfo) or `error` {code, message}"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "wrong_state, model_unavailable, external_disabled, instance_required, not_connected, metadata_unavailable, chat_busy or too_many_messages"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Upload rate limit reached (chat messages count against it)"
+          }
+        },
+        "summary": "Send Chat Message",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/chat/{message_id}/apply": {
+      "post": {
+        "description": "Turn the answer's proposal into a revision (source chat); never an approval.",
+        "operationId": "apply_chat_proposal_api_v1_documents__document_id__chat__message_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRevisionInfo"
+                }
+              }
+            },
+            "description": "Unchanged: the current revision"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRevisionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "no_proposal, already_applied, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Chat Proposal",
         "tags": [
           "documents"
         ]

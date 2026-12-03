@@ -79,15 +79,15 @@ class ApproveRequest(BaseModel):
     revision: Annotated[int, Field(ge=1, description="The revision the user saw and approves")]
 
 
-def _problem(detail: str, errors: list[FieldError], code: int) -> JSONResponse:
+def problem(detail: str, errors: list[FieldError], code: int) -> JSONResponse:
     body = MetadataProblem(
         detail=detail, errors=[FieldErrorInfo(field=e.field, code=e.code) for e in errors]
     )
     return JSONResponse(status_code=code, content=body.model_dump())
 
 
-def _conflict(exc: revisions.RevisionError) -> JSONResponse:
-    return _problem(exc.reason, exc.errors, status.HTTP_409_CONFLICT)
+def conflict(exc: revisions.RevisionError) -> JSONResponse:
+    return problem(exc.reason, exc.errors, status.HTTP_409_CONFLICT)
 
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -137,9 +137,9 @@ async def save_revision(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except revisions.InvalidMetadataError as exc:
-        return _problem("invalid_metadata", exc.errors, status.HTTP_422_UNPROCESSABLE_CONTENT)
+        return problem("invalid_metadata", exc.errors, status.HTTP_422_UNPROCESSABLE_CONTENT)
     except revisions.RevisionError as exc:
-        return _conflict(exc)
+        return conflict(exc)
     info = SavedRevisionInfo(
         document=DocumentInfo.of(saved.document),
         revision=RevisionInfo.of(saved.revision),
@@ -176,7 +176,7 @@ async def approve(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except revisions.RevisionError as exc:
-        return _conflict(exc)
+        return conflict(exc)
     return DocumentInfo.of(document)
 
 
@@ -194,7 +194,7 @@ async def revoke(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except revisions.RevisionError as exc:
-        return _conflict(exc)
+        return conflict(exc)
     return DocumentInfo.of(document)
 
 
@@ -222,7 +222,7 @@ async def start_export(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except export.ExportError as exc:
-        return _problem(exc.reason, [], status.HTTP_409_CONFLICT)
+        return problem(exc.reason, [], status.HTTP_409_CONFLICT)
     return DocumentInfo.of(document)
 
 
@@ -275,5 +275,5 @@ async def start_suggestion(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except suggestions.SuggestionError as exc:
-        return _problem(exc.reason, [], status.HTTP_409_CONFLICT)
+        return problem(exc.reason, [], status.HTTP_409_CONFLICT)
     return DocumentInfo.of(document)

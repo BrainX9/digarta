@@ -157,6 +157,7 @@ async def save_revision(
     *,
     base_revision: int,
     now: datetime,
+    source: RevisionSource = RevisionSource.MANUAL,
 ) -> SavedRevision:
     """Store ``content`` as the next revision (unless it equals the current one).
 
@@ -185,7 +186,7 @@ async def save_revision(
         number=document.revision_count + 1,
         instance_id=content.instance_id,
         content=canonical,
-        source=RevisionSource.MANUAL.value,
+        source=source.value,
         author_id=principal.user_id,
         created_at=now,
     )
@@ -205,7 +206,7 @@ async def save_revision(
         actor_user_id=principal.user_id,
         object_type="document",
         object_id=str(document.id),
-        details={"revision": revision.number, "reason": RevisionSource.MANUAL.value},
+        details={"revision": revision.number, "reason": source.value},
     )
     await _commit(db, document)
     return SavedRevision(document=document, revision=revision, created=True)

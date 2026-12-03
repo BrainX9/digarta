@@ -619,7 +619,9 @@ describe("AI suggestions", () => {
     const select = await screen.findByLabelText("AI model");
     expect(screen.queryByText(/document text is sent/)).not.toBeInTheDocument();
     await user.selectOptions(select, "m-cloud");
-    expect(screen.getByRole("option", { name: "GPT – Cloud (external)" })).toBeInTheDocument();
+    expect(
+      within(select).getByRole("option", { name: "GPT – Cloud (external)" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/document text is sent to this provider/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create suggestion" }));
     expect(await screen.findByText(/The AI is creating a suggestion/)).toBeInTheDocument();

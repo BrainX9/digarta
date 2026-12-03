@@ -6,7 +6,7 @@ structured completion is returned, and errors are reduced to codes.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, Protocol
@@ -63,6 +63,12 @@ class ModelLimits:
 
 
 @dataclass(frozen=True)
+class ChatMessage:
+    role: str  # "user" or "assistant"
+    content: str
+
+
+@dataclass(frozen=True)
 class StructuredRequest:
     model: str
     system: str
@@ -70,6 +76,15 @@ class StructuredRequest:
     schema: Mapping[str, object]
     limits: ModelLimits
     schema_name: str = "result"
+    # Earlier turns between the system text and ``user`` (the chat, #35).
+    history: Sequence[ChatMessage] = ()
+
+    def messages(self) -> list[dict[str, str]]:
+        return [
+            {"role": "system", "content": self.system},
+            *({"role": m.role, "content": m.content} for m in self.history),
+            {"role": "user", "content": self.user},
+        ]
 
 
 @dataclass(frozen=True)
@@ -87,7 +102,9 @@ def estimate_tokens(*texts: str) -> int:
 def check_budget(request: StructuredRequest) -> None:
     """Refuse requests that cannot fit before anything is sent."""
     schema = json.dumps(request.schema, separators=(",", ":"))
-    needed = estimate_tokens(request.system, request.user, schema)
+    needed = estimate_tokens(
+        request.system, request.user, schema, *(m.content for m in request.history)
+    )
     if needed + request.limits.max_output_tokens > request.limits.context_tokens:
         raise AIError(AIErrorCode.CONTEXT_TOO_LONG)
 
@@ -121,11 +138,17 @@ def error_for_status(status: int) -> AIError:
 
 
 class AIProvider(Protocol):
-    """What every adapter offers. ``stream_chat`` follows with the chat (M6)."""
+    """What every adapter offers."""
 
     async def list_models(self) -> list[DiscoveredModel]: ...
 
     async def complete_structured(self, request: StructuredRequest) -> StructuredResult: ...
+
+    def stream_structured(
+        self, request: StructuredRequest
+    ) -> AsyncIterator[str | StructuredResult]:
+        """Pieces of the raw JSON answer as they arrive, then the complete result (#35)."""
+        ...
 
 
 @dataclass
@@ -135,6 +158,7 @@ class FakeProvider:
     answers: list[dict[str, object] | AIError] = field(default_factory=list)
     models: list[DiscoveredModel] = field(default_factory=list)
     requests: list[StructuredRequest] = field(default_factory=list)
+    chunk: int = 7
 
     async def list_models(self) -> list[DiscoveredModel]:
         return list(self.models)
@@ -146,3 +170,13 @@ class FakeProvider:
         if isinstance(answer, AIError):
             raise answer
         return StructuredResult(data=answer, finish_reason="stop")
+
+    async def stream_structured(
+        self, request: StructuredRequest
+    ) -> AsyncIterator[str | StructuredResult]:
+        """Streams the JSON of the next answer in pieces of ``chunk`` characters."""
+        result = await self.complete_structured(request)
+        text = json.dumps(result.data, ensure_ascii=False)
+        for start in range(0, len(text), self.chunk):
+            yield text[start : start + self.chunk]
+        yield result

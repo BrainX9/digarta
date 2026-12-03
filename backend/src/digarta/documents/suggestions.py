@@ -51,7 +51,7 @@ log = structlog.get_logger(__name__)
 S = DocumentState
 SUGGEST_QUEUEING_LOCK: Final = "suggest:{id}"
 STARTABLE: Final = frozenset({S.READY_FOR_ANALYSIS, S.REVIEW_REQUIRED})
-_ERRORS: Final = {
+AI_ERRORS: Final = {
     AIErrorCode.UNREACHABLE: ErrorCode.AI_UNAVAILABLE,
     AIErrorCode.TARGET_BLOCKED: ErrorCode.AI_UNAVAILABLE,
     AIErrorCode.HTTPS_REQUIRED: ErrorCode.AI_UNAVAILABLE,
@@ -77,7 +77,7 @@ class SuggestionError(Exception):
         self.reason = reason
 
 
-async def _model_row(
+async def model_row(
     db: AsyncSession, model_id: uuid.UUID
 ) -> tuple[AIModel, AIProviderRecord] | None:
     """The model and its provider, read fresh from the database."""
@@ -95,22 +95,22 @@ async def _model_row(
     return model, provider
 
 
-async def _available_model(
+async def available_model(
     db: AsyncSession, model_id: uuid.UUID
 ) -> tuple[AIModel, AIProviderRecord] | None:
     """The model if it may receive document text now (enabled, kill switch, FR-32)."""
-    row = await _model_row(db, model_id)
+    row = await model_row(db, model_id)
     if row is None or not admin.usable(*row, await admin.external_enabled(db)):
         return None
     return row
 
 
-async def _blocked_by_kill_switch(db: AsyncSession, model_id: uuid.UUID) -> bool:
-    row = await _model_row(db, model_id)
+async def blocked_by_kill_switch(db: AsyncSession, model_id: uuid.UUID) -> bool:
+    row = await model_row(db, model_id)
     return row is not None and admin.usable(*row, True) and not await admin.external_enabled(db)
 
 
-async def _instance(
+async def connected_instance(
     db: AsyncSession, user_id: uuid.UUID, instance_id: uuid.UUID | None
 ) -> uuid.UUID:
     connections = list(
@@ -128,6 +128,87 @@ async def _instance(
     if connection.metadata_refreshed_at is None:
         raise SuggestionError("metadata_unavailable")
     return connection.instance_id
+
+
+async def load_entries(
+    db: AsyncSession, user_id: uuid.UUID, instance_id: uuid.UUID
+) -> list[MetadataEntry]:
+    """The cached Paperless-ngx metadata of the user's connection, for the prompt."""
+    connection = await db.scalar(
+        select(PaperlessConnection.id).where(
+            PaperlessConnection.user_id == user_id,
+            PaperlessConnection.instance_id == instance_id,
+        )
+    )
+    rows = await db.execute(
+        select(
+            PaperlessMetadata.kind,
+            PaperlessMetadata.paperless_id,
+            PaperlessMetadata.name,
+            PaperlessMetadata.details,
+        )
+        .where(PaperlessMetadata.connection_id == connection)
+        .order_by(PaperlessMetadata.kind, PaperlessMetadata.name)
+    )
+    return [
+        MetadataEntry(MetadataKind(kind), pid, name, details)
+        for kind, pid, name, details in rows.all()
+    ]
+
+
+async def load_pages(db: AsyncSession, document_id: uuid.UUID) -> list[str]:
+    return list(
+        await db.scalars(
+            select(DocumentText.text)
+            .where(DocumentText.document_id == document_id)
+            .order_by(DocumentText.page)
+        )
+    )
+
+
+def limits(model: AIModel) -> ModelLimits:
+    return ModelLimits(
+        context_tokens=model.context_tokens,
+        max_output_tokens=model.max_output_tokens,
+        timeout_seconds=model.timeout_seconds,
+        structured_output=StructuredOutput(model.structured_output),
+    )
+
+
+async def audit_call(
+    factory: Factory,
+    owner_id: uuid.UUID,
+    document_id: uuid.UUID,
+    model: AIModel,
+    provider_record: AIProviderRecord,
+    *,
+    error: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+) -> None:
+    """One audit entry per call (ADR-0008, #33), in its own transaction; never content."""
+    details: dict[str, object] = {
+        "provider": provider_record.name,
+        "model": model.name[:200],
+        "external": provider_record.external,
+    }
+    if error is not None:
+        details["error_code"] = error
+    if input_tokens is not None:
+        details["input_tokens"] = input_tokens
+    if output_tokens is not None:
+        details["output_tokens"] = output_tokens
+    async with factory() as audit_db:
+        await record_event(
+            audit_db,
+            action="ai.call",
+            outcome=Outcome.SUCCESS if error is None else Outcome.FAILURE,
+            actor_user_id=owner_id,
+            object_type="document",
+            object_id=str(document_id),
+            details=details,
+        )
+        await audit_db.commit()
 
 
 async def start_suggestion(
@@ -153,10 +234,10 @@ async def start_suggestion(
         raise ObjectNotFoundError
     if DocumentState(document.state) not in STARTABLE:
         raise SuggestionError("wrong_state")
-    if await _available_model(db, model_id) is None:
-        blocked = await _blocked_by_kill_switch(db, model_id)
+    if await available_model(db, model_id) is None:
+        blocked = await blocked_by_kill_switch(db, model_id)
         raise SuggestionError("external_disabled" if blocked else "model_unavailable")
-    instance = await _instance(db, principal.user_id, instance_id)
+    instance = await connected_instance(db, principal.user_id, instance_id)
     try:
         change_state(document, S.AI_PROCESSING, now=now)
         await db.flush()
@@ -181,7 +262,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _filename_title(document: Document) -> str:
+def filename_title(document: Document) -> str:
     return Path(document.original_filename or "").stem.strip()[:128] or "Document"
 
 
@@ -207,7 +288,7 @@ class SuggestionRunner:
                 await log.awarning(
                     "ai suggestion failed", document_id=str(document_id), error_code=exc.code.value
                 )
-                await self._fail(db, document_id, _ERRORS[exc.code])
+                await self._fail(db, document_id, AI_ERRORS[exc.code])
             except admin.AdminError:
                 await self._fail(db, document_id, ErrorCode.AI_UNAVAILABLE)
             except SuggestionError:
@@ -227,38 +308,13 @@ class SuggestionRunner:
         model_id: uuid.UUID,
         instance_id: uuid.UUID,
     ) -> None:
-        row = await _model_row(db, model_id)
+        row = await model_row(db, model_id)
         if row is None:
             raise AIError(AIErrorCode.UNREACHABLE)  # removed meanwhile
         model, provider_record = row
-        await _instance(db, document.owner_id, instance_id)
-        connection = await db.scalar(
-            select(PaperlessConnection.id).where(
-                PaperlessConnection.user_id == document.owner_id,
-                PaperlessConnection.instance_id == instance_id,
-            )
-        )
-        rows = await db.execute(
-            select(
-                PaperlessMetadata.kind,
-                PaperlessMetadata.paperless_id,
-                PaperlessMetadata.name,
-                PaperlessMetadata.details,
-            )
-            .where(PaperlessMetadata.connection_id == connection)
-            .order_by(PaperlessMetadata.kind, PaperlessMetadata.name)
-        )
-        entries = [
-            MetadataEntry(MetadataKind(kind), pid, name, details)
-            for kind, pid, name, details in rows.all()
-        ]
-        pages = list(
-            await db.scalars(
-                select(DocumentText.text)
-                .where(DocumentText.document_id == document.id)
-                .order_by(DocumentText.page)
-            )
-        )
+        await connected_instance(db, document.owner_id, instance_id)
+        entries = await load_entries(db, document.owner_id, instance_id)
+        pages = await load_pages(db, document.id)
         prompt = build_prompt(
             pages,
             entries,
@@ -267,7 +323,7 @@ class SuggestionRunner:
         )
         # Checked again right before sending: a kill switch or a disabled provider/model takes
         # effect even for suggestions that were already waiting (FR-32).
-        if await _available_model(db, model.id) is None:
+        if await available_model(db, model.id) is None:
             raise AIError(AIErrorCode.UNREACHABLE)
         provider = admin.provider_for(provider_record, self.box, self.client)
         try:
@@ -277,19 +333,23 @@ class SuggestionRunner:
                     system=prompt.system,
                     user=prompt.user,
                     schema=prompt.schema,
-                    limits=ModelLimits(
-                        context_tokens=model.context_tokens,
-                        max_output_tokens=model.max_output_tokens,
-                        timeout_seconds=model.timeout_seconds,
-                        structured_output=StructuredOutput(model.structured_output),
-                    ),
+                    limits=limits(model),
                 )
             )
         except AIError as exc:
-            await self._audit_call(document, model, provider_record, error=exc.code.value)
+            await audit_call(
+                self.factory,
+                document.owner_id,
+                document.id,
+                model,
+                provider_record,
+                error=exc.code.value,
+            )
             raise
-        await self._audit_call(
-            document,
+        await audit_call(
+            self.factory,
+            document.owner_id,
+            document.id,
             model,
             provider_record,
             input_tokens=result.input_tokens,
@@ -299,40 +359,6 @@ class SuggestionRunner:
         await self._store(
             db, document, model, provider_record, instance_id, result.data, known, prompt.truncated
         )
-
-    async def _audit_call(
-        self,
-        document: Document,
-        model: AIModel,
-        provider_record: AIProviderRecord,
-        *,
-        error: str | None = None,
-        input_tokens: int | None = None,
-        output_tokens: int | None = None,
-    ) -> None:
-        """One audit entry per call (ADR-0008, #33), in its own transaction; never content."""
-        details: dict[str, object] = {
-            "provider": provider_record.name,
-            "model": model.name[:200],
-            "external": provider_record.external,
-        }
-        if error is not None:
-            details["error_code"] = error
-        if input_tokens is not None:
-            details["input_tokens"] = input_tokens
-        if output_tokens is not None:
-            details["output_tokens"] = output_tokens
-        async with self.factory() as audit_db:
-            await record_event(
-                audit_db,
-                action="ai.call",
-                outcome=Outcome.SUCCESS if error is None else Outcome.FAILURE,
-                actor_user_id=document.owner_id,
-                object_type="document",
-                object_id=str(document.id),
-                details=details,
-            )
-            await audit_db.commit()
 
     async def _store(
         self,
@@ -365,7 +391,7 @@ class SuggestionRunner:
         base = (
             RevisionContent.model_validate({**previous.content, "instance_id": str(instance_id)})
             if previous is not None
-            else RevisionContent(instance_id=instance_id, title=_filename_title(locked))
+            else RevisionContent(instance_id=instance_id, title=filename_title(locked))
         )
         suggestion = merge(answer, base, known)
         report = suggestion.report + ([{"field": "text", "code": "truncated"}] if truncated else [])

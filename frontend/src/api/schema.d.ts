@@ -373,6 +373,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Chat
+         * @description The chat history; only the document's owner sees it.
+         */
+        get: operations["list_chat_api_v1_documents__document_id__chat_get"];
+        put?: never;
+        /**
+         * Send Chat Message
+         * @description Send a message; the answer streams back. Changes come only as a proposal.
+         */
+        post: operations["send_chat_message_api_v1_documents__document_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/chat/{message_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Chat Proposal
+         * @description Turn the answer's proposal into a revision (source chat); never an approval.
+         */
+        post: operations["apply_chat_proposal_api_v1_documents__document_id__chat__message_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/export": {
         parameters: {
             query?: never;
@@ -774,6 +818,63 @@ export interface components {
             id: string;
             /** Provider Name */
             provider_name: string;
+        };
+        /** ChatMessageInfo */
+        ChatMessageInfo: {
+            /** Ai External */
+            ai_external?: boolean | null;
+            /** Applied Revision */
+            applied_revision?: number | null;
+            /**
+             * Base Revision
+             * @description The revision the proposal was made against
+             */
+            base_revision?: number | null;
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Proposal
+             * @description Validated changes (title, created, correspondent, document_type, tags, custom_fields by ID); becomes a revision only through apply
+             */
+            proposal?: {
+                [key: string]: unknown;
+            } | null;
+            /** Report */
+            report?: components["schemas"]["FieldErrorInfo"][];
+            /**
+             * Role
+             * @description user or assistant
+             */
+            role: string;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /**
+             * Instance Id
+             * @description Paperless-ngx instance without a revision yet; optional with one connection
+             */
+            instance_id?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
         };
         /** ConnectionInfo */
         ConnectionInfo: {
@@ -2581,6 +2682,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentConflict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_chat_api_v1_documents__document_id__chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageInfo"][];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_chat_message_api_v1_documents__document_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events: `delta` {text}, then `done` (the answer as ChatMessageInfo) or `error` {code, message} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description wrong_state, model_unavailable, external_disabled, instance_required, not_connected, metadata_unavailable, chat_busy or too_many_messages */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Upload rate limit reached (chat messages count against it) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apply_chat_proposal_api_v1_documents__document_id__chat__message_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unchanged: the current revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRevisionInfo"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRevisionInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no_proposal, already_applied, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
                 };
             };
             /** @description Validation Error */

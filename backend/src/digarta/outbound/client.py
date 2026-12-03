@@ -14,7 +14,8 @@ Error details from the remote side are never passed on; callers only see an erro
 
 import asyncio
 import ssl
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import BinaryIO, Final
 
@@ -96,10 +97,48 @@ class OutboundClient:
         except TimeoutError:
             raise OutboundError(OutboundErrorCode.TIMEOUT) from None
 
+    @asynccontextmanager
+    async def stream(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        json_body: object = None,
+        max_bytes: int = DEFAULT_MAX_BYTES,
+        timeout_seconds: float | None = None,
+    ) -> AsyncIterator[OutboundStream]:
+        """Like ``request``, but the body is read line by line while it arrives (streaming).
+
+        The same checks apply; ``max_bytes`` limits the whole body and the deadline covers the
+        whole exchange, including the time the caller spends between lines.
+        """
+        deadline = timeout_seconds or self.timeout_seconds
+        body = _Body({}, None, None, json_body, max_bytes, deadline)
+        try:
+            async with asyncio.timeout(deadline):
+                async with self._send(method, url, headers or {}, body) as response:
+                    yield OutboundStream(
+                        response.status_code, response.headers, _lines(response, max_bytes)
+                    )
+        except TimeoutError:
+            raise OutboundError(OutboundErrorCode.TIMEOUT) from None
+
     async def _request(
         self, method: str, url: str, headers: Mapping[str, str], body: _Body
     ) -> OutboundResponse:
-        max_bytes = body.max_bytes
+        async with self._send(method, url, headers, body) as response:
+            received = bytearray()
+            async for chunk in response.aiter_bytes():
+                received.extend(chunk)
+                if len(received) > body.max_bytes:
+                    raise OutboundError(OutboundErrorCode.INVALID_RESPONSE)
+            return OutboundResponse(response.status_code, response.headers, bytes(received))
+
+    @asynccontextmanager
+    async def _send(
+        self, method: str, url: str, headers: Mapping[str, str], body: _Body
+    ) -> AsyncIterator[httpx2.Response]:
         target = await check_target(url, self.allowlist, self.resolver)
         original = httpx2.URL(url)
         pinned = original.copy_with(host=target.address)
@@ -129,12 +168,7 @@ class OutboundClient:
                 try:
                     if response.is_redirect:
                         raise OutboundError(OutboundErrorCode.INVALID_RESPONSE)
-                    received = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        received.extend(chunk)
-                        if len(received) > max_bytes:
-                            raise OutboundError(OutboundErrorCode.INVALID_RESPONSE)
-                    return OutboundResponse(response.status_code, response.headers, bytes(received))
+                    yield response
                 finally:
                     await response.aclose()
             except httpx2.ConnectTimeout:  # nothing was sent
@@ -152,3 +186,34 @@ class OutboundClient:
                 raise OutboundError(OutboundErrorCode.INVALID_RESPONSE) from None
             except httpx2.TransportError:  # broken after connecting: the request may have arrived
                 raise OutboundError(OutboundErrorCode.CONNECTION_LOST) from None
+
+
+@dataclass(frozen=True)
+class OutboundStream:
+    status_code: int
+    headers: httpx2.Headers
+    lines: AsyncIterator[str]
+
+    async def read(self, limit: int = 64 * 1024) -> bytes:
+        """The rest of the body (for error responses), at most ``limit`` bytes."""
+        received = bytearray()
+        async for line in self.lines:
+            received.extend(line.encode() + b"\n")
+            if len(received) > limit:
+                break
+        return bytes(received[:limit])
+
+
+async def _lines(response: httpx2.Response, max_bytes: int) -> AsyncIterator[str]:
+    received = 0
+    buffer = b""
+    async for chunk in response.aiter_bytes():
+        received += len(chunk)
+        if received > max_bytes:
+            raise OutboundError(OutboundErrorCode.INVALID_RESPONSE)
+        buffer += chunk
+        *complete, buffer = buffer.split(b"\n")
+        for line in complete:
+            yield line.rstrip(b"\r").decode("utf-8", "replace")
+    if buffer:
+        yield buffer.rstrip(b"\r").decode("utf-8", "replace")

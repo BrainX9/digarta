@@ -21,7 +21,7 @@ Allowed transitions (main path and exceptions):
 | OCR_PROCESSING | READY_FOR_ANALYSIS, FAILED |
 | READY_FOR_ANALYSIS | AI_PROCESSING, REVIEW_REQUIRED (manual), DISCARDED |
 | AI_PROCESSING | REVIEW_REQUIRED, FAILED |
-| REVIEW_REQUIRED | AI_PROCESSING (re-run/chat), APPROVED, DISCARDED |
+| REVIEW_REQUIRED | AI_PROCESSING (re-run), APPROVED, DISCARDED |
 | APPROVED | EXPORTING, REVIEW_REQUIRED (metadata changed) |
 | EXPORTING | EXPORT_VERIFYING, RECONCILING (unclear result), FAILED (definitely not uploaded) |
 | EXPORT_VERIFYING | COMPLETED, RECONCILING, FAILED |
@@ -87,3 +87,7 @@ Rules:
 ## Alternatives considered
 
 - Status flags per step: hard to reason about and to test.
+
+## Chat (2026-12-03, #35)
+
+The metadata chat (FR-35) does **not** change the document's state. Its answers are proposals; applying one is a revision save (source `chat`) through the same rules as a manual save. So a chat neither moves a document to AI_PROCESSING nor approves or exports it.

@@ -139,6 +139,16 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 `POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`), and a retry returns to `READY_FOR_ANALYSIS`.
 
+## Metadata chat
+
+- `GET /api/v1/documents/{id}/chat`: the history (owner only).
+- `POST /api/v1/documents/{id}/chat` with `{"model_id", "message", "instance_id"?}`: the answer streams as `text/event-stream` (`message`, `delta` with `{"text"}`, then `done` with the stored answer or `error` with `{"code"}`).
+  - Allowed in READY_FOR_ANALYSIS and REVIEW_REQUIRED; the state does not change.
+  - 409: `chat_busy`, `too_many_messages`, `wrong_state`, `model_unavailable`, `external_disabled`, `instance_required`, `not_connected` or `metadata_unavailable`.
+  - 429 when the upload rate limit is reached.
+- `POST /api/v1/documents/{id}/chat/{message_id}/apply`: turns the answer's `proposal` into a revision with source `chat`. 409: `no_proposal`, `already_applied`, `outdated`, revision conflicts or `invalid_metadata`.
+- Behind a reverse proxy, make sure responses are not buffered. DIGARTA sends `X-Accel-Buffering: no` and `Cache-Control: no-store`.
+
 ## External AI controls
 
 - `GET/PUT /api/v1/admin/settings/ai` (admins, session and CSRF) with `{"external_enabled": bool}`: the kill switch for external AI providers. While it is off, external models disappear from `GET /api/v1/ai/models`, starting one answers 409 `external_disabled`, and waiting suggestions send nothing (FAILED `ai_unavailable`).

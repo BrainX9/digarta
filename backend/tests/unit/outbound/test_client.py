@@ -160,3 +160,74 @@ async def test_multipart_upload_with_its_own_deadline(tmp_path: object) -> None:
     assert b'name="title"' in body
     assert body.count(b'name="tags"') == 2
     assert b"%PDF-1.7 synthetic" in body
+
+
+class _Chunks(httpx2.AsyncByteStream):
+    def __init__(self, *chunks: bytes) -> None:
+        self.chunks = chunks
+
+    async def __aiter__(self):  # type: ignore[no-untyped-def]
+        for chunk in self.chunks:
+            yield chunk
+
+
+async def test_stream_yields_lines_across_chunks() -> None:
+    body = _Chunks(b"data: a", b"bc\r\n\r\ndata: ", b"\xc3", b"\xa4\nlast")
+    client = _client(lambda r: httpx2.Response(200, stream=body))
+    async with client.stream(
+        "POST", "http://paperless:8000/v1/chat", json_body={"stream": True}
+    ) as response:
+        assert response.status_code == 200
+        lines = [line async for line in response.lines]
+    assert lines == ["data: abc", "", "data: ä", "last"]
+    assert seen[0].headers["host"] == "paperless:8000"
+    assert str(seen[0].url) == "http://172.18.0.5:8000/v1/chat"
+
+
+async def test_stream_limits_the_size_and_reads_error_bodies() -> None:
+    client = _client(lambda r: httpx2.Response(500, stream=_Chunks(b"x" * 600, b"y" * 600)))
+    async with client.stream("POST", "http://paperless:8000/v1", max_bytes=1000) as response:
+        assert response.status_code == 500
+        with pytest.raises(OutboundError) as caught:
+            await response.read()
+    assert caught.value.code is OutboundErrorCode.INVALID_RESPONSE
+    client = _client(lambda r: httpx2.Response(400, content=b"line\n" * 100))
+    async with client.stream("POST", "http://paperless:8000/v1") as response:
+        assert await response.read(limit=12) == b"line\nline\nli"
+
+
+async def test_stream_errors() -> None:
+    with pytest.raises(OutboundError) as caught:
+        async with _client(lambda r: httpx2.Response(200)).stream("GET", "http://public.example/"):
+            pass  # pragma: no cover
+    assert caught.value.code is OutboundErrorCode.HTTPS_REQUIRED  # checked before any contact
+    assert seen == []
+
+    def broken(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadError("reset")
+
+    with pytest.raises(OutboundError) as caught:
+        async with _client(broken).stream("POST", "http://paperless:8000/v1"):
+            pass  # pragma: no cover
+    assert caught.value.code is OutboundErrorCode.CONNECTION_LOST
+
+    client = _client(lambda r: httpx2.Response(301, headers={"Location": "/x"}))
+    with pytest.raises(OutboundError) as caught:
+        async with client.stream("POST", "http://paperless:8000/v1"):
+            pass  # pragma: no cover
+    assert caught.value.code is OutboundErrorCode.INVALID_RESPONSE
+
+
+async def test_stream_deadline_covers_the_whole_exchange() -> None:
+    import asyncio
+
+    client = _client(lambda r: httpx2.Response(200, content=b"a\nb\n"), timeout=0.05)
+
+    async def slow_reader() -> None:
+        async with client.stream("POST", "http://paperless:8000/v1") as response:
+            async for _ in response.lines:
+                await asyncio.sleep(0.2)
+
+    with pytest.raises(OutboundError) as caught:
+        await slow_reader()
+    assert caught.value.code is OutboundErrorCode.TIMEOUT

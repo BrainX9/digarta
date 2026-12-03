@@ -4,7 +4,13 @@ from digarta.ai.models import AIModel, AIProviderRecord, SystemSettings
 from digarta.audit.models import AuditEvent
 from digarta.auth.models import ApiKey, LoginThrottle, Session
 from digarta.core.models import Base
-from digarta.documents.models import DocumentApproval, DocumentExport, DocumentRevision
+from digarta.documents.models import (
+    DocumentApproval,
+    DocumentChatLock,
+    DocumentChatMessage,
+    DocumentExport,
+    DocumentRevision,
+)
 from digarta.ingestion.models import Document, EmailAttachment, UploadThrottle
 from digarta.paperless.models import (
     PaperlessCheckThrottle,
@@ -23,6 +29,8 @@ __all__ = [
     "Base",
     "Document",
     "DocumentApproval",
+    "DocumentChatLock",
+    "DocumentChatMessage",
     "DocumentExport",
     "DocumentRevision",
     "DocumentText",

@@ -66,6 +66,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Metadata chat (#35, FR-35, ADR-0008):
+  - Owners refine the metadata in a chat on the document page; the answer streams in while the model writes.
+  - Changes are proposed with readable values and dropped parts; **Apply** saves them as a revision with source `chat`.
+  - The chat never changes the document's state, approves or exports.
+  - History per document, owner only; one turn at a time.
+  - Streaming support in the provider interface (OpenAI-compatible server-sent events, Ollama NDJSON) and in the outbound client.
+  - Migration `0017`.
 - Prompt-injection test corpus (#34, SECURITY.md):
   - Twelve synthetic attack documents (PDF and e-mail) run through upload, real extraction and a suggestion by a model that obeys them.
   - The tests prove that no approval, export, outbound request, permission or settings change can be triggered.

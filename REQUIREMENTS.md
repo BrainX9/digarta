@@ -41,7 +41,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **FR-32** Local and external providers are clearly labelled in the UI; external providers can be disabled globally by an admin (implemented in #33: kill switch effective before every call, `ai.call` audit without content).
 - **FR-33** Suggestions for title, document date, correspondent, document type, tags and custom fields, restricted to metadata that exists in Paperless-ngx (creating new entries only with explicit user action). Implemented in #32 (ADR-0008): suggestions become a revision with source `ai`.
 - **FR-34** AI output is validated against a schema and against known IDs; invalid parts are discarded and reported (implemented in #32: per-part validation with a report on the revision).
-- **FR-35** Chat-based refinement of suggestions with streaming responses.
+- **FR-35** Chat-based refinement of suggestions with streaming responses (implemented in #35: answers are proposals that become a revision only through "Apply"; the chat never changes the state, approves or exports; history per document, owner only).
 
 ### Paperless-ngx integration
 - **FR-40** Retrieve existing correspondents, document types, tags and custom fields from Paperless-ngx (cached, refreshable); cached per connection, refreshed automatically and on request (#27, ADR-0011).
