@@ -39,7 +39,7 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 6. Point your reverse proxy at `http://<host>:${DIGARTA_PORT}` (default 8030). Add the proxy's network to `DIGARTA_TRUSTED_PROXIES`, so client IPs for login throttling come from `X-Forwarded-For`.
 
-Synology-specific instructions, backup and restore follow in milestone M7.
+Backup and restore: see [backup.md](backup.md) (ADR-0012). Synology-specific instructions follow in milestone M7 (#38).
 
 ### Connecting AI providers
 

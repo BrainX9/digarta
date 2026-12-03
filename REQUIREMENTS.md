@@ -74,7 +74,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **NFR-06 Maintainability:** modular monolith, typed code, automated tests, ADRs.
 - **NFR-07 Internationalisation:** German and English **(decided 2026-12-01, #4)**. All UI strings are externalised (i18next/react-i18next, `frontend/src/locales/{de,en}.json`); a test enforces identical keys. The initial language follows the browser, English is the fallback, and an explicit choice is stored in the browser (later in the user profile).
 - **NFR-08 Observability:** structured logs, health and readiness endpoints, visible job and document states.
-- **NFR-09 Backup and recovery:** documented backup and tested restore **(open, M7)**.
+- **NFR-09 Backup and recovery:** documented backup and tested restore **(decided 2026-12-03, #37, ADR-0012)**: Hyper Backup of the stopped stack, the encryption key backed up separately by hand, a manual restore test every six months ([docs/operations/backup.md](docs/operations/backup.md)); implementation and first restore test in #38/#39.
 - **NFR-10 Future RAG:** database and text storage prepared for retrieval-augmented generation (ADR-0009).
 
 ## 5. Out of scope for version 1.0
