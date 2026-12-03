@@ -48,6 +48,9 @@ class RevisionInfo(BaseModel):
     created_at: datetime
     content: RevisionContent
     model_id: uuid.UUID | None = Field(default=None, description="AI model of a suggestion")
+    ai_external: bool | None = Field(
+        default=None, description="The suggestion's provider was external (text left the house)"
+    )
     report: list[FieldErrorInfo] = Field(
         default=[], description="Suggestion parts that were dropped, or the text was shortened"
     )
@@ -61,6 +64,7 @@ class RevisionInfo(BaseModel):
             created_at=revision.created_at,
             content=RevisionContent.model_validate(revision.content),
             model_id=revision.model_id,
+            ai_external=revision.ai_external,
             report=[FieldErrorInfo(**item) for item in revision.report or []],
         )
 
@@ -237,8 +241,8 @@ class SuggestionRequest(BaseModel):
         **_ERRORS,
         409: {
             "model": MetadataProblem,
-            "description": "wrong_state, model_unavailable, instance_required, not_connected, "
-            "metadata_unavailable or conflict",
+            "description": "wrong_state, model_unavailable, external_disabled, "
+            "instance_required, not_connected, metadata_unavailable or conflict",
         },
         429: {"description": "Upload rate limit reached (suggestions count against it)"},
     },

@@ -361,7 +361,8 @@
       "error": "Something went wrong. Please try again.",
       "encryption_unavailable": "The server has no encryption key, so nothing can be transferred.",
       "model_unavailable": "This AI model is not available.",
-      "instance_required": "Please choose the Paperless-ngx instance."
+      "instance_required": "Please choose the Paperless-ngx instance.",
+      "external_disabled": "External AI providers are currently blocked by the administrator."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -401,7 +402,9 @@
       "externalHint": "External model: the document text is sent to this provider.",
       "notice": "Revision {{number}} is an AI suggestion. Please check it before approving.",
       "truncated": "The document was too long for the model; only its beginning was used.",
-      "dropped": "These suggestions were dropped because they are not valid:"
+      "dropped": "These suggestions were dropped because they are not valid:",
+      "madeExternal": "Made by an external model: the document text was sent to its provider.",
+      "madeLocal": "Made by a local model."
     }
   },
   "ai": {
@@ -431,7 +434,8 @@
     "badges": {
       "external": "External",
       "local": "Local",
-      "disabled": "Disabled"
+      "disabled": "Disabled",
+      "killSwitch": "Blocked by the kill switch"
     },
     "keyStored": "API key stored (encrypted).",
     "noKey": "No API key.",
@@ -477,6 +481,16 @@
       "rate_limited": "The provider is limiting requests. Please try again later.",
       "invalid_response": "The answer did not look like this provider type. Check the address and type.",
       "error": "Something went wrong. Please try again."
+    },
+    "killSwitch": {
+      "title": "External AI providers",
+      "allowed": "Allowed: users may choose external models; document text is then sent to that provider.",
+      "blocked": "Blocked by the kill switch: no document text is sent to external providers, not even for suggestions already waiting. Local models keep working.",
+      "changed": "Last changed: {{when}}",
+      "block": "Block external providers",
+      "confirm": "Block all external providers now?",
+      "blockYes": "Block now",
+      "allow": "Allow external providers again"
     }
   }
 }

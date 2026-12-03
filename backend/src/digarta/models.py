@@ -1,6 +1,6 @@
 """Imports every model module so ``Base.metadata`` is complete (Alembic, tests)."""
 
-from digarta.ai.models import AIModel, AIProviderRecord
+from digarta.ai.models import AIModel, AIProviderRecord, SystemSettings
 from digarta.audit.models import AuditEvent
 from digarta.auth.models import ApiKey, LoginThrottle, Session
 from digarta.core.models import Base
@@ -33,6 +33,7 @@ __all__ = [
     "PaperlessInstance",
     "PaperlessMetadata",
     "Session",
+    "SystemSettings",
     "UploadThrottle",
     "User",
 ]

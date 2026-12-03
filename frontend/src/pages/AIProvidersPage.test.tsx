@@ -46,6 +46,8 @@ function api(list: () => ProviderInfo[], extra: Handlers = {}, me: object = ADMI
     "GET /api/v1/auth/me": () => json(me),
     "GET /api/v1/meta": () => json(META),
     [`GET ${URL_BASE}`]: () => json(list()),
+    "GET /api/v1/admin/settings/ai": () =>
+      json({ external_enabled: true, updated_at: null, updated_by: null }),
     ...extra,
   });
 }
@@ -248,5 +250,53 @@ describe("AI providers page", () => {
     });
     await renderApp("/ai-providers");
     expect(await screen.findByText("The AI providers could not be loaded.")).toBeInTheDocument();
+  });
+});
+
+describe("kill switch for external providers", () => {
+  it("blocks after confirmation and allows again", async () => {
+    let enabled = true;
+    const requests = api(() => [provider({ external: true, name: "Cloud" })], {
+      "GET /api/v1/admin/settings/ai": () =>
+        json({
+          external_enabled: enabled,
+          updated_at: enabled ? null : "2026-12-03T10:00:00Z",
+          updated_by: null,
+        }),
+      "PUT /api/v1/admin/settings/ai": async (request) => {
+        enabled = ((await request.json()) as { external_enabled: boolean }).external_enabled;
+        return json({ external_enabled: enabled, updated_at: null, updated_by: null });
+      },
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    const card = await screen.findByRole("region", { name: "External AI providers" });
+    expect(within(card).getByText(/Allowed: users may choose/)).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Block external providers" }));
+    await user.click(within(card).getByRole("button", { name: "Cancel" }));
+    await user.click(within(card).getByRole("button", { name: "Block external providers" }));
+    expect(within(card).getByText("Block all external providers now?")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Block now" }));
+    expect(
+      await within(card).findByText(/Blocked by the kill switch: no document text/),
+    ).toBeInTheDocument();
+    expect(within(card).getByText(/Last changed:/)).toBeInTheDocument();
+    const cloud = screen.getByRole("region", { name: "Cloud" });
+    expect(within(cloud).getByText("Blocked by the kill switch")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Allow external providers again" }));
+    expect(await within(card).findByText(/Allowed: users may choose/)).toBeInTheDocument();
+    const put = requests.find((r) => r.method === "PUT");
+    expect(put?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+  });
+
+  it("reports a failed switch", async () => {
+    api(() => [], {
+      "PUT /api/v1/admin/settings/ai": () => json({ detail: "x" }, 500),
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Block external providers" }));
+    await user.click(screen.getByRole("button", { name: "Block now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
   });
 });

@@ -123,3 +123,23 @@ export function deleteModel(providerId: string, modelId: string): Promise<AIResu
     }),
   );
 }
+
+export const aiSettingsQueryKey = ["admin", "settings", "ai"] as const;
+
+export function useAISettings() {
+  return useQuery({
+    queryKey: aiSettingsQueryKey,
+    queryFn: async () => {
+      const { data, response } = await api.GET("/api/v1/admin/settings/ai");
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+/** The kill switch for external AI providers (FR-32). */
+export function setExternalEnabled(enabled: boolean): Promise<AIResult<unknown>> {
+  return attempt(() =>
+    api.PUT("/api/v1/admin/settings/ai", { body: { external_enabled: enabled } }),
+  );
+}

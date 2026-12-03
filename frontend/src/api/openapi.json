@@ -1,6 +1,44 @@
 {
   "components": {
     "schemas": {
+      "AISettings": {
+        "properties": {
+          "external_enabled": {
+            "description": "False: the kill switch blocks every external provider (FR-32)",
+            "title": "External Enabled",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "external_enabled"
+        ],
+        "title": "AISettings",
+        "type": "object"
+      },
       "AdminInstanceInfo": {
         "properties": {
           "base_url": {
@@ -1606,6 +1644,18 @@
       },
       "RevisionInfo": {
         "properties": {
+          "ai_external": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The suggestion's provider was external (text left the house)",
+            "title": "Ai External"
+          },
           "content": {
             "$ref": "#/components/schemas/RevisionContent"
           },
@@ -1860,6 +1910,19 @@
         ],
         "title": "TextSource",
         "type": "string"
+      },
+      "UpdateAISettings": {
+        "properties": {
+          "external_enabled": {
+            "title": "External Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "external_enabled"
+        ],
+        "title": "UpdateAISettings",
+        "type": "object"
       },
       "UpdateInstanceRequest": {
         "properties": {
@@ -2634,6 +2697,67 @@
           }
         },
         "summary": "Update Instance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/ai": {
+      "get": {
+        "operationId": "get_ai_settings_api_v1_admin_settings_ai_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AISettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ai Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "The kill switch: takes effect at once, also for suggestions already waiting.",
+        "operationId": "update_ai_settings_api_v1_admin_settings_ai_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAISettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AISettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Ai Settings",
         "tags": [
           "admin"
         ]
@@ -3606,7 +3730,7 @@
                 }
               }
             },
-            "description": "wrong_state, model_unavailable, instance_required, not_connected, metadata_unavailable or conflict"
+            "description": "wrong_state, model_unavailable, external_disabled, instance_required, not_connected, metadata_unavailable or conflict"
           },
           "422": {
             "content": {

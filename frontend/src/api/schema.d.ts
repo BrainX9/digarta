@@ -131,6 +131,27 @@ export interface paths {
         patch: operations["update_instance_api_v1_admin_paperless_instances__instance_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ai Settings */
+        get: operations["get_ai_settings_api_v1_admin_settings_ai_get"];
+        /**
+         * Update Ai Settings
+         * @description The kill switch: takes effect at once, also for suggestions already waiting.
+         */
+        put: operations["update_ai_settings_api_v1_admin_settings_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/models": {
         parameters: {
             query?: never;
@@ -629,6 +650,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AISettings */
+        AISettings: {
+            /**
+             * External Enabled
+             * @description False: the kill switch blocks every external provider (FR-32)
+             */
+            external_enabled: boolean;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+        };
         /** AdminInstanceInfo */
         AdminInstanceInfo: {
             /** Base Url */
@@ -1230,6 +1263,11 @@ export interface components {
         };
         /** RevisionInfo */
         RevisionInfo: {
+            /**
+             * Ai External
+             * @description The suggestion's provider was external (text left the house)
+             */
+            ai_external?: boolean | null;
             content: components["schemas"]["RevisionContent"];
             /**
              * Created At
@@ -1349,6 +1387,11 @@ export interface components {
          * @enum {string}
          */
         TextSource: "native" | "ocr";
+        /** UpdateAISettings */
+        UpdateAISettings: {
+            /** External Enabled */
+            external_enabled: boolean;
+        };
         /** UpdateInstanceRequest */
         UpdateInstanceRequest: {
             /** Base Url */
@@ -1969,6 +2012,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_ai_settings_api_v1_admin_settings_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AISettings"];
+                };
+            };
+        };
+    };
+    update_ai_settings_api_v1_admin_settings_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAISettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AISettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -2780,7 +2876,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description wrong_state, model_unavailable, instance_required, not_connected, metadata_unavailable or conflict */
+            /** @description wrong_state, model_unavailable, external_disabled, instance_required, not_connected, metadata_unavailable or conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

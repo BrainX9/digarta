@@ -1,6 +1,7 @@
 """AI providers and models, managed by admins (ADR-0008, #30, #31)."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -52,3 +53,19 @@ class AIModel(UUIDPrimaryKey, Timestamps, Base):
     context_tokens: Mapped[int]
     max_output_tokens: Mapped[int]
     timeout_seconds: Mapped[int]
+
+
+class SystemSettings(Base):
+    """Instance-wide switches set by admins; exactly one row (``id = 1``)."""
+
+    __tablename__ = "system_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="single_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    # Kill switch for external AI providers (FR-32): document text never leaves the house
+    # while this is false, not even for suggestions that were already queued.
+    external_ai_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime | None]
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )

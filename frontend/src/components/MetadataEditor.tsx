@@ -251,6 +251,9 @@ function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
   return (
     <div className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">
       <p className="font-medium">{t("metadata.suggest.notice", { number: revision.number })}</p>
+      <p>
+        {t(revision.ai_external ? "metadata.suggest.madeExternal" : "metadata.suggest.madeLocal")}
+      </p>
       {truncated && <p>{t("metadata.suggest.truncated")}</p>}
       {dropped.length > 0 && (
         <>
@@ -1021,7 +1024,9 @@ function RevisionList({ revisions }: { revisions: RevisionInfo[] }) {
             {t("metadata.historyEntry", {
               number: revision.number,
               when: format.format(new Date(revision.created_at)),
-              source: t(`metadata.sources.${revision.source}`),
+              source:
+                t(`metadata.sources.${revision.source}`) +
+                (revision.ai_external ? ` (${t("metadata.suggest.external")})` : ""),
               title: revision.content.title,
             })}
           </li>
