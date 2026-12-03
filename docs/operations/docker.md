@@ -39,7 +39,7 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 6. Point your reverse proxy at `http://<host>:${DIGARTA_PORT}` (default 8030). Add the proxy's network to `DIGARTA_TRUSTED_PROXIES`, so client IPs for login throttling come from `X-Forwarded-For`.
 
-Backup and restore: see [backup.md](backup.md) (ADR-0012). Synology-specific instructions follow in milestone M7 (#38).
+Backup and restore: see [backup.md](backup.md) (ADR-0012). On a Synology NAS: see [synology.md](synology.md). To store the database and documents in folders instead of volumes, set `DIGARTA_DB_DIR` and `DIGARTA_DATA_DIR` in `.env`.
 
 ### Connecting AI providers
 

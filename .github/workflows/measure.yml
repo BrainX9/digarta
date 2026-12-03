@@ -1,0 +1,32 @@
+# Resource measurement on x86_64 (NFR-03, #38): idle and during OCR, against the built image.
+# Runs on demand and when the measurement itself changes; the report is in the job summary.
+# Not a required check: runner hardware differs from the production NAS.
+name: Resource measurement
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/measure-resources.sh
+      - .github/workflows/measure.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Measure (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          scripts/checks.sh measure | tee measure.log
+          sed -n '/^## DIGARTA resource measurement/,$p' measure.log >> "$GITHUB_STEP_SUMMARY"
