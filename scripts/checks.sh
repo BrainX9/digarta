@@ -67,7 +67,20 @@ wait_for() {
   return 1
 }
 
+# The browser image and @playwright/test must have exactly the same version, or the browsers are
+# missing (Dependabot updates only the npm package; the image follows in the same pull request).
+check_playwright_pair() {
+  local image package
+  image="$(sed -n 's/^FROM .*playwright:v\([0-9.]*\)-.*/\1/p' "$ROOT/ci/tools/playwright.Dockerfile")"
+  package="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["devDependencies"]["@playwright/test"])' "$E2E/package.json")"
+  if [[ "$image" != "$package" ]]; then
+    echo "Playwright versions differ: image $image (ci/tools/playwright.Dockerfile), package $package (e2e/package.json). Update the image tag and digest to $package." >&2
+    return 1
+  fi
+}
+
 check_e2e() {
+  check_playwright_pair
   # shellcheck disable=SC1091
   source "$E2E/e2e.env"
   local base="http://127.0.0.1:$DIGARTA_PORT" paperless="http://127.0.0.1:$PAPERLESS_PORT"

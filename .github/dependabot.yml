@@ -23,6 +23,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # The browser image must match @playwright/test exactly; it is updated together with the
+      # npm package in that package's update PR (scripts/checks.sh e2e checks the pair).
+      - dependency-name: mcr.microsoft.com/playwright
     labels: [type:chore, area:infra]
     commit-message:
       prefix: chore(deps)
