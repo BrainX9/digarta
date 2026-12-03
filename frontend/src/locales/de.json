@@ -407,7 +407,15 @@
       "dropped": "Diese Vorschläge wurden verworfen, weil sie nicht gültig sind:",
       "madeExternal": "Von einem externen Modell erstellt: Der Dokumenttext wurde an dessen Anbieter gesendet.",
       "madeLocal": "Von einem lokalen Modell erstellt."
-    }
+    },
+    "diff": {
+      "since": "Änderungen gegenüber Revision {{revision}}:",
+      "first": "Werte der ersten Revision:",
+      "none": "Keine Änderungen.",
+      "sinceSuggestion": "Geändert gegenüber dem KI-Vorschlag (Revision {{revision}})",
+      "unchangedSuggestion": "Unverändert vom KI-Vorschlag übernommen. Bitte prüfe die Werte."
+    },
+    "tagsLabel": "Tags"
   },
   "ai": {
     "title": "KI-Anbieter",

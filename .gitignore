@@ -42,3 +42,8 @@ coverage/
 
 # Claude Code (personal)
 .claude/settings.local.json
+
+# End-to-end test (#36)
+e2e/.run/
+e2e/test-results/
+e2e/playwright-report/

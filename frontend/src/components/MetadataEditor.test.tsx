@@ -166,6 +166,10 @@ describe("metadata editor", () => {
     });
     expect(await screen.findByText("1 revision")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Approve…" })).toBeInTheDocument();
+    // The form is rebuilt for the new revision; the confirmation stays (found by #36's E2E).
+    expect(screen.getByRole("status")).toHaveTextContent("Saved as revision 1.");
+    await user.type(screen.getByLabelText("Title"), " neu");
+    expect(screen.queryByText("Saved as revision 1.")).not.toBeInTheDocument();
   });
 
   it("approves exactly the current revision after confirmation and can withdraw it", async () => {
@@ -730,5 +734,73 @@ describe("external suggestions", () => {
     expect(screen.getByText(/AI suggestion \(external\): Rechnung März/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create suggestion" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("blocked by the administrator");
+  });
+});
+
+describe("differences", () => {
+  function changed(
+    number: number,
+    source: RevisionInfo["source"],
+    overrides: Partial<RevisionInfo["content"]>,
+  ): RevisionInfo {
+    const base = revision(number);
+    return { ...base, source, content: { ...base.content, ...overrides } };
+  }
+
+  it("shows what each revision changed", async () => {
+    const revisions = [
+      changed(3, "manual", { title: "Rechnung März", correspondent: null, tags: [3, 4] }),
+      changed(2, "chat", { title: "Rechnung März" }),
+      changed(1, "ai", { title: "Rechnung" }),
+    ];
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 3 }), revisions });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("3 revisions"));
+    await user.click(screen.getByText(/Revision 3 – .* – by hand/));
+    const third = screen.getByText("Changes since revision 2:").parentElement as HTMLElement;
+    expect(third).toHaveTextContent("Correspondent: ACME → –");
+    expect(third).toHaveTextContent("Tags: Posteingang → Posteingang, Steuer");
+    expect(third).not.toHaveTextContent("Title");
+    await user.click(screen.getByText(/Revision 2 – .* – chat/));
+    expect(screen.getByText("Changes since revision 1:").parentElement).toHaveTextContent(
+      "Title: Rechnung → Rechnung März",
+    );
+    await user.click(screen.getByText(/Revision 1 – .* – AI suggestion/));
+    const first = screen.getByText("Values of the first revision:").parentElement as HTMLElement;
+    expect(first).toHaveTextContent("Title: – → Rechnung");
+    expect(first).toHaveTextContent("Betrag: – → EUR12.50");
+  });
+
+  it("shows in the approval dialog what differs from the AI suggestion", async () => {
+    const revisions = [
+      changed(2, "manual", { title: "Rechnung März", correspondent: null }),
+      changed(1, "ai", { title: "Rechnung" }),
+    ];
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 2 }), revisions });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    const diff = screen.getByRole("region", {
+      name: "Changed since the AI suggestion (revision 1)",
+    });
+    expect(diff).toHaveTextContent("Title: Rechnung → Rechnung März");
+    expect(diff).toHaveTextContent("Correspondent: ACME → –");
+  });
+
+  it("says when the AI suggestion is approved unchanged, and nothing without one", async () => {
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [changed(1, "ai", {})] });
+    const view = await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    expect(
+      screen.getByText(/Taken over from the AI suggestion without changes/),
+    ).toBeInTheDocument();
+    view.unmount();
+
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [revision(1)] });
+    await renderApp(`/documents/${ID}`);
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("AI suggestion");
   });
 });

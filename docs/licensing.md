@@ -182,3 +182,10 @@ GitHub Actions (pinned by commit SHA): `actions/checkout` 7.0.1 (MIT), `astral-s
 pytest, Ruff, mypy, Vitest, Playwright, ESLint, Prettier, Testcontainers, Bandit, pip-audit, Trivy, Gitleaks, OWASP ZAP (MIT/Apache-2.0/BSD), Semgrep CE (LGPL-2.1; registry rules have their own terms, used in CI only). Their licences do not affect the project licence.
 
 Backend development dependencies (`backend/pyproject.toml`, 2026-12-01): pytest 9.2.0 (MIT), pytest-asyncio 1.5.0 (Apache-2.0), pytest-cov 7.1.0 (MIT), ruff 0.17.6 (MIT), mypy 2.4.1 (MIT), testcontainers 4.15.0 (Apache-2.0), hypothesis 6.170.17 (MPL-2.0, file-level copyleft, development only; property-based tests since #20) with sortedcontainers 2.4.0 (Apache-2.0). The Starlette test client uses the runtime dependency httpx2 (see above).
+
+End-to-end test (`e2e/`, #36, 2026-12-03; never part of the image):
+- **npm:** `@playwright/test` 1.65.0 (released 2026-11-05, Apache-2.0, Microsoft) with `playwright` and `playwright-core` 1.65.0 (Apache-2.0); OSV without findings. 1.65.2 waits for the 7-day minimum release age.
+- **Images:**
+  - `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe` (browsers; `ci/tools/playwright.Dockerfile`);
+  - `python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604` (runs the simulated AI provider `e2e/fake_ai.py`, standard library only);
+  - Paperless-ngx 3.5.1 and Valkey 8.1.12 as in the integration test above.

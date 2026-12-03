@@ -95,6 +95,8 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
   const revisions = useRevisions(document.id, document.revision);
   const current = revisions.data?.[0];
   const connected = (overview.data?.instances ?? []).filter((i) => i.connection);
+  // Kept here: a saved revision remounts the form, and the confirmation must survive that.
+  const [savedRevision, setSavedRevision] = useState<number | null>(null);
 
   if (overview.isPending || (document.revision > 0 && revisions.isPending)) {
     return <p className="text-sm text-slate-600">{t("status.loading")}</p>;
@@ -141,7 +143,10 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
           key={String(document.revision)}
           document={document}
           current={current}
+          suggestion={revisions.data?.find((r) => r.source !== "manual")}
           instances={connected.map((i) => ({ id: i.id, name: i.name }))}
+          saved={savedRevision === document.revision}
+          onSaved={setSavedRevision}
         />
       )}
       {revisions.data && revisions.data.length > 0 && <RevisionList revisions={revisions.data} />}
@@ -384,11 +389,17 @@ function conflictMessage(t: TFunction, result: ChangeResult): string | null {
 function MetadataForm({
   document,
   current,
+  suggestion,
   instances,
+  saved,
+  onSaved,
 }: {
   document: DocumentInfo;
   current: RevisionInfo | undefined;
+  suggestion: RevisionInfo | undefined;
   instances: { id: string; name: string }[];
+  saved: boolean;
+  onSaved: (revision: number | null) => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -402,7 +413,6 @@ function MetadataForm({
   const [draft, setDraft] = useState<Draft>(initial);
   const [errors, setErrors] = useState<FieldErrorInfo[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const metadata = usePaperlessMetadata(instanceId);
@@ -412,7 +422,7 @@ function MetadataForm({
 
   function update(changes: Partial<Draft>) {
     setDraft({ ...draft, ...changes });
-    setSaved(false);
+    onSaved(null);
   }
 
   function fieldError(field: string): string | undefined {
@@ -435,7 +445,7 @@ function MetadataForm({
     setErrors(result.kind === "invalid" || result.kind === "conflict" ? result.errors : []);
     setMessage(conflictMessage(t, result));
     if (result.kind === "ok") {
-      setSaved(true);
+      onSaved(result.document.revision);
       await refreshDocument();
     }
   }
@@ -464,7 +474,7 @@ function MetadataForm({
           value={instanceId}
           onChange={(event) => {
             setInstanceId(event.target.value);
-            setSaved(false);
+            onSaved(null);
           }}
         >
           {instances.length > 1 && <option value="">{t("metadata.choose")}</option>}
@@ -593,6 +603,7 @@ function MetadataForm({
       {confirming && current && data && (
         <ApprovalDialog
           revision={current}
+          suggestion={suggestion}
           metadata={data}
           busy={busy}
           onConfirm={() => void onApprove()}
@@ -939,42 +950,81 @@ function CustomFieldInput({
   );
 }
 
+/** Labelled, readable values of a revision's content, in form order. */
+function contentRows(
+  t: TFunction,
+  content: RevisionInfo["content"],
+  metadata: PaperlessMetadataView | undefined,
+): [string, string][] {
+  const name = (list: { id: number; name: string }[] | undefined, id: number | null | undefined) =>
+    id ? (list?.find((item) => item.id === id)?.name ?? `#${String(id)}`) : "–";
+  return [
+    [t("metadata.title"), content.title],
+    [t("metadata.created"), content.created ?? "–"],
+    [t("metadata.correspondent"), name(metadata?.correspondents, content.correspondent)],
+    [t("metadata.documentType"), name(metadata?.document_types, content.document_type)],
+    [t("metadata.tagsLabel"), content.tags.map((id) => name(metadata?.tags, id)).join(", ") || "–"],
+    [t("metadata.asn"), content.archive_serial_number?.toString() ?? "–"],
+    ...content.custom_fields.map((item): [string, string] => [
+      name(metadata?.custom_fields, item.field),
+      readable(
+        t,
+        metadata?.custom_fields.find((f) => f.id === item.field),
+        item.value,
+      ),
+    ]),
+  ];
+}
+
+/** The fields that differ between two contents: [label, before, after] (FR-43, #36). */
+function diffRows(
+  t: TFunction,
+  before: RevisionInfo["content"] | undefined,
+  after: RevisionInfo["content"],
+  metadata: PaperlessMetadataView | undefined,
+): [string, string, string][] {
+  const old = new Map(before ? contentRows(t, before, metadata) : []);
+  const now = new Map(contentRows(t, after, metadata));
+  const labels = [...now.keys(), ...[...old.keys()].filter((label) => !now.has(label))];
+  return labels
+    .map((label): [string, string, string] => [label, old.get(label) ?? "–", now.get(label) ?? "–"])
+    .filter(([, was, is]) => was !== is);
+}
+
+function DiffList({ rows }: { rows: [string, string, string][] }) {
+  return (
+    <ul className="space-y-0.5">
+      {rows.map(([label, was, is]) => (
+        <li key={label} className="break-words">
+          <span className="text-slate-600">{label}:</span> <del className="text-red-800">{was}</del>{" "}
+          → <ins className="text-green-800 no-underline">{is}</ins>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ApprovalDialog({
   revision,
+  suggestion,
   metadata,
   busy,
   onConfirm,
   onCancel,
 }: {
   revision: RevisionInfo;
+  suggestion: RevisionInfo | undefined;
   metadata: PaperlessMetadataView;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const content = revision.content;
-  const name = (list: { id: number; name: string }[], id: number | null | undefined) =>
-    id ? (list.find((item) => item.id === id)?.name ?? `#${String(id)}`) : "–";
-  const rows: [string, string][] = [
-    [t("metadata.title"), content.title],
-    [t("metadata.created"), content.created ?? "–"],
-    [t("metadata.correspondent"), name(metadata.correspondents, content.correspondent)],
-    [t("metadata.documentType"), name(metadata.document_types, content.document_type)],
-    [
-      t("metadata.tags", { count: content.tags.length }),
-      content.tags.map((id) => name(metadata.tags, id)).join(", ") || "–",
-    ],
-    [t("metadata.asn"), content.archive_serial_number?.toString() ?? "–"],
-    ...content.custom_fields.map((item): [string, string] => [
-      name(metadata.custom_fields, item.field),
-      readable(
-        t,
-        metadata.custom_fields.find((f) => f.id === item.field),
-        item.value,
-      ),
-    ]),
-  ];
+  const rows = contentRows(t, revision.content, metadata);
+  const changed =
+    suggestion && suggestion.number !== revision.number
+      ? diffRows(t, suggestion.content, revision.content, metadata)
+      : [];
   return (
     <Card role="dialog" aria-labelledby="approve-title" className="border-blue-300 bg-blue-50">
       <h3 id="approve-title" className="font-semibold text-slate-900">
@@ -989,6 +1039,21 @@ function ApprovalDialog({
           </div>
         ))}
       </dl>
+      {suggestion && (
+        <section
+          aria-labelledby="approve-diff"
+          className="mt-3 rounded-md border border-violet-200 bg-white p-2 text-sm"
+        >
+          <h4 id="approve-diff" className="font-medium text-violet-900">
+            {t("metadata.diff.sinceSuggestion", { revision: suggestion.number })}
+          </h4>
+          {changed.length > 0 ? (
+            <DiffList rows={changed} />
+          ) : (
+            <p className="text-violet-900">{t("metadata.diff.unchangedSuggestion")}</p>
+          )}
+        </section>
+      )}
       <div className="mt-4 flex gap-2">
         <Button type="button" disabled={busy} onClick={onConfirm}>
           {t("metadata.approveConfirm", { revision: revision.number })}
@@ -1017,6 +1082,7 @@ function readable(t: TFunction, field: CustomField | undefined, value: unknown):
 
 function RevisionList({ revisions }: { revisions: RevisionInfo[] }) {
   const { t, i18n } = useTranslation();
+  const metadata = usePaperlessMetadata(revisions[0]?.instance_id ?? "");
   const format = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -1027,18 +1093,34 @@ function RevisionList({ revisions }: { revisions: RevisionInfo[] }) {
         {t("metadata.history", { count: revisions.length })}
       </summary>
       <ol className="mt-2 space-y-1">
-        {revisions.map((revision) => (
-          <li key={revision.number} className="text-slate-700">
-            {t("metadata.historyEntry", {
-              number: revision.number,
-              when: format.format(new Date(revision.created_at)),
-              source:
-                t(`metadata.sources.${revision.source}`) +
-                (revision.ai_external ? ` (${t("metadata.suggest.external")})` : ""),
-              title: revision.content.title,
-            })}
-          </li>
-        ))}
+        {revisions.map((revision, index) => {
+          const previous = revisions[index + 1];
+          const rows = diffRows(t, previous?.content, revision.content, metadata.data);
+          return (
+            <li key={revision.number} className="text-slate-700">
+              <details>
+                <summary className="cursor-pointer">
+                  {t("metadata.historyEntry", {
+                    number: revision.number,
+                    when: format.format(new Date(revision.created_at)),
+                    source:
+                      t(`metadata.sources.${revision.source}`) +
+                      (revision.ai_external ? ` (${t("metadata.suggest.external")})` : ""),
+                    title: revision.content.title,
+                  })}
+                </summary>
+                <div className="mt-1 ml-4 rounded-md bg-slate-50 p-2">
+                  <p className="text-xs text-slate-600">
+                    {previous
+                      ? t("metadata.diff.since", { revision: previous.number })
+                      : t("metadata.diff.first")}
+                  </p>
+                  {rows.length > 0 ? <DiffList rows={rows} /> : <p>{t("metadata.diff.none")}</p>}
+                </div>
+              </details>
+            </li>
+          );
+        })}
       </ol>
     </details>
   );

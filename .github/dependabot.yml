@@ -28,7 +28,7 @@ updates:
       prefix: chore(deps)
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories: [/, /e2e]
     schedule:
       interval: weekly
     cooldown:
@@ -51,7 +51,7 @@ updates:
       prefix: ci(deps)
 
   - package-ecosystem: npm
-    directories: [/frontend, /ci/tools/pnpm]
+    directories: [/frontend, /e2e, /ci/tools/pnpm]
     schedule:
       interval: weekly
     cooldown:

@@ -91,3 +91,7 @@ Rules:
 ## Chat (2026-12-03, #35)
 
 The metadata chat (FR-35) does **not** change the document's state. Its answers are proposals; applying one is a revision save (source `chat`) through the same rules as a manual save. So a chat neither moves a document to AI_PROCESSING nor approves or exports it.
+
+## Review aids (2026-12-03, #36)
+
+The approval dialog lists the values to be transferred and what differs from the latest AI or chat result (or says that the AI result is taken over unchanged). The revision history shows each revision's changes against the previous one. The whole flow up to the transfer is covered by the end-to-end test (TESTING.md).

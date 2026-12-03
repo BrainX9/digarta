@@ -70,6 +70,35 @@ jobs:
       # Export against a real Paperless-ngx and Valkey (Testcontainers, images pinned by digest).
       - run: scripts/checks.sh paperless
 
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # pnpm from a lockfile with integrity hashes (ci/tools/pnpm), no install scripts.
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix ci/tools/pnpm
+          echo "$GITHUB_WORKSPACE/ci/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+      # Upload, OCR, AI suggestion, chat, review, approval and transfer against the built image,
+      # a real Paperless-ngx and a simulated AI provider (#36, TESTING.md).
+      - run: scripts/checks.sh e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          retention-days: 7
+
   frontend:
     name: Frontend (lint, types, tests, audit)
     runs-on: ubuntu-24.04
