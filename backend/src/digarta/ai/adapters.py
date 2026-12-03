@@ -5,7 +5,7 @@ size and time limits). Provider error texts are never passed on.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -89,6 +89,36 @@ class _Http:
             raise AIError(AIErrorCode.INVALID_RESPONSE) from None
         return body
 
+    async def stream(
+        self, path: str, *, json_body: object, timeout_seconds: float
+    ) -> AsyncIterator[str]:
+        """The response lines of a streamed request (#35); errors as ``AIError``."""
+        try:
+            async with self.client.stream(
+                "POST",
+                _join(self.base_url, path),
+                headers=self.headers,
+                json_body=json_body,
+                max_bytes=MAX_RESPONSE_BYTES,
+                timeout_seconds=timeout_seconds,
+            ) as response:
+                if response.status_code != 200:
+                    raise error_for_status(response.status_code)
+                async for line in response.lines:
+                    yield line
+        except OutboundError as exc:
+            raise AIError(_OUTBOUND_CODES.get(exc.code, AIErrorCode.UNREACHABLE)) from None
+
+
+def _json_line(line: str) -> dict[str, object]:
+    try:
+        data: object = json.loads(line)
+    except ValueError:
+        raise AIError(AIErrorCode.INVALID_RESPONSE) from None
+    if not isinstance(data, dict):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    return data
+
 
 @dataclass(frozen=True)
 class OpenAICompatibleProvider:
@@ -117,31 +147,10 @@ class OpenAICompatibleProvider:
 
     async def complete_structured(self, request: StructuredRequest) -> StructuredResult:
         check_budget(request)
-        if request.limits.structured_output is StructuredOutput.JSON_SCHEMA:
-            response_format: dict[str, object] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": request.schema_name,
-                    "schema": dict(request.schema),
-                    "strict": True,
-                },
-            }
-        else:
-            response_format = {"type": "json_object"}
         body = await self._http().call(
             "POST",
             "chat/completions",
-            json_body={
-                "model": request.model,
-                "messages": [
-                    {"role": "system", "content": request.system},
-                    {"role": "user", "content": request.user},
-                ],
-                "temperature": 0,
-                "max_tokens": request.limits.max_output_tokens,
-                "response_format": response_format,
-                "stream": False,
-            },
+            json_body=_openai_body(request, stream=False),
             timeout_seconds=request.limits.timeout_seconds,
         )
         choices = body.get("choices") if isinstance(body, dict) else None
@@ -161,6 +170,91 @@ class OpenAICompatibleProvider:
             input_tokens=_int(usage.get("prompt_tokens")),
             output_tokens=_int(usage.get("completion_tokens")),
         )
+
+    async def stream_structured(
+        self, request: StructuredRequest
+    ) -> AsyncIterator[str | StructuredResult]:
+        """Server-sent events (``data: {chunk}`` lines, ``data: [DONE]`` at the end)."""
+        check_budget(request)
+        content: list[str] = []
+        finish: str | None = None
+        usage: dict[str, object] = {}
+        async for line in self._http().stream(
+            "chat/completions",
+            json_body=_openai_body(request, stream=True),
+            timeout_seconds=request.limits.timeout_seconds,
+        ):
+            if not line.startswith("data:"):
+                continue  # blank lines, comments and other SSE fields
+            payload = line.removeprefix("data:").strip()
+            if payload == "[DONE]":
+                break
+            chunk = _json_line(payload)
+            if isinstance(chunk.get("usage"), dict):
+                usage = chunk["usage"]  # type: ignore[assignment]
+            choices = chunk.get("choices")
+            if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                continue
+            choice = choices[0]
+            delta = choice.get("delta")
+            piece = delta.get("content") if isinstance(delta, dict) else None
+            if isinstance(piece, str) and piece:
+                content.append(piece)
+                yield piece
+            if isinstance(choice.get("finish_reason"), str):
+                finish = choice["finish_reason"]
+        if finish == "length":
+            raise AIError(AIErrorCode.OUTPUT_TRUNCATED)
+        yield StructuredResult(
+            data=parse_object("".join(content)),
+            finish_reason=finish,
+            input_tokens=_int(usage.get("prompt_tokens")),
+            output_tokens=_int(usage.get("completion_tokens")),
+        )
+
+
+def _openai_body(request: StructuredRequest, *, stream: bool) -> dict[str, object]:
+    if request.limits.structured_output is StructuredOutput.JSON_SCHEMA:
+        response_format: dict[str, object] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": request.schema_name,
+                "schema": dict(request.schema),
+                "strict": True,
+            },
+        }
+    else:
+        response_format = {"type": "json_object"}
+    body: dict[str, object] = {
+        "model": request.model,
+        "messages": request.messages(),
+        "temperature": 0,
+        "max_tokens": request.limits.max_output_tokens,
+        "response_format": response_format,
+        "stream": stream,
+    }
+    if stream:
+        body["stream_options"] = {"include_usage": True}
+    return body
+
+
+def _ollama_body(request: StructuredRequest, *, stream: bool) -> dict[str, object]:
+    output_format: object = (
+        dict(request.schema)
+        if request.limits.structured_output is StructuredOutput.JSON_SCHEMA
+        else "json"
+    )
+    return {
+        "model": request.model,
+        "messages": request.messages(),
+        "stream": stream,
+        "format": output_format,
+        "options": {
+            "temperature": 0,
+            "num_predict": request.limits.max_output_tokens,
+            "num_ctx": request.limits.context_tokens,
+        },
+    }
 
 
 @dataclass(frozen=True)
@@ -205,28 +299,10 @@ class OllamaProvider:
 
     async def complete_structured(self, request: StructuredRequest) -> StructuredResult:
         check_budget(request)
-        output_format: object = (
-            dict(request.schema)
-            if request.limits.structured_output is StructuredOutput.JSON_SCHEMA
-            else "json"
-        )
         body = await self._http().call(
             "POST",
             "api/chat",
-            json_body={
-                "model": request.model,
-                "messages": [
-                    {"role": "system", "content": request.system},
-                    {"role": "user", "content": request.user},
-                ],
-                "stream": False,
-                "format": output_format,
-                "options": {
-                    "temperature": 0,
-                    "num_predict": request.limits.max_output_tokens,
-                    "num_ctx": request.limits.context_tokens,
-                },
-            },
+            json_body=_ollama_body(request, stream=False),
             timeout_seconds=request.limits.timeout_seconds,
         )
         if not isinstance(body, dict):
@@ -241,4 +317,39 @@ class OllamaProvider:
             finish_reason=done if isinstance(done, str) else None,
             input_tokens=_int(body.get("prompt_eval_count")),
             output_tokens=_int(body.get("eval_count")),
+        )
+
+    async def stream_structured(
+        self, request: StructuredRequest
+    ) -> AsyncIterator[str | StructuredResult]:
+        """Newline-delimited JSON; the last object has ``done: true`` and the counts."""
+        check_budget(request)
+        content: list[str] = []
+        last: dict[str, object] | None = None
+        async for line in self._http().stream(
+            "api/chat",
+            json_body=_ollama_body(request, stream=True),
+            timeout_seconds=request.limits.timeout_seconds,
+        ):
+            if not line.strip():
+                continue
+            chunk = _json_line(line)
+            message = chunk.get("message")
+            piece = message.get("content") if isinstance(message, dict) else None
+            if isinstance(piece, str) and piece:
+                content.append(piece)
+                yield piece
+            if chunk.get("done") is True:
+                last = chunk
+                break
+        if last is None:
+            raise AIError(AIErrorCode.INVALID_RESPONSE)  # the stream ended early
+        if last.get("done_reason") == "length":
+            raise AIError(AIErrorCode.OUTPUT_TRUNCATED)
+        done = last.get("done_reason")
+        yield StructuredResult(
+            data=parse_object("".join(content)),
+            finish_reason=done if isinstance(done, str) else None,
+            input_tokens=_int(last.get("prompt_eval_count")),
+            output_tokens=_int(last.get("eval_count")),
         )

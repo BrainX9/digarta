@@ -148,3 +148,49 @@ class DocumentExport(UUIDPrimaryKey, Base):
     started_at: Mapped[datetime]
     uploaded_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+
+class ChatRole(StrEnum):
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class DocumentChatMessage(UUIDPrimaryKey, Base):
+    """One turn of the metadata chat of a document (FR-35, #35); visible to its owner only.
+
+    An assistant message may carry a ``proposal`` (the changed metadata, validated); only
+    "apply" turns it into a revision. Rows disappear together with their document.
+    """
+
+    __tablename__ = "document_chat_messages"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role_valid"),
+        Index("ix_document_chat_messages_document", "document_id", "created_at"),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str]
+    created_at: Mapped[datetime]
+    # Assistant messages: model (no foreign key, like revisions), whether it was external,
+    # the instance whose metadata was used, the revision the proposal was made against,
+    # the proposal, what was dropped, an error code, and the revision made by "apply".
+    model_id: Mapped[uuid.UUID | None]
+    ai_external: Mapped[bool | None]
+    instance_id: Mapped[uuid.UUID | None]
+    base_revision: Mapped[int | None]
+    proposal: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    report: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    applied_revision: Mapped[int | None]
+
+
+class DocumentChatLock(Base):
+    """At most one chat turn runs per document; a stale lock expires (#35)."""
+
+    __tablename__ = "document_chat_locks"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    started_at: Mapped[datetime]

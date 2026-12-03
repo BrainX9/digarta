@@ -5,7 +5,18 @@ import uuid
 
 import pytest
 
-from digarta.ai.suggest import FENCE_CLOSE, SYSTEM, MetadataEntry, build_prompt, merge, schema_for
+from digarta.ai.provider import ChatMessage
+from digarta.ai.suggest import (
+    CHAT_SYSTEM,
+    FENCE_CLOSE,
+    SYSTEM,
+    MetadataEntry,
+    build_chat_prompt,
+    build_prompt,
+    merge,
+    proposal,
+    schema_for,
+)
 from digarta.documents.metadata import KnownMetadata, RevisionContent
 from digarta.paperless.metadata import MetadataKind as K
 from tests.injection import COMPROMISED, DROPPED, fence_markers
@@ -227,3 +238,47 @@ def test_a_compromised_answer_keeps_only_valid_metadata() -> None:
     assert content["instance_id"] == str(INSTANCE)
     assert set(content) == set(_base().canonical())  # no extra keys such as approve or owner
     assert {r["field"] for r in result.report} == DROPPED
+
+
+def test_chat_prompt_keeps_recent_turns_and_shortens_the_document() -> None:
+    history = [ChatMessage("user", f"Nachricht {n} " + "x" * 3000) for n in range(10)]
+    prompt = build_chat_prompt(
+        ["Seite " * 20_000],
+        ENTRIES,
+        _base(title="Rechnung", tags=[3]),
+        history,
+        "Titel kürzer",
+        context_tokens=8192,
+        max_output_tokens=512,
+    )
+    assert prompt.system == CHAT_SYSTEM
+    assert prompt.user == "Titel kürzer"
+    assert 0 < len(prompt.history) < 10
+    assert prompt.history[-1] is history[-1]  # the newest turns are kept
+    assert prompt.truncated
+    assert prompt.context.endswith(FENCE_CLOSE)
+    assert '"title": "Rechnung"' in prompt.context
+    assert "instance_id" not in prompt.context
+    assert prompt.schema["required"] == ["reply", "metadata"]
+    small = build_chat_prompt(
+        ["kurz"],
+        [],
+        _base(),
+        [ChatMessage("user", "a")],
+        "b",
+        context_tokens=8192,
+        max_output_tokens=512,
+    )
+    assert not small.truncated
+    assert small.history == [ChatMessage("user", "a")]
+
+
+def test_proposal_lists_only_changes() -> None:
+    base = _base(tags=[3], custom_fields=[{"field": 6, "value": "EUR1.00"}])
+    changed = _base(
+        title="neu",
+        tags=[3, 4],
+        custom_fields=[{"field": 6, "value": "EUR1.00"}, {"field": 8, "value": "x"}],
+    )
+    assert proposal(base, changed) == {"title": "neu", "tags": [3, 4], "custom_fields": {"8": "x"}}
+    assert proposal(base, base) == {}

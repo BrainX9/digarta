@@ -362,7 +362,9 @@
       "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; es kann nichts übertragen werden.",
       "model_unavailable": "Dieses KI-Modell ist nicht verfügbar.",
       "instance_required": "Bitte wähle die Paperless-ngx-Instanz.",
-      "external_disabled": "Externe KI-Anbieter sind derzeit vom Administrator gesperrt."
+      "external_disabled": "Externe KI-Anbieter sind derzeit vom Administrator gesperrt.",
+      "chat_busy": "Die KI beantwortet noch die vorige Nachricht.",
+      "too_many_messages": "Dieser Chat hat seine maximale Länge erreicht."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -492,5 +494,35 @@
       "blockYes": "Jetzt sperren",
       "allow": "Externe Anbieter wieder erlauben"
     }
+  },
+  "chat": {
+    "title": "Im Chat verfeinern",
+    "intro": "Bitte das Modell um Änderungen, zum Beispiel „Korrespondent ist die Musterbank, Titel kürzer“. Änderungen werden nur vorgeschlagen; „Übernehmen“ speichert sie als neue Revision. Der Chat kann nicht freigeben oder übertragen.",
+    "history": "Chatverlauf",
+    "you": "Du",
+    "assistant": "KI",
+    "message": "Deine Nachricht",
+    "placeholder": "Was soll sich ändern?",
+    "send": "Senden",
+    "sending": "Die KI antwortet…",
+    "thinking": "…",
+    "failed": "Die KI konnte nicht antworten.",
+    "throttled": "Zu viele Anfragen; bitte kurz warten.",
+    "external": "Von einem externen Modell beantwortet: Der Dokumenttext wurde an dessen Anbieter gesendet.",
+    "proposal": "Vorgeschlagene Änderungen",
+    "tags": "Tags",
+    "dropped": "Weggelassen, weil nicht gültig: {{fields}}",
+    "apply": "Übernehmen",
+    "applied": "Als Revision {{revision}} übernommen.",
+    "conflicts": {
+      "no_proposal": "Diese Antwort enthält keine Änderungen.",
+      "already_applied": "Diese Änderungen wurden schon übernommen.",
+      "outdated": "Das Dokument nutzt inzwischen eine andere Paperless-ngx-Instanz; bitte erneut fragen.",
+      "wrong_state": "Das Dokument kann in seinem jetzigen Zustand nicht geändert werden.",
+      "revision_outdated": "Das Dokument wurde inzwischen geändert; bitte erneut versuchen.",
+      "too_many_revisions": "Das Dokument hat zu viele Revisionen.",
+      "invalid_metadata": "Die aktuellen Metadaten passen nicht mehr zu Paperless-ngx; bitte im Formular korrigieren."
+    },
+    "model": "KI-Modell für den Chat"
   }
 }

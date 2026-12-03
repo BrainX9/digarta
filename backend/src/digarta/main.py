@@ -10,6 +10,7 @@ from digarta.api import health
 from digarta.api.v1 import ai as ai_api
 from digarta.api.v1 import api_keys as api_keys_api
 from digarta.api.v1 import auth as auth_api
+from digarta.api.v1 import chat as chat_api
 from digarta.api.v1 import documents as documents_api
 from digarta.api.v1 import meta as meta_api
 from digarta.api.v1 import paperless as paperless_api
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_keys_api.router)
     app.include_router(documents_api.router)
     app.include_router(revisions_api.router)
+    app.include_router(chat_api.router)
     app.include_router(meta_api.router)
     app.include_router(paperless_api.router)
     app.include_router(paperless_api.admin_router)

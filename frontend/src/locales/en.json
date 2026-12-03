@@ -362,7 +362,9 @@
       "encryption_unavailable": "The server has no encryption key, so nothing can be transferred.",
       "model_unavailable": "This AI model is not available.",
       "instance_required": "Please choose the Paperless-ngx instance.",
-      "external_disabled": "External AI providers are currently blocked by the administrator."
+      "external_disabled": "External AI providers are currently blocked by the administrator.",
+      "chat_busy": "The AI is still answering the previous message.",
+      "too_many_messages": "This chat has reached its maximum length."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -492,5 +494,35 @@
       "blockYes": "Block now",
       "allow": "Allow external providers again"
     }
+  },
+  "chat": {
+    "title": "Refine in a chat",
+    "intro": "Ask the model to change the metadata, for example “The correspondent is Musterbank, make the title shorter”. Changes are only proposed; “Apply” saves them as a new revision. The chat cannot approve or transfer.",
+    "history": "Chat history",
+    "you": "You",
+    "assistant": "AI",
+    "message": "Your message",
+    "placeholder": "What should change?",
+    "send": "Send",
+    "sending": "The AI is answering…",
+    "thinking": "…",
+    "failed": "The AI could not answer.",
+    "throttled": "Too many requests; please wait a moment.",
+    "external": "Answered by an external model: the document text was sent to its provider.",
+    "proposal": "Proposed changes",
+    "tags": "Tags",
+    "dropped": "Left out because not valid: {{fields}}",
+    "apply": "Apply",
+    "applied": "Applied as revision {{revision}}.",
+    "conflicts": {
+      "no_proposal": "This answer has no changes.",
+      "already_applied": "These changes were applied already.",
+      "outdated": "The document now uses another Paperless-ngx instance; ask again.",
+      "wrong_state": "The document cannot be changed in its current state.",
+      "revision_outdated": "The document changed meanwhile; please try again.",
+      "too_many_revisions": "The document has too many revisions.",
+      "invalid_metadata": "The current metadata no longer match Paperless-ngx; please correct them in the form."
+    },
+    "model": "AI model for the chat"
   }
 }

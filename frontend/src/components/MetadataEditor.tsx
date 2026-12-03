@@ -22,6 +22,7 @@ import {
   useRevisions,
   type ChangeResult,
 } from "@/api/revisions";
+import { ChatPanel } from "@/components/ChatPanel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -121,6 +122,13 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
       )}
       {connected.length > 0 && SUGGESTABLE.has(document.state) && (
         <SuggestionPanel
+          document={document}
+          instances={connected.map((i) => ({ id: i.id, name: i.name }))}
+          currentInstance={current?.instance_id}
+        />
+      )}
+      {connected.length > 0 && (
+        <ChatPanel
           document={document}
           instances={connected.map((i) => ({ id: i.id, name: i.name }))}
           currentInstance={current?.instance_id}

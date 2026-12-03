@@ -37,7 +37,7 @@ Decided by the Product Owner:
 
 ## Implementation (2026-12-03, #31)
 
-- **Interface** (`digarta.ai.provider`): `list_models()` and `complete_structured(request)`. `stream_chat` follows with the chat (M6).
+- **Interface** (`digarta.ai.provider`): `list_models()` and `complete_structured(request)`. Streaming was added with the chat as `stream_structured(request)` (#35).
   - A request carries the model, a system text, the user text, a JSON schema and the model's limits.
   - The result is the parsed JSON object, the finish reason and the token counts if reported.
   - Errors are codes only, never provider texts: `unreachable`, `timeout`, `target_blocked`, `https_required`, `key_rejected`, `model_not_found`, `rejected`, `rate_limited`, `invalid_response`, `output_truncated`, `context_too_long`.
@@ -69,6 +69,35 @@ Decided by the Product Owner:
   - The result is a new immutable revision with source `ai`, the model ID and the report → REVIEW_REQUIRED. **It is never approved or exported.**
 - **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`. A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
 - **Audit:** `document.suggest` with revision, model, provider and the number of dropped parts; never content.
+
+## Chat (2026-12-03, #35)
+
+Decided by the Product Owner: chat answers are **proposals** that become a revision only through **Apply**, and the model is called **within the app request**, streamed as server-sent events.
+
+- **Endpoints:**
+  - `POST /api/v1/documents/{id}/chat` stores the owner's message and streams the answer as `text/event-stream`: `message`, `delta` pieces, then `done` or `error`. It sets `X-Accel-Buffering: no` so reverse proxies do not buffer.
+  - `GET …/chat` returns the history (owner only).
+  - `POST …/chat/{message}/apply` creates the revision (source `chat`) via the normal revision save; an approval becomes invalid as with any change.
+- **One call per turn:**
+  - The model answers `{"reply": …, "metadata": …}` under a JSON schema.
+  - `ReplyExtractor` decodes the `reply` string from the raw stream as it arrives.
+  - The metadata are validated with `merge` from #32. Only the changed fields are stored as the proposal, and dropped parts are reported.
+- **Interface:** `stream_structured(request)` streams the raw JSON pieces and ends with the `StructuredResult`.
+  - OpenAI-compatible: server-sent events with `stream_options.include_usage`.
+  - Ollama: newline-delimited JSON.
+  - `StructuredRequest.history` carries earlier turns.
+  - `OutboundClient.stream` reads line by line with the same SSRF checks, size limit and overall deadline.
+- **Prompt:**
+  - The chat system text says the owner's messages are requests, while the document stays untrusted fenced data (#34).
+  - The context message contains the metadata lists, the current metadata and the fenced document.
+  - Earlier turns get at most half of the remaining room (newest first), the document the rest.
+- **Limits:**
+  - One turn per document at a time (`document_chat_locks`; a lock expires after the model's timeout plus 60 s and is always released, also when the browser disconnects).
+  - 2000 characters per message, 200 messages per document.
+  - Messages count against the upload rate limit.
+  - The kill switch and disabled models are checked at the start and again right before sending.
+- **Audit:** `ai.call` per call as in #33, and `document.chat` (model, provider, number of changes); never content.
+- **Trade-off:** if the browser disconnects, the turn is abandoned and nothing but the user's message is stored. A worker-based design with LISTEN/NOTIFY would finish the turn, but costs considerably more.
 
 ## Prompt-injection corpus (2026-12-03, #34)
 
