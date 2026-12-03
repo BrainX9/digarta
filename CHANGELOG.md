@@ -66,6 +66,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Synology guide and resource measurement (#38, NFR-03):
+  - `docs/operations/synology.md` covers installation and updates on an x86_64 Synology, with example paths only.
+  - `compose.yaml` accepts `DIGARTA_DB_DIR` and `DIGARTA_DATA_DIR`, so the database and documents can live in folders (for Hyper Backup).
+  - `scripts/measure-resources.sh`, `scripts/checks.sh measure` and the workflow "Resource measurement" measure the stack. x86_64 result: 241 MiB idle and 442 MiB peak during OCR (targets 500 MB / 1.5 GB).
 - Backup and recovery concept (#37, ADR-0012, NFR-09): Hyper Backup of the stopped stack (`db/` and `data/` together), the encryption key backed up separately by hand, a manual restore test every six months with a checklist (`docs/operations/backup.md`).
 - Review aids and end-to-end test (#36):
   - The revision history shows what each revision changed.

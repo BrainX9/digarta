@@ -2,6 +2,24 @@
 
 Target: all three containers together ≤ 500 MB RAM when idle and ≤ 1.5 GB during OCR; no idle polling that keeps the CPU awake.
 
+## 2026-12-03: x86_64 measurement (#38)
+
+Environment: GitHub-hosted runner `ubuntu-24.04`, x86_64, 4 vCPU, 16 GB RAM. The image was built from this repository and run with `compose.yaml` (`db`, `app`, `worker` with their production limits). The run used `scripts/checks.sh measure` → `scripts/measure-resources.sh`, started from the workflow "Resource measurement".
+- **Idle:** 60 s after a 30 s settle time, sampled every 2 s.
+- **OCR:** `digarta ocr-selftest` (native text and OCR of a synthetic mixed PDF, plus an e-mail body) five times in a row inside the running worker, sampled every 0.5 s.
+
+| Phase | `db` (avg / peak) | `app` (avg / peak) | `worker` (avg / peak) | Total peak | NFR-03 target |
+|---|---|---|---|---|---|
+| Idle, RAM | 56 / 57 MiB | 101 / 101 MiB | 83 / 83 MiB | **241 MiB** | ≤ 500 MB: **met** |
+| Idle, CPU | 0.3 / 3.7 % | 1.2 / 15.7 % | 1.9 / 22.6 % | | |
+| OCR, RAM | 57 / 57 MiB | 101 / 101 MiB | 200 / 285 MiB | **442 MiB** | ≤ 1.5 GB: **met** |
+| OCR, CPU | 1.5 / 3.8 % | 0.1 / 0.1 % | 97.8 / 100.5 % | | |
+
+- **Idle CPU:** the short peaks are the health checks (every 30 s); the average stays at about 3 % of one core in total.
+- **OCR:** uses one core (Tesseract runs single-threaded, ADR-0006). Five self-tests took 15 s.
+- **The production NAS** has 2 cores. RAM should be about the same there; OCR takes longer. To measure there, run `scripts/measure-resources.sh -p <project>` in the DIGARTA folder.
+- `docker stats` sampling misses short peaks between samples. Large real scans need more memory than the self-test: 214 MiB for 5 pages at 300 dpi in #21, still far below the 1 GiB worker limit.
+
 ## 2026-12-02: text extraction and OCR (#21)
 
 Same environment (arm64 VM, local `docker compose` build).
@@ -11,7 +29,7 @@ Same environment (arm64 VM, local `docker compose` build).
 - **Idle after processing:** `db` 58 MiB, `app` 95 MiB, `worker` 81 MiB, **≈ 234 MiB** in total.
 - **Decompression bomb** (70 KB file that inflates to 70 MB of page content): stopped by the sandbox memory limit (`processing_resource_limit`), and the worker stayed healthy.
 
-Measurements on the production NAS (amd64, real scans) follow in M7.
+x86_64 values: see the 2026-12-03 section above (#38).
 
 ## 2026-12-01: idle stack with the frontend (#8)
 

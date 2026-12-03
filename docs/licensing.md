@@ -188,4 +188,4 @@ End-to-end test (`e2e/`, #36, 2026-12-03; never part of the image):
 - **Images:**
   - `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe` (browsers; `ci/tools/playwright.Dockerfile`);
   - `python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604` (runs the simulated AI provider `e2e/fake_ai.py`, standard library only);
-  - Paperless-ngx 3.5.1 and Valkey 8.1.12 as in the integration test above.
+  - Paperless-ngx 3.5.1 as in the integration test above, and Valkey 9.2.1 (BSD-3-Clause, since #85; the integration test still uses 8.1.12).

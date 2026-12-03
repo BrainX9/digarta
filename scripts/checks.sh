@@ -2,7 +2,7 @@
 # Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
 # subcommands, so a local run checks exactly what CI checks. See TESTING.md.
 #
-# Usage: scripts/checks.sh <lint|test|paperless|e2e|frontend|api-client|sast|audit|secrets|workflows|image|all>
+# Usage: scripts/checks.sh <lint|test|paperless|e2e|measure|frontend|api-client|sast|audit|secrets|workflows|image|all>
 #
 # Needs uv, Node.js with pnpm, and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
 set -euo pipefail
@@ -125,6 +125,22 @@ check_e2e() {
     "$(tool_image playwright)" node_modules/.bin/playwright test
 }
 
+# Resource measurement (NFR-03, #38): db, app and worker from compose.yaml with the e2e settings,
+# idle and during OCR; prints a Markdown report. Not part of `all`; see measure.yml.
+check_measure() {
+  cd "$ROOT"
+  docker build --tag digarta:e2e --build-arg VERSION=e2e "$ROOT"
+  rm -rf "$E2E/.run"
+  mkdir -m 755 "$E2E/.run"
+  docker run --rm digarta:e2e generate-key > "$E2E/.run/digarta.key"
+  chmod 444 "$E2E/.run/digarta.key"
+  trap 'e2e_down; rm -rf "$WORKDIR"' EXIT
+  e2e_compose up --detach --wait db app worker
+  sleep 30 # let start-up work (migrations, first periodic jobs) settle
+  "$ROOT/scripts/measure-resources.sh" --project-name digarta-e2e --project-directory "$ROOT" \
+    --env-file "$E2E/e2e.env" -f "$ROOT/compose.yaml" -f "$E2E/compose.e2e.yaml"
+}
+
 check_frontend() {
   cd "$FRONTEND"
   pnpm install --frozen-lockfile
@@ -219,6 +235,7 @@ main() {
     lint | test | frontend | sast | audit | secrets | workflows | image) "check_$command" ;;
     paperless) check_paperless ;;
     e2e) check_e2e ;;
+    measure) check_measure ;;
     api-client) check_api_client ;;
     all)
       # One call per line: errexit is suspended inside functions chained with &&.
@@ -233,7 +250,7 @@ main() {
       check_image
       ;;
     *)
-      echo "usage: $0 <lint|test|paperless|e2e|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
+      echo "usage: $0 <lint|test|paperless|e2e|measure|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
       exit 2
       ;;
   esac

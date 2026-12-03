@@ -35,7 +35,9 @@ services:
       POSTGRES_DB: digarta
       POSTGRES_PASSWORD: ${DIGARTA_DB_PASSWORD:?set DIGARTA_DB_PASSWORD in .env}
     volumes:
-      - db:/var/lib/postgresql
+      # A folder instead of the named volume with DIGARTA_DB_DIR (owner UID 999), for example
+      # for Hyper Backup on a Synology NAS (ADR-0012, docs/operations/backup.md).
+      - ${DIGARTA_DB_DIR:-db}:/var/lib/postgresql
     tmpfs:
       - /tmp
       - /var/run/postgresql
@@ -60,7 +62,8 @@ services:
     ports:
       - "${DIGARTA_PORT:-8030}:8000"
     volumes:
-      - data:/data
+      # A folder instead of the named volume with DIGARTA_DATA_DIR (owner UID 10001).
+      - ${DIGARTA_DATA_DIR:-data}:/data
     tmpfs:
       - /tmp
     depends_on:
@@ -84,7 +87,7 @@ services:
       <<: *app-environment
     secrets: [digarta_key]
     volumes:
-      - data:/data
+      - ${DIGARTA_DATA_DIR:-data}:/data
     tmpfs:
       - /tmp
     depends_on:
