@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Key rotation (#39, ADR-0005): `digarta rotate-key --new-key-file <file>` re-encrypts all stored Paperless-ngx tokens and AI keys in one transaction, refuses unreadable secrets without changes, and is audited. The procedure is in `docs/operations/backup.md`.
 - Retention (#40, FR-54): the content of documents finished for `DIGARTA_RETENTION_DAYS` (default 30) is deleted hourly, keeping a minimal record for duplicate detection. Audited as `document.purge`; the document page shows a notice. Migration `0018`.
 - Synology guide and resource measurement (#38, NFR-03):
   - `docs/operations/synology.md` covers installation and updates on an x86_64 Synology, with example paths only.
