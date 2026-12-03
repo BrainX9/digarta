@@ -24,6 +24,7 @@ function doc(index: number, overrides: Partial<DocumentInfo> = {}): DocumentInfo
     attempt: 0,
     retryable: false,
     revision: 0,
+    purged: false,
     ...overrides,
   };
 }

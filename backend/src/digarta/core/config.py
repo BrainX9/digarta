@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # Uploads (#14)
     upload_max_mb: int = Field(default=100, ge=1, le=2048)
     upload_rate_limit: int = Field(default=60, ge=1, le=10_000)
+    # FR-54: content of COMPLETED and DISCARDED documents is deleted after this many days.
+    retention_days: int = Field(default=30, ge=0, le=365)
     upload_rate_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
 
     # External credentials (ADR-0005): Base64 master key file, e.g. a Docker secret. Without

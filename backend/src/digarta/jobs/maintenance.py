@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from digarta.auth.sessions import purge_expired_sessions
 from digarta.auth.throttle import purge_stale_throttles
 from digarta.core.config import get_settings
+from digarta.documents.retention import purge_expired
 from digarta.ingestion.throttle import purge_stale_upload_throttles
 from digarta.jobs.app import QUEUE_MAINTENANCE, app
 from digarta.jobs.timeouts import with_timeout
@@ -107,3 +108,24 @@ async def cleanup_storage_tmp(timestamp: int) -> None:
     layout = StorageLayout(get_settings().data_dir)
     removed = await asyncio.to_thread(purge_stale_tmp, layout, older_than_seconds=STALE_TMP_SECONDS)
     await log.ainfo("storage tmp cleaned", removed=removed)
+
+
+@app.periodic(cron="23 * * * *", periodic_id="purge_expired_documents")
+@app.task(
+    name="purge_expired_documents",
+    queue=QUEUE_MAINTENANCE,
+    queueing_lock="purge_expired_documents",
+    retry=MAINTENANCE_RETRY,
+    pass_context=True,
+)
+@with_timeout(600)
+async def purge_expired_documents(context: JobContext, timestamp: int) -> None:
+    """Delete the content of documents finished longer than the retention period (FR-54)."""
+    settings = get_settings()
+    purged = await purge_expired(
+        session_factory(context),
+        StorageLayout(settings.data_dir),
+        retention_days=settings.retention_days,
+        now=datetime.now(UTC),
+    )
+    await log.ainfo("expired documents purged", purged=purged)

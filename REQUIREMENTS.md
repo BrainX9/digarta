@@ -61,7 +61,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
   - Deleted content: the original file, derived files, extracted text, chat history and AI suggestions, and the content of metadata revisions, including the original file name.
   - Kept: a minimal record (document ID, owner, SHA-256, kind, size, state, timestamps, Paperless-ngx document ID). Duplicate detection (FR-13) and traceability therefore keep working, and the audit log is unaffected.
   - Documents that are not finished (any other state, including `FAILED`) are never deleted automatically; the user can discard them.
-  - Implemented by a periodic job (#40); the retention period of the audit log is decided with #40.
+  - Implemented in #40: the hourly job `purge_expired_documents`, period `DIGARTA_RETENTION_DAYS` (default 30, 0–365). Revisions, approvals (with their export attempts), text, chat and e-mail attachment rows are deleted; the document page then says so. The audit log is append-only and is not deleted automatically.
 - **FR-55** The UI shows the version and a link to the corresponding source code (AGPL-3.0 §13); the link is configurable for modified deployments.
 
 ## 4. Non-functional requirements

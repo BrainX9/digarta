@@ -218,7 +218,8 @@
       "pages_other": "{{count}} Seiten",
       "ocr": "Texterkennung",
       "zoomIn": "Vergrößern",
-      "zoomOut": "Verkleinern"
+      "zoomOut": "Verkleinern",
+      "purged": "Die Inhalte dieses Dokuments wurden nach Ablauf der Aufbewahrungsfrist gelöscht (Original, Text und Metadaten). Es bleibt nur ein minimaler Eintrag, damit Duplikate weiter erkannt werden."
     },
     "retry": {
       "button": "Erneut versuchen",

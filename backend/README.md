@@ -139,6 +139,10 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 `POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`), and a retry returns to `READY_FOR_ANALYSIS`.
 
+## Retention
+
+The hourly job `purge_expired_documents` deletes the content of documents that have been `COMPLETED` or `DISCARDED` for `DIGARTA_RETENTION_DAYS` (default 30; FR-54). It removes the files, extracted text, chat, revisions, approvals (with their export attempts), e-mail attachment rows and the file name, sets `purged_at` and writes `document.purge` to the audit log. The minimal record stays for duplicate detection. `DocumentInfo.purged` is then true, and the preview answers 410. Revisions and approvals stay append-only otherwise; only this job's transaction may delete them (`SET LOCAL digarta.purge`, migration 0018).
+
 ## Metadata chat
 
 - `GET /api/v1/documents/{id}/chat`: the history (owner only).

@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Retention (#40, FR-54): the content of documents finished for `DIGARTA_RETENTION_DAYS` (default 30) is deleted hourly, keeping a minimal record for duplicate detection. Audited as `document.purge`; the document page shows a notice. Migration `0018`.
 - Synology guide and resource measurement (#38, NFR-03):
   - `docs/operations/synology.md` covers installation and updates on an x86_64 Synology, with example paths only.
   - `compose.yaml` accepts `DIGARTA_DB_DIR` and `DIGARTA_DATA_DIR`, so the database and documents can live in folders (for Hyper Backup).

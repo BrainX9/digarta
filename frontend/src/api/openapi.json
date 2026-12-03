@@ -1020,6 +1020,12 @@
             ],
             "title": "Parent Id"
           },
+          "purged": {
+            "default": false,
+            "description": "Content deleted after the retention period (FR-54)",
+            "title": "Purged",
+            "type": "boolean"
+          },
           "retryable": {
             "default": false,
             "description": "POST .../retry would be accepted",
@@ -3816,6 +3822,9 @@
           },
           "409": {
             "description": "No preview yet (still processing)"
+          },
+          "410": {
+            "description": "Content deleted after the retention period"
           },
           "422": {
             "content": {
