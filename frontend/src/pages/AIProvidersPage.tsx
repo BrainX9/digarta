@@ -1,0 +1,498 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type SyntheticEvent } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  addModel,
+  aiProvidersQueryKey,
+  createProvider,
+  deleteModel,
+  deleteProvider,
+  discoverModels,
+  updateModel,
+  updateProvider,
+  useAIProviders,
+  type AIResult,
+  type ProviderKind,
+} from "@/api/ai";
+import type { DiscoveredModelInfo, ModelInfo, ProviderInfo } from "@/api/client";
+import { useCurrentUser } from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const SELECT_CLASS =
+  "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700";
+
+type Message = { tone: "ok" | "error"; text: string } | null;
+
+function useErrorText() {
+  const { t } = useTranslation();
+  return (code: string) => t(`ai.errors.${code}`, { defaultValue: t("ai.errors.error") });
+}
+
+function MessageLine({ message }: { message: Message }) {
+  if (!message) return null;
+  return (
+    <p
+      role={message.tone === "error" ? "alert" : "status"}
+      className={
+        message.tone === "error"
+          ? "mt-3 rounded-md bg-red-50 p-3 text-sm text-red-800"
+          : "mt-3 text-sm text-green-800"
+      }
+    >
+      {message.text}
+    </p>
+  );
+}
+
+/** Admin page: AI providers, their API keys and models (ADR-0008, #31). */
+export function AIProvidersPage() {
+  const { t } = useTranslation();
+  const { data: user } = useCurrentUser();
+  const providers = useAIProviders();
+
+  if (user?.role !== "admin") {
+    return (
+      <Card>
+        <CardTitle>{t("ai.title")}</CardTitle>
+        <p className="mt-2 text-sm text-slate-700">{t("ai.adminOnly")}</p>
+      </Card>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardTitle>{t("ai.title")}</CardTitle>
+        <p className="mt-2 text-sm text-slate-700">{t("ai.intro")}</p>
+        {providers.isPending && (
+          <p className="mt-4 text-sm text-slate-600">{t("status.loading")}</p>
+        )}
+        {providers.isError && (
+          <p role="alert" className="mt-4 text-sm text-red-800">
+            {t("ai.loadError")}
+          </p>
+        )}
+        {providers.data?.length === 0 && (
+          <p className="mt-4 text-sm text-slate-600">{t("ai.empty")}</p>
+        )}
+      </Card>
+      {providers.data?.map((provider) => (
+        <ProviderCard key={provider.id} provider={provider} />
+      ))}
+      <NewProvider />
+    </div>
+  );
+}
+
+function NewProvider() {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<ProviderKind>("ollama");
+  const [url, setUrl] = useState("");
+  const [external, setExternal] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+
+  async function onSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    setBusy(true);
+    const result = await createProvider({
+      name: name.trim(),
+      kind,
+      base_url: url.trim(),
+      external,
+      ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+    });
+    setBusy(false);
+    if (result.kind === "ok") {
+      const status = result.value.target_status;
+      setMessage(
+        status && status !== "ok"
+          ? { tone: "error", text: t("ai.savedWithHint", { reason: errorText(status) }) }
+          : { tone: "ok", text: t("ai.saved") },
+      );
+      setName("");
+      setUrl("");
+      setApiKey("");
+      await queryClient.invalidateQueries({ queryKey: aiProvidersQueryKey });
+    } else {
+      setMessage({ tone: "error", text: errorText(result.code) });
+    }
+  }
+
+  return (
+    <Card aria-labelledby="new-provider">
+      <h2 id="new-provider" className="text-lg font-semibold text-slate-900">
+        {t("ai.add")}
+      </h2>
+      <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={(e) => void onSubmit(e)}>
+        <div className="space-y-2">
+          <Label htmlFor="provider-name">{t("ai.name")}</Label>
+          <Input
+            id="provider-name"
+            maxLength={64}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="provider-kind">{t("ai.kind")}</Label>
+          <select
+            id="provider-kind"
+            className={SELECT_CLASS}
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as ProviderKind);
+            }}
+          >
+            <option value="ollama">{t("ai.kinds.ollama")}</option>
+            <option value="openai_compatible">{t("ai.kinds.openai_compatible")}</option>
+          </select>
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="provider-url">{t("ai.url")}</Label>
+          <Input
+            id="provider-url"
+            type="url"
+            maxLength={512}
+            placeholder={kind === "ollama" ? "http://ollama:11434" : "https://api.example.org/v1"}
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+            }}
+          />
+          <p className="text-xs text-slate-600">{t(`ai.urlHint.${kind}`)}</p>
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="provider-key">{t("ai.apiKey")}</Label>
+          <Input
+            id="provider-key"
+            type="password"
+            autoComplete="off"
+            maxLength={512}
+            value={apiKey}
+            onChange={(e) => {
+              setApiKey(e.target.value);
+            }}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={external}
+            onChange={(e) => {
+              setExternal(e.target.checked);
+            }}
+          />
+          {t("ai.external")}
+        </label>
+        <p className="text-xs text-slate-600 sm:col-span-2">{t("ai.externalHint")}</p>
+        <div>
+          <Button type="submit" disabled={busy || !name.trim() || !url.trim()}>
+            {t("ai.create")}
+          </Button>
+        </div>
+      </form>
+      <MessageLine message={message} />
+    </Card>
+  );
+}
+
+function ProviderCard({ provider }: { provider: ProviderInfo }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const [discovered, setDiscovered] = useState<DiscoveredModelInfo[] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newKey, setNewKey] = useState("");
+
+  async function run<T>(
+    action: () => Promise<AIResult<T>>,
+    ok?: (value: T) => void,
+  ): Promise<void> {
+    setBusy(true);
+    const result = await action();
+    setBusy(false);
+    if (result.kind === "ok") {
+      setMessage(null);
+      ok?.(result.value);
+    } else {
+      setMessage({ tone: "error", text: errorText(result.code) });
+    }
+    await queryClient.invalidateQueries({ queryKey: aiProvidersQueryKey });
+  }
+
+  return (
+    <Card aria-labelledby={`provider-${provider.id}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={`provider-${provider.id}`} className="text-lg font-semibold text-slate-900">
+          {provider.name}
+        </h2>
+        <span
+          className={
+            provider.external
+              ? "rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900"
+              : "rounded bg-green-100 px-2 py-0.5 text-xs text-green-900"
+          }
+        >
+          {t(provider.external ? "ai.badges.external" : "ai.badges.local")}
+        </span>
+        {!provider.enabled && (
+          <span className="rounded bg-slate-200 px-2 py-0.5 text-xs text-slate-800">
+            {t("ai.badges.disabled")}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 font-mono text-sm break-all text-slate-600">
+        {t(`ai.kinds.${provider.kind}`)} · {provider.base_url}
+      </p>
+      <p className="mt-1 text-sm text-slate-700">
+        {t(provider.has_api_key ? "ai.keyStored" : "ai.noKey")}
+      </p>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => void run(() => discoverModels(provider.id), setDiscovered)}
+        >
+          {t("ai.discover")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void run(() => updateProvider(provider.id, { enabled: !provider.enabled }))
+          }
+        >
+          {t(provider.enabled ? "ai.disable" : "ai.enable")}
+        </Button>
+        {provider.has_api_key && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void run(() => updateProvider(provider.id, { clear_api_key: true }))}
+          >
+            {t("ai.clearKey")}
+          </Button>
+        )}
+        {confirmDelete ? (
+          <>
+            <span className="self-center text-sm text-slate-800">
+              {t("ai.deleteConfirm", { name: provider.name })}
+            </span>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => void run(() => deleteProvider(provider.id))}
+            >
+              {t("ai.deleteYes")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setConfirmDelete(false);
+              }}
+            >
+              {t("ai.cancel")}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setConfirmDelete(true);
+            }}
+          >
+            {t("ai.delete")}
+          </Button>
+        )}
+      </div>
+
+      <form
+        className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(
+            () => updateProvider(provider.id, { api_key: newKey.trim() }),
+            () => {
+              setNewKey("");
+            },
+          );
+        }}
+      >
+        <div className="flex-1 space-y-1">
+          <Label htmlFor={`key-${provider.id}`}>{t("ai.replaceKey")}</Label>
+          <Input
+            id={`key-${provider.id}`}
+            type="password"
+            autoComplete="off"
+            maxLength={512}
+            value={newKey}
+            onChange={(e) => {
+              setNewKey(e.target.value);
+            }}
+          />
+        </div>
+        <Button type="submit" variant="outline" size="sm" disabled={busy || !newKey.trim()}>
+          {t("ai.saveKey")}
+        </Button>
+      </form>
+
+      <MessageLine message={message} />
+
+      {discovered && (
+        <div className="mt-4">
+          <h3 className="text-sm font-medium text-slate-900">{t("ai.discovered")}</h3>
+          {discovered.length === 0 && (
+            <p className="text-sm text-slate-600">{t("ai.noneDiscovered")}</p>
+          )}
+          <ul className="mt-2 space-y-1">
+            {discovered.map((model) => (
+              <li key={model.name} className="flex items-center justify-between gap-2 text-sm">
+                <span className="font-mono">
+                  {model.name}
+                  {model.context_tokens !== null &&
+                    ` · ${t("ai.contextTokens", { count: model.context_tokens })}`}
+                </span>
+                {model.added ? (
+                  <span className="text-slate-600">{t("ai.added")}</span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          addModel(provider.id, {
+                            name: model.name,
+                            ...(model.context_tokens !== null
+                              ? {
+                                  context_tokens: model.context_tokens,
+                                  max_output_tokens: Math.min(
+                                    2048,
+                                    Math.floor(model.context_tokens / 4),
+                                  ),
+                                }
+                              : {}),
+                          }),
+                        () => {
+                          setDiscovered(
+                            discovered.map((m) =>
+                              m.name === model.name ? { ...m, added: true } : m,
+                            ),
+                          );
+                        },
+                      )
+                    }
+                  >
+                    {t("ai.addModel")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {provider.models.length > 0 && (
+        <table className="mt-4 w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-600">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                {t("ai.columns.model")}
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                {t("ai.columns.limits")}
+              </th>
+              <th scope="col" className="py-2 font-medium">
+                <span className="sr-only">{t("ai.columns.actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {provider.models.map((model) => (
+              <ModelRow
+                key={model.id}
+                providerId={provider.id}
+                model={model}
+                run={run}
+                busy={busy}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+function ModelRow({
+  providerId,
+  model,
+  run,
+  busy,
+}: {
+  providerId: string;
+  model: ModelInfo;
+  run: <T>(action: () => Promise<AIResult<T>>) => Promise<void>;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <tr className="border-b border-slate-100 align-top">
+      <td className="py-2 pr-4">
+        <span className="block text-slate-900">{model.display_name}</span>
+        <span className="block font-mono text-xs text-slate-600">{model.name}</span>
+        {!model.enabled && (
+          <span className="text-xs text-slate-600">{t("ai.badges.disabled")}</span>
+        )}
+      </td>
+      <td className="py-2 pr-4 text-slate-700">
+        {t("ai.limits", {
+          contextSize: model.context_tokens,
+          output: model.max_output_tokens,
+          timeout: model.timeout_seconds,
+        })}
+      </td>
+      <td className="py-2">
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void run(() => updateModel(providerId, model.id, { enabled: !model.enabled }))
+            }
+          >
+            {t(model.enabled ? "ai.disable" : "ai.enable")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            aria-label={t("ai.removeModel", { name: model.display_name })}
+            onClick={() => void run(() => deleteModel(providerId, model.id))}
+          >
+            ×
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+}

@@ -56,6 +56,7 @@ class _Body:
     params: Mapping[str, str | int]
     data: Mapping[str, str | list[str]] | None
     files: Mapping[str, tuple[str, BinaryIO, str]] | None
+    json_body: object
     max_bytes: int
     deadline: float
 
@@ -77,16 +78,18 @@ class OutboundClient:
         params: Mapping[str, str | int] | None = None,
         data: Mapping[str, str | list[str]] | None = None,
         files: Mapping[str, tuple[str, BinaryIO, str]] | None = None,
+        json_body: object = None,
         max_bytes: int = DEFAULT_MAX_BYTES,
         timeout_seconds: float | None = None,
     ) -> OutboundResponse:
         """``url`` has no query string; query parameters go into ``params``.
 
-        ``data`` and ``files`` send a multipart form (uploads). ``timeout_seconds`` replaces
+        ``data`` and ``files`` send a multipart form (uploads), ``json_body`` a JSON document.
+        ``timeout_seconds`` replaces
         the client's overall deadline for this request.
         """
         deadline = timeout_seconds or self.timeout_seconds
-        body = _Body(params or {}, data, files, max_bytes, deadline)
+        body = _Body(params or {}, data, files, json_body, max_bytes, deadline)
         try:
             async with asyncio.timeout(deadline):
                 return await self._request(method, url, headers or {}, body)
@@ -119,6 +122,7 @@ class OutboundClient:
                     params=dict(body.params),
                     data=dict(body.data) if body.data is not None else None,
                     files=dict(body.files) if body.files is not None else None,
+                    json=body.json_body,
                     extensions=extensions,
                 )
                 response = await client.send(request, stream=True)

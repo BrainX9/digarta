@@ -26,7 +26,8 @@
     "apiKeys": "API-Schlüssel",
     "main": "Hauptnavigation",
     "logout": "Abmelden",
-    "paperless": "Paperless"
+    "paperless": "Paperless",
+    "aiProviders": "KI-Anbieter"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -385,6 +386,81 @@
       "done": "In Paperless-ngx als Dokument #{{id}}.",
       "alreadyPresent": "Paperless-ngx hatte diese Datei schon; das vorhandene Dokument blieb unverändert.",
       "foundByChecksum": "Die Übertragung wurde bestätigt, indem die Datei in Paperless-ngx gefunden wurde."
+    }
+  },
+  "ai": {
+    "title": "KI-Anbieter",
+    "adminOnly": "Nur Administratoren verwalten KI-Anbieter.",
+    "intro": "Anbieter und Modelle, aus denen Nutzer für Metadaten-Vorschläge wählen dürfen. Externe Anbieter erhalten Dokumenttext; sie sind gekennzeichnet und lassen sich abschalten.",
+    "loadError": "Die KI-Anbieter konnten nicht geladen werden.",
+    "empty": "Es ist noch kein KI-Anbieter eingerichtet.",
+    "add": "Anbieter hinzufügen",
+    "name": "Name",
+    "kind": "Typ",
+    "kinds": {
+      "ollama": "Ollama",
+      "openai_compatible": "OpenAI-kompatibel"
+    },
+    "url": "Adresse",
+    "urlHint": {
+      "ollama": "Adresse des Ollama-Servers, zum Beispiel http://ollama:11434 (in DIGARTA_OUTBOUND_ALLOWED_PRIVATE freigeben).",
+      "openai_compatible": "API-Adresse einschließlich /v1, zum Beispiel https://api.openai.com/v1."
+    },
+    "apiKey": "API-Schlüssel (optional)",
+    "external": "Externer Anbieter (Dokumenttext verlässt dein Netz)",
+    "externalHint": "Anbieter mit öffentlicher Adresse gelten immer als extern.",
+    "create": "Anbieter hinzufügen",
+    "saved": "Anbieter gespeichert.",
+    "savedWithHint": "Anbieter gespeichert, aber DIGARTA erreicht ihn noch nicht: {{reason}}",
+    "badges": {
+      "external": "Extern",
+      "local": "Lokal",
+      "disabled": "Gesperrt"
+    },
+    "keyStored": "API-Schlüssel gespeichert (verschlüsselt).",
+    "noKey": "Kein API-Schlüssel.",
+    "discover": "Modelle abrufen",
+    "enable": "Freigeben",
+    "disable": "Sperren",
+    "clearKey": "API-Schlüssel entfernen",
+    "delete": "Löschen",
+    "deleteConfirm": "{{name}} samt Modellen löschen?",
+    "deleteYes": "Löschen",
+    "cancel": "Abbrechen",
+    "replaceKey": "Neuer API-Schlüssel",
+    "saveKey": "Schlüssel speichern",
+    "discovered": "Vom Anbieter angebotene Modelle",
+    "noneDiscovered": "Der Anbieter bietet keine Modelle an.",
+    "contextTokens_one": "{{count}} Token Kontext",
+    "contextTokens_other": "{{count}} Token Kontext",
+    "added": "hinzugefügt",
+    "addModel": "Hinzufügen",
+    "columns": {
+      "model": "Modell",
+      "limits": "Grenzen",
+      "actions": "Aktionen"
+    },
+    "limits": "{{contextSize}} Kontext, {{output}} Ausgabe-Token, {{timeout}} s",
+    "removeModel": "{{name}} entfernen",
+    "errors": {
+      "name_taken": "Einen Anbieter mit diesem Namen gibt es schon.",
+      "model_exists": "Dieses Modell wurde schon hinzugefügt.",
+      "invalid_url": "Bitte gib eine vollständige Adresse mit http:// oder https:// an, ohne Benutzername, Abfrage oder Fragment.",
+      "invalid_limits": "Die Grenze für die Ausgabe muss kleiner als die Kontextgröße sein.",
+      "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; API-Schlüssel können nicht gespeichert oder genutzt werden.",
+      "key_unreadable": "Der gespeicherte API-Schlüssel lässt sich nicht mehr entschlüsseln. Bitte gib ihn neu ein.",
+      "throttled": "Zu viele Prüfungen. Bitte warte ein paar Minuten.",
+      "target_blocked": "DIGARTA darf sich nicht mit dieser Adresse verbinden. Adressen im privaten Netz müssen in DIGARTA_OUTBOUND_ALLOWED_PRIVATE freigegeben sein.",
+      "https_required": "Anbieter im Internet müssen HTTPS verwenden.",
+      "unresolvable": "Der Hostname wurde nicht gefunden.",
+      "unreachable": "Der Anbieter ist nicht erreichbar.",
+      "timeout": "Der Anbieter hat nicht rechtzeitig geantwortet.",
+      "key_rejected": "Der Anbieter hat den API-Schlüssel abgelehnt.",
+      "model_not_found": "Der Anbieter kennt diese Adresse oder dieses Modell nicht.",
+      "rejected": "Der Anbieter hat die Anfrage abgelehnt.",
+      "rate_limited": "Der Anbieter begrenzt die Anfragen. Bitte später noch einmal versuchen.",
+      "invalid_response": "Die Antwort passt nicht zu diesem Anbietertyp. Prüfe Adresse und Typ.",
+      "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal."
     }
   }
 }

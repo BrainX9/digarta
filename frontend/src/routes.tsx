@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout";
 import { RequireAuth } from "@/components/RequireAuth";
+import { AIProvidersPage } from "@/pages/AIProvidersPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { DocumentPage } from "@/pages/DocumentPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
@@ -34,6 +35,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <PaperlessPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/ai-providers",
+        element: (
+          <RequireAuth>
+            <AIProvidersPage />
           </RequireAuth>
         ),
       },

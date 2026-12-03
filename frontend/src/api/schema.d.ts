@@ -4,6 +4,97 @@
  */
 
 export interface paths {
+    "/api/v1/admin/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Providers */
+        get: operations["list_providers_api_v1_admin_ai_providers_get"];
+        put?: never;
+        /** Create Provider */
+        post: operations["create_provider_api_v1_admin_ai_providers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Provider */
+        delete: operations["delete_provider_api_v1_admin_ai_providers__provider_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Provider */
+        patch: operations["update_provider_api_v1_admin_ai_providers__provider_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider_id}/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover Models
+         * @description Ask the provider which models it offers (counts against the outbound check limit).
+         */
+        post: operations["discover_models_api_v1_admin_ai_providers__provider_id__discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Model */
+        post: operations["add_model_api_v1_admin_ai_providers__provider_id__models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-providers/{provider_id}/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Model */
+        delete: operations["delete_model_api_v1_admin_ai_providers__provider_id__models__model_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Model */
+        patch: operations["update_model_api_v1_admin_ai_providers__provider_id__models__model_id__patch"];
+        trace?: never;
+    };
     "/api/v1/admin/paperless-instances": {
         parameters: {
             query?: never;
@@ -38,6 +129,26 @@ export interface paths {
         head?: never;
         /** Update Instance */
         patch: operations["update_instance_api_v1_admin_paperless_instances__instance_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available Models
+         * @description The models every user may choose: enabled models of enabled providers (FR-30).
+         */
+        get: operations["available_models_api_v1_ai_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api-keys": {
@@ -597,6 +708,20 @@ export interface components {
              */
             supported: boolean;
         };
+        /** AvailableModel */
+        AvailableModel: {
+            /** Display Name */
+            display_name: string;
+            /** External */
+            external: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Provider Name */
+            provider_name: string;
+        };
         /** ConnectionInfo */
         ConnectionInfo: {
             /** Checked At */
@@ -634,6 +759,40 @@ export interface components {
              * @description e.g. https://paperless.example.org or http://paperless:8000
              */
             base_url: string;
+            /** Name */
+            name: string;
+        };
+        /** CreateModelRequest */
+        CreateModelRequest: {
+            /** Context Tokens */
+            context_tokens?: number | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+            /** Name */
+            name: string;
+            structured_output?: components["schemas"]["StructuredOutput"] | null;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+        };
+        /** CreateProviderRequest */
+        CreateProviderRequest: {
+            /** Api Key */
+            api_key?: string | null;
+            /**
+             * Base Url
+             * @description OpenAI-compatible: ends in /v1; Ollama: server URL
+             */
+            base_url: string;
+            /**
+             * External
+             * @default true
+             */
+            external: boolean;
+            kind: components["schemas"]["ProviderKind"];
             /** Name */
             name: string;
         };
@@ -700,6 +859,15 @@ export interface components {
             /** Field */
             field: number;
             value?: components["schemas"]["JsonValue"];
+        };
+        /** DiscoveredModelInfo */
+        DiscoveredModelInfo: {
+            /** Added */
+            added: boolean;
+            /** Context Tokens */
+            context_tokens: number | null;
+            /** Name */
+            name: string;
         };
         /** DocumentInfo */
         DocumentInfo: {
@@ -885,6 +1053,41 @@ export interface components {
              */
             refreshing: boolean;
         };
+        /** ModelInfo */
+        ModelInfo: {
+            /** Context Tokens */
+            context_tokens: number;
+            /** Display Name */
+            display_name: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Name */
+            name: string;
+            structured_output: components["schemas"]["StructuredOutput"];
+            /** Timeout Seconds */
+            timeout_seconds: number;
+        };
+        /** ModelRequest */
+        ModelRequest: {
+            /** Context Tokens */
+            context_tokens?: number | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+            structured_output?: components["schemas"]["StructuredOutput"] | null;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+        };
         /** NamedItem */
         NamedItem: {
             /** Id */
@@ -925,6 +1128,50 @@ export interface components {
             /** Instances */
             instances: components["schemas"]["UserInstanceInfo"][];
         };
+        /** ProviderInfo */
+        ProviderInfo: {
+            /** Base Url */
+            base_url: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * External
+             * @description Document text leaves the house; forced for public URLs
+             */
+            external: boolean;
+            /** Has Api Key */
+            has_api_key: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["ProviderKind"];
+            /** Models */
+            models: components["schemas"]["ModelInfo"][];
+            /** Name */
+            name: string;
+            /**
+             * Target Status
+             * @description Only after create or update: 'ok', or why DIGARTA cannot reach the URL now
+             */
+            target_status?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ProviderKind
+         * @enum {string}
+         */
+        ProviderKind: "openai_compatible" | "ollama";
         /** RetryConflict */
         RetryConflict: {
             /** Detail */
@@ -1035,6 +1282,11 @@ export interface components {
          * @enum {string}
          */
         Stage: "ocr" | "ai" | "export";
+        /**
+         * StructuredOutput
+         * @enum {string}
+         */
+        StructuredOutput: "json_schema" | "json_object";
         /** TagItem */
         TagItem: {
             /** Color */
@@ -1057,6 +1309,24 @@ export interface components {
         UpdateInstanceRequest: {
             /** Base Url */
             base_url?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** UpdateProviderRequest */
+        UpdateProviderRequest: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Clear Api Key
+             * @default false
+             */
+            clear_api_key: boolean;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** External */
+            external?: boolean | null;
             /** Name */
             name?: string | null;
         };
@@ -1121,6 +1391,402 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_providers_api_v1_admin_ai_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfo"][];
+                };
+            };
+        };
+    };
+    create_provider_api_v1_admin_ai_providers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfo"];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_provider_api_v1_admin_ai_providers__provider_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_provider_api_v1_admin_ai_providers__provider_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfo"];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discover_models_api_v1_admin_ai_providers__provider_id__discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveredModelInfo"][];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many outbound checks */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unreachable, timeout, invalid_response, rate_limited */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_model_api_v1_admin_ai_providers__provider_id__models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInfo"];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_model_api_v1_admin_ai_providers__provider_id__models__model_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_model_api_v1_admin_ai_providers__provider_id__models__model_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInfo"];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_instances_api_v1_admin_paperless_instances_get: {
         parameters: {
             query?: never;
@@ -1259,6 +1925,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    available_models_api_v1_ai_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableModel"][];
+                };
             };
         };
     };

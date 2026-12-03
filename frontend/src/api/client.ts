@@ -18,6 +18,10 @@ export type PaperlessMetadataView = components["schemas"]["PaperlessMetadataView
 export type RevisionInfo = components["schemas"]["RevisionInfo"];
 export type RevisionContent = components["schemas"]["RevisionContent"];
 export type FieldErrorInfo = components["schemas"]["FieldErrorInfo"];
+export type ProviderInfo = components["schemas"]["ProviderInfo"];
+export type ModelInfo = components["schemas"]["ModelInfo"];
+export type DiscoveredModelInfo = components["schemas"]["DiscoveredModelInfo"];
+export type AvailableModel = components["schemas"]["AvailableModel"];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 

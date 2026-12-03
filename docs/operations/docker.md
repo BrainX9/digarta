@@ -41,6 +41,10 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 Synology-specific instructions, backup and restore follow in milestone M7.
 
+### Connecting AI providers
+
+Admins add AI providers on the *AI providers* page. A local Ollama in the home network needs the same allowlist entry as Paperless-ngx, for example `DIGARTA_OUTBOUND_ALLOWED_PRIVATE=paperless,ollama`. Its address is `http://ollama:11434`. OpenAI-compatible providers on the internet need HTTPS and are always treated as external, because document text leaves your network.
+
 ### Connecting Paperless-ngx
 
 Admins add Paperless-ngx instances on the *Paperless* page; every user then stores their own API token there (ADR-0011). DIGARTA needs Paperless-ngx 3.0 or newer.

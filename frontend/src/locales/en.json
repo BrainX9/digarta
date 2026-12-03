@@ -26,7 +26,8 @@
     "apiKeys": "API keys",
     "main": "Main navigation",
     "logout": "Sign out",
-    "paperless": "Paperless"
+    "paperless": "Paperless",
+    "aiProviders": "AI providers"
   },
   "status": {
     "loading": "Loading…"
@@ -385,6 +386,81 @@
       "done": "In Paperless-ngx as document #{{id}}.",
       "alreadyPresent": "Paperless-ngx already had this file; the existing document was kept unchanged.",
       "foundByChecksum": "The transfer was confirmed by finding the file in Paperless-ngx."
+    }
+  },
+  "ai": {
+    "title": "AI providers",
+    "adminOnly": "Only administrators manage AI providers.",
+    "intro": "Providers and models that users may choose for metadata suggestions. External providers receive document text; they are labelled and can be switched off.",
+    "loadError": "The AI providers could not be loaded.",
+    "empty": "No AI provider has been set up yet.",
+    "add": "Add provider",
+    "name": "Name",
+    "kind": "Type",
+    "kinds": {
+      "ollama": "Ollama",
+      "openai_compatible": "OpenAI-compatible"
+    },
+    "url": "Address",
+    "urlHint": {
+      "ollama": "Address of the Ollama server, for example http://ollama:11434 (allow it in DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
+      "openai_compatible": "API address including /v1, for example https://api.openai.com/v1."
+    },
+    "apiKey": "API key (optional)",
+    "external": "External provider (document text leaves your network)",
+    "externalHint": "Providers on public addresses are always treated as external.",
+    "create": "Add provider",
+    "saved": "Provider saved.",
+    "savedWithHint": "Provider saved, but DIGARTA cannot reach it yet: {{reason}}",
+    "badges": {
+      "external": "External",
+      "local": "Local",
+      "disabled": "Disabled"
+    },
+    "keyStored": "API key stored (encrypted).",
+    "noKey": "No API key.",
+    "discover": "Fetch models",
+    "enable": "Enable",
+    "disable": "Disable",
+    "clearKey": "Remove API key",
+    "delete": "Delete",
+    "deleteConfirm": "Delete {{name}} and its models?",
+    "deleteYes": "Delete",
+    "cancel": "Cancel",
+    "replaceKey": "New API key",
+    "saveKey": "Save key",
+    "discovered": "Models offered by the provider",
+    "noneDiscovered": "The provider offers no models.",
+    "contextTokens_one": "{{count}} token context",
+    "contextTokens_other": "{{count}} token context",
+    "added": "added",
+    "addModel": "Add",
+    "columns": {
+      "model": "Model",
+      "limits": "Limits",
+      "actions": "Actions"
+    },
+    "limits": "{{contextSize}} context, {{output}} output tokens, {{timeout}} s",
+    "removeModel": "Remove {{name}}",
+    "errors": {
+      "name_taken": "A provider with this name already exists.",
+      "model_exists": "This model has already been added.",
+      "invalid_url": "Please enter a full address with http:// or https://, without user name, query or fragment.",
+      "invalid_limits": "The output limit must be lower than the context size.",
+      "encryption_unavailable": "The server has no encryption key, so API keys cannot be stored or used.",
+      "key_unreadable": "The stored API key can no longer be decrypted. Please enter it again.",
+      "throttled": "Too many checks. Please wait a few minutes.",
+      "target_blocked": "DIGARTA may not connect to this address. Addresses in the private network must be allowed in DIGARTA_OUTBOUND_ALLOWED_PRIVATE.",
+      "https_required": "Providers on the internet must use HTTPS.",
+      "unresolvable": "The host name could not be found.",
+      "unreachable": "The provider could not be reached.",
+      "timeout": "The provider did not answer in time.",
+      "key_rejected": "The provider rejected the API key.",
+      "model_not_found": "The provider does not know this address or model.",
+      "rejected": "The provider rejected the request.",
+      "rate_limited": "The provider is limiting requests. Please try again later.",
+      "invalid_response": "The answer did not look like this provider type. Check the address and type.",
+      "error": "Something went wrong. Please try again."
     }
   }
 }

@@ -35,6 +35,24 @@ Decided by the Product Owner:
   - a central key with optional per-user keys: more code without a current need;
   - enabling external models per user: more administration; labelling, audit and the kill switch suffice for now.
 
+## Implementation (2026-12-03, #31)
+
+- **Interface** (`digarta.ai.provider`): `list_models()` and `complete_structured(request)`. `stream_chat` follows with the chat (M6).
+  - A request carries the model, a system text, the user text, a JSON schema and the model's limits.
+  - The result is the parsed JSON object, the finish reason and the token counts if reported.
+  - Errors are codes only, never provider texts: `unreachable`, `timeout`, `target_blocked`, `https_required`, `key_rejected`, `model_not_found`, `rejected`, `rate_limited`, `invalid_response`, `output_truncated`, `context_too_long`.
+- **Limits:**
+  - The input is estimated cautiously (3 characters per token). A request that cannot fit into the context size minus the output tokens fails with `context_too_long` before anything is sent.
+  - Each model has a timeout (5–600 s, default 120 s). Answers are limited to 2 MB.
+- **Adapters**, both through the outbound client of ADR-0011 (SSRF checks, pinned address, no redirects, no proxies):
+  - OpenAI-compatible: `POST {base}/chat/completions` with `temperature: 0` and `response_format` `json_schema` (strict) or `json_object`; `GET {base}/models`.
+  - Ollama: `POST /api/chat` with `format` set to the schema or `json`, and `num_predict`/`num_ctx`; `GET /api/tags`, plus `POST /api/show` for the context length.
+  - `FakeProvider` serves tests and business logic. One contract test suite runs against all three.
+- **Administration** (`/api/v1/admin/ai-providers`): providers with type, URL, local/external, enabled and an optional encrypted API key; their models with display name, structured-output mode, context and output tokens and timeout.
+  - "Fetch models" asks the provider; it counts against the outbound check limit.
+  - **A provider whose URL resolves to a public address is always external**, whatever the admin chose. A provider in the home network may be marked external, for example a proxy that forwards to a cloud service.
+- **Users** list the enabled models of enabled providers (`GET /api/v1/ai/models`), with the provider name and the external flag.
+
 ## Consequences
 
 - Provider-independent business logic, testable with a fake provider.
