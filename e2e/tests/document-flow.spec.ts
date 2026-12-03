@@ -124,8 +124,17 @@ test("a document goes from upload to Paperless-ngx only with explicit approval",
   const reply = "Erledigt: Der Status ist jetzt „Offen“.";
   const states = new Set<string>();
   const proposal = chat.getByText("Vorgeschlagene Änderungen");
+  // The live bubble disappears when the answer is complete: read it with a short timeout, so a
+  // read that races its removal cannot wait forever, and bound the whole loop.
+  const deadline = Date.now() + 30_000;
   while (!(await proposal.isVisible())) {
-    const text = (await live.innerText().catch(() => "")).trim();
+    expect(
+      Date.now(),
+      "the chat answer did not complete within 30 s",
+    ).toBeLessThan(deadline);
+    const text = (
+      await live.innerText({ timeout: 200 }).catch(() => "")
+    ).trim();
     if (text.startsWith("Erledigt")) states.add(text);
     await page.waitForTimeout(10);
   }
