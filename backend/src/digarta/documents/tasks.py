@@ -217,7 +217,7 @@ async def _fail(factory: Factory, document_id: uuid.UUID, code: ErrorCode) -> No
 
 
 _ACTIVE_PROCESS_JOB = text(
-    "SELECT 1 FROM procrastinate_jobs WHERE task_name = 'process_document' "
+    "SELECT 1 FROM procrastinate_jobs WHERE task_name IN ('process_document', 'suggest_metadata') "
     "AND status IN ('todo', 'doing') AND args->>'document_id' = :document_id LIMIT 1"
 )
 
@@ -252,7 +252,13 @@ async def reconcile(factory: Factory, *, now: datetime) -> tuple[int, int]:
             await db.scalars(
                 select(Document).where(
                     Document.state.in_(
-                        [DocumentState.OCR_PENDING.value, DocumentState.OCR_PROCESSING.value]
+                        [
+                            DocumentState.OCR_PENDING.value,
+                            DocumentState.OCR_PROCESSING.value,
+                            # A lost suggestion job cannot be resumed (its model is in the job):
+                            # it is failed as interrupted, and the user retries (#32).
+                            DocumentState.AI_PROCESSING.value,
+                        ]
                     )
                 )
             )

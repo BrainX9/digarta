@@ -127,6 +127,10 @@ async def test_retryable_codes(
         ErrorCode.EXPORT_STALLED,
         ErrorCode.NOT_CONNECTED,
         ErrorCode.TOKEN_UNREADABLE,
+        ErrorCode.AI_UNAVAILABLE,
+        ErrorCode.AI_TIMEOUT,
+        ErrorCode.AI_REJECTED,
+        ErrorCode.AI_INVALID_OUTPUT,
     }
     assert (code in RETRYABLE_CODES) is expected
     document_id = await _failed(web, session_factory, engine, code)
@@ -139,14 +143,14 @@ async def test_retryable_codes(
         assert response.json() == {"detail": "not_retryable"}
 
 
-async def test_the_ai_stage_is_not_supported_yet(
+async def test_the_ai_stage_returns_to_ready_for_analysis(
     web: TestClient, session_factory: Factory, engine: AsyncEngine
 ) -> None:
-    document_id = await _failed(web, session_factory, engine, stage="ai")
-    assert web.get(f"{DOCS}/{document_id}").json()["retryable"] is False
+    document_id = await _failed(web, session_factory, engine, ErrorCode.AI_TIMEOUT, stage="ai")
+    assert web.get(f"{DOCS}/{document_id}").json()["retryable"] is True
     response = _retry(web, document_id)
-    assert response.status_code == 409
-    assert response.json() == {"detail": "not_supported_yet"}
+    assert (response.status_code, response.json()["state"]) == (202, "READY_FOR_ANALYSIS")
+    assert await _jobs(engine, document_id) == []  # the user starts the next suggestion
 
 
 async def test_only_failed_documents(web: TestClient, session_factory: Factory) -> None:

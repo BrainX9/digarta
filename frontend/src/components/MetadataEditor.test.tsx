@@ -81,6 +81,7 @@ function revision(number: number, title = "Rechnung März"): RevisionInfo {
     instance_id: INSTANCE,
     source: "manual",
     created_at: "2026-12-02T10:00:00Z",
+    report: [],
     content: {
       instance_id: INSTANCE,
       title,
@@ -109,6 +110,7 @@ function api(
     [`GET ${DOC_URL}/revisions`]: () => json(state.revisions),
     "GET /api/v1/paperless/instances": () => json(overview(instances)),
     [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () => json(METADATA),
+    "GET /api/v1/ai/models": () => json([]),
     ...extra,
   });
 }
@@ -594,5 +596,115 @@ describe("transfer to Paperless-ngx", () => {
       .setup()
       .click(await screen.findByRole("button", { name: "Transfer to Paperless-ngx" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+});
+
+describe("AI suggestions", () => {
+  const MODELS = [
+    { id: "m-local", display_name: "Qwen klein", provider_name: "Heim", external: false },
+    { id: "m-cloud", display_name: "GPT", provider_name: "Cloud", external: true },
+  ];
+
+  it("starts a suggestion with the chosen model and shows the progress", async () => {
+    const state = { doc: doc(), revisions: [] as RevisionInfo[] };
+    const requests = api(state, {
+      "GET /api/v1/ai/models": () => json(MODELS),
+      [`POST ${DOC_URL}/suggestions`]: () => {
+        state.doc = doc({ state: "AI_PROCESSING" });
+        return json(state.doc, 202);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    const select = await screen.findByLabelText("AI model");
+    expect(screen.queryByText(/document text is sent/)).not.toBeInTheDocument();
+    await user.selectOptions(select, "m-cloud");
+    expect(screen.getByRole("option", { name: "GPT – Cloud (external)" })).toBeInTheDocument();
+    expect(screen.getByText(/document text is sent to this provider/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create suggestion" }));
+    expect(await screen.findByText(/The AI is creating a suggestion/)).toBeInTheDocument();
+    const post = requests.find((r) => r.url.endsWith("/suggestions"));
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(await post?.json()).toEqual({ model_id: "m-cloud", instance_id: INSTANCE });
+  });
+
+  it("shows what an AI suggestion left out", async () => {
+    const suggested: RevisionInfo = {
+      ...revision(1),
+      source: "ai",
+      model_id: "m-local",
+      report: [
+        { field: "tags[1]", code: "unknown_tag" },
+        { field: "text", code: "truncated" },
+      ],
+    };
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [suggested] },
+      { "GET /api/v1/ai/models": () => json(MODELS) },
+    );
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/Revision 1 is an AI suggestion/)).toBeInTheDocument();
+    expect(screen.getByText(/only its beginning was used/)).toBeInTheDocument();
+    expect(screen.getByText("tags[1]")).toBeInTheDocument();
+    expect(screen.getByText(/A selected tag is not available/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByText("1 revision"));
+    expect(screen.getByText(/AI suggestion: Rechnung März/)).toBeInTheDocument();
+  });
+
+  it("asks for the instance with several connections and explains refusals", async () => {
+    api(
+      { doc: doc(), revisions: [] },
+      {
+        "GET /api/v1/ai/models": () => json(MODELS),
+        [`POST ${DOC_URL}/suggestions`]: () => json({ detail: "model_unavailable" }, 409),
+      },
+      2,
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    const instance = await screen.findByLabelText("Paperless-ngx instance", {
+      selector: "#suggest-instance",
+    });
+    await user.selectOptions(instance, "Heim");
+    await user.click(screen.getByRole("button", { name: "Create suggestion" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not available");
+  });
+
+  it.each([
+    [429, "changed at the same time"],
+    [500, "Something went wrong"],
+  ])("reports a refused start (%i)", async (status, message) => {
+    api(
+      { doc: doc(), revisions: [] },
+      {
+        "GET /api/v1/ai/models": () => json(MODELS),
+        [`POST ${DOC_URL}/suggestions`]: () => json({ detail: "x" }, status),
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Create suggestion" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("reports a network failure and hides the panel without models", async () => {
+    api(
+      { doc: doc(), revisions: [] },
+      {
+        "GET /api/v1/ai/models": () => json(MODELS),
+        [`POST ${DOC_URL}/suggestions`]: () => {
+          throw new Error("offline");
+        },
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Create suggestion" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("shows the progress for a document without revisions", async () => {
+    api({ doc: doc({ state: "AI_PROCESSING" }), revisions: [] });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/The AI is creating a suggestion/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
   });
 });

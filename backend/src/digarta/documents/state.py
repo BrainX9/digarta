@@ -36,6 +36,11 @@ class ErrorCode(StrEnum):
     PAPERLESS_CONSUMPTION_FAILED = "paperless_consumption_failed"
     EXPORT_STALLED = "export_stalled"  # no result from Paperless-ngx for too long
     NOT_CONNECTED = "not_connected"
+    # AI suggestions (#32, ADR-0008)
+    AI_UNAVAILABLE = "ai_unavailable"  # provider unreachable, blocked or disabled
+    AI_TIMEOUT = "ai_timeout"
+    AI_REJECTED = "ai_rejected"  # key, model or request refused by the provider
+    AI_INVALID_OUTPUT = "ai_invalid_output"  # no usable JSON (or cut off)
     TOKEN_UNREADABLE = "token_unreadable"  # noqa: S105  # nosec B105 - an error code
 
 
@@ -101,6 +106,11 @@ RETRYABLE_CODES: Final = frozenset(
         ErrorCode.EXPORT_STALLED,
         ErrorCode.NOT_CONNECTED,
         ErrorCode.TOKEN_UNREADABLE,
+        # AI failures: a retry returns to READY_FOR_ANALYSIS; nothing was changed.
+        ErrorCode.AI_UNAVAILABLE,
+        ErrorCode.AI_TIMEOUT,
+        ErrorCode.AI_REJECTED,
+        ErrorCode.AI_INVALID_OUTPUT,
     }
 )
 

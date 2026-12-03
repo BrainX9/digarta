@@ -103,7 +103,9 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           </div>
         )}
       </Card>
-      {(EDITABLE_STATES.has(document.state) || document.revision > 0) && (
+      {(EDITABLE_STATES.has(document.state) ||
+        document.state === "AI_PROCESSING" ||
+        document.revision > 0) && (
         <Card aria-labelledby="metadata-title">
           <h2 id="metadata-title" className="mb-3 text-lg font-semibold text-slate-900">
             {t("metadata.heading")}

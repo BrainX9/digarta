@@ -16,6 +16,8 @@ import {
   revokeApproval,
   startExport,
   saveRevision,
+  startSuggestion,
+  useAIModels,
   usePaperlessMetadata,
   useRevisions,
   type ChangeResult,
@@ -117,6 +119,14 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
           {t("metadata.notConnected")}
         </p>
       )}
+      {connected.length > 0 && SUGGESTABLE.has(document.state) && (
+        <SuggestionPanel
+          document={document}
+          instances={connected.map((i) => ({ id: i.id, name: i.name }))}
+          currentInstance={current?.instance_id}
+        />
+      )}
+      {current?.source === "ai" && editable && <SuggestionNotice revision={current} />}
       {editable && connected.length > 0 && (
         <MetadataForm
           // A new revision (from here or elsewhere) resets the form to it.
@@ -127,6 +137,133 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
         />
       )}
       {revisions.data && revisions.data.length > 0 && <RevisionList revisions={revisions.data} />}
+    </div>
+  );
+}
+
+const SUGGESTABLE: ReadonlySet<DocumentInfo["state"]> = new Set([
+  "READY_FOR_ANALYSIS",
+  "REVIEW_REQUIRED",
+  "AI_PROCESSING",
+]);
+
+/** Starts an AI suggestion (#32); the result arrives as a new revision. */
+function SuggestionPanel({
+  document,
+  instances,
+  currentInstance,
+}: {
+  document: DocumentInfo;
+  instances: { id: string; name: string }[];
+  currentInstance: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const models = useAIModels();
+  const [modelId, setModelId] = useState("");
+  const [instanceId, setInstanceId] = useState(
+    currentInstance ?? (instances.length === 1 ? (instances[0]?.id ?? "") : ""),
+  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (document.state === "AI_PROCESSING") {
+    return (
+      <p role="status" className="rounded-md bg-blue-50 p-3 text-sm text-blue-900">
+        {t("metadata.suggest.running")}
+      </p>
+    );
+  }
+  if (!models.data || models.data.length === 0) return null;
+  const chosen = modelId || models.data[0]?.id || "";
+
+  async function onStart() {
+    setBusy(true);
+    const result = await startSuggestion(document.id, chosen, instanceId || undefined);
+    setBusy(false);
+    setMessage(conflictMessage(t, result));
+    await queryClient.invalidateQueries({ queryKey: ["documents"] });
+  }
+
+  return (
+    <div className="rounded-md border border-slate-200 p-3">
+      <p className="text-sm font-medium text-slate-900">{t("metadata.suggest.title")}</p>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="flex-1 space-y-1">
+          <Label htmlFor="suggest-model">{t("metadata.suggest.model")}</Label>
+          <select
+            id="suggest-model"
+            className={SELECT_CLASS}
+            value={chosen}
+            onChange={(event) => {
+              setModelId(event.target.value);
+            }}
+          >
+            {models.data.map((model) => (
+              <option key={model.id} value={model.id}>
+                {model.display_name} – {model.provider_name}
+                {model.external ? ` (${t("metadata.suggest.external")})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        {instances.length > 1 && !currentInstance && (
+          <div className="flex-1 space-y-1">
+            <Label htmlFor="suggest-instance">{t("metadata.instance")}</Label>
+            <select
+              id="suggest-instance"
+              className={SELECT_CLASS}
+              value={instanceId}
+              onChange={(event) => {
+                setInstanceId(event.target.value);
+              }}
+            >
+              <option value="">{t("metadata.choose")}</option>
+              {instances.map((instance) => (
+                <option key={instance.id} value={instance.id}>
+                  {instance.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <Button type="button" disabled={busy || !chosen} onClick={() => void onStart()}>
+          {t("metadata.suggest.start")}
+        </Button>
+      </div>
+      {models.data.find((m) => m.id === chosen)?.external && (
+        <p className="mt-2 text-xs text-amber-900">{t("metadata.suggest.externalHint")}</p>
+      )}
+      {message && (
+        <p role="alert" className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What an AI suggestion left out, so the user checks those fields by hand. */
+function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
+  const { t } = useTranslation();
+  const dropped = revision.report.filter((item) => item.field !== "text");
+  const truncated = revision.report.some((item) => item.field === "text");
+  return (
+    <div className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">
+      <p className="font-medium">{t("metadata.suggest.notice", { number: revision.number })}</p>
+      {truncated && <p>{t("metadata.suggest.truncated")}</p>}
+      {dropped.length > 0 && (
+        <>
+          <p>{t("metadata.suggest.dropped")}</p>
+          <ul className="list-disc pl-5">
+            {dropped.map((item) => (
+              <li key={`${item.field}-${item.code}`}>
+                <span className="font-mono">{item.field}</span>: {errorText(t, item.code)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
