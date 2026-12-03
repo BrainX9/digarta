@@ -28,6 +28,7 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
     updated_at: "2026-12-02T09:00:00Z",
     attempt: 0,
     retryable: false,
+    revision: 0,
     ...overrides,
   };
 }
@@ -62,6 +63,7 @@ function api(document: DocumentInfo | number, texts: unknown = []) {
     [`GET /api/v1/documents/${ID}`]: () =>
       typeof document === "number" ? json({ detail: "x" }, document) : json(document),
     [`GET /api/v1/documents/${ID}/texts`]: () => json(texts),
+    "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
   });
 }
 

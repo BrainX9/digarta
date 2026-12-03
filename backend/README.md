@@ -116,6 +116,16 @@ An uploaded e-mail (`.eml`) becomes one document: its body, rendered as a PDF wi
 - 409 with `detail` `not_failed`, `not_retryable` (the file itself is the problem), `not_supported_yet` (AI or export, before M4/M5) or `conflict`;
 - 429 when the user's upload rate limit is exhausted; retries count against it.
 
+## Metadata revisions and approval
+
+The owner edits a document's Paperless-ngx metadata in revisions (ADR-0003, #28). Session and CSRF only; foreign documents answer 404.
+
+- `GET /api/v1/documents/{id}/revisions`: all revisions, newest first.
+- `POST /api/v1/documents/{id}/revisions` with `{"base_revision": n, "content": {...}}`: content has `instance_id`, `title` (1–128), `created`, `correspondent`, `document_type`, `tags` (≤ 100), `archive_serial_number` and `custom_fields` (≤ 50, `{"field": id, "value": ...}`). 201 with the new revision, or 200 if nothing changed. 422 `invalid_metadata` with `errors` (field path and code). 409 `wrong_state`, `revision_outdated`, `not_connected`, `metadata_unavailable`, `too_many_revisions` or `conflict`.
+- `POST /api/v1/documents/{id}/approval` with `{"revision": n}`: approves exactly the current revision. 409 also for `metadata_changed` (with `errors`) and `original_modified`.
+- `DELETE /api/v1/documents/{id}/approval`: withdraws the approval.
+- Document responses carry `revision`, `approved_revision` and `approved_at`.
+
 ## Paperless-ngx connections
 
 Admins manage instances, and every user stores their own API token per instance (ADR-0011). Paperless-ngx 3.0 or newer is required; DIGARTA speaks API version 10. All endpoints need a web session (CSRF for changes); API keys are not accepted.

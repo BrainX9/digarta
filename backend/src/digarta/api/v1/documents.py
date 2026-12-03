@@ -163,6 +163,11 @@ class DocumentInfo(BaseModel):
     parent_id: uuid.UUID | None = None
     attempt: int = Field(default=0, description="Number of failures so far")
     retryable: bool = Field(default=False, description="POST .../retry would be accepted")
+    revision: int = Field(default=0, description="Number of the current metadata revision")
+    approved_revision: int | None = Field(
+        default=None, description="Revision with a valid approval (export uses exactly this one)"
+    )
+    approved_at: datetime | None = None
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -181,6 +186,9 @@ class DocumentInfo(BaseModel):
             parent_id=document.parent_id,
             attempt=document.attempt,
             retryable=is_retryable(document),
+            revision=document.revision_count,
+            approved_revision=document.approved_revision,
+            approved_at=document.approved_at,
         )
 
 

@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { api, type DocumentInfo } from "@/api/client";
 import { DOCUMENT_POLL_MS, IN_PROGRESS_STATES } from "@/api/queries";
 import { EmailAttachments } from "@/components/EmailAttachments";
+import { EDITABLE_STATES, MetadataEditor } from "@/components/MetadataEditor";
 import { PdfPreview } from "@/components/PdfPreview";
 import { RetryButton } from "@/components/RetryButton";
 import { StateBadge } from "@/components/StateBadge";
@@ -102,6 +103,14 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           </div>
         )}
       </Card>
+      {(EDITABLE_STATES.has(document.state) || document.revision > 0) && (
+        <Card aria-labelledby="metadata-title">
+          <h2 id="metadata-title" className="mb-3 text-lg font-semibold text-slate-900">
+            {t("metadata.heading")}
+          </h2>
+          <MetadataEditor document={document} />
+        </Card>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 text-lg font-semibold text-slate-900">

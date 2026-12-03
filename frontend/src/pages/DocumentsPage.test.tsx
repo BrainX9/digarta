@@ -23,6 +23,7 @@ function doc(index: number, overrides: Partial<DocumentInfo> = {}): DocumentInfo
     updated_at: "2026-12-02T09:00:00Z",
     attempt: 0,
     retryable: false,
+    revision: 0,
     ...overrides,
   };
 }

@@ -66,6 +66,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Metadata revisions and approval (#28, FR-42, FR-43, ADR-0003):
+  - The document page has a metadata form for Paperless-ngx: instance, title, date, correspondent, document type, tags, ASN and custom fields of every type, with choices from the user's own metadata cache.
+  - Every save creates an immutable revision (`document_revisions`, migration `0012`). IDs and values are validated against the cache, with field-level errors, and stale edits are refused (`revision_outdated`).
+  - Approval binds exactly the current revision to the document's SHA-256, the user and the time (`document_approvals`). The file is hashed again first. A later change or a withdrawal invalidates the approval and returns the document to review.
+  - Database triggers keep revisions and approvals append-only; they disappear only with their document. The actions are audited.
 - Paperless-ngx metadata cache (#27, FR-40, ADR-0011):
   - Correspondents, document types, tags and custom fields are cached per connection, with the connection's own token, so the cache respects the user's Paperless-ngx permissions (migration `0011`).
   - Refreshed by the worker after a token is saved, on request and every 6 hours (`DIGARTA_PAPERLESS_METADATA_MAX_AGE_MINUTES`). Page URLs are built by DIGARTA, at most 10 000 entries per kind, invalid entries are skipped, and failed refreshes keep the previous state with an error code.

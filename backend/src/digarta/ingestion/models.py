@@ -64,6 +64,12 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
             name="failure_details",
         ),
         CheckConstraint("attempt >= 0", name="attempt_non_negative"),
+        CheckConstraint("revision_count >= 0", name="revision_count_non_negative"),
+        CheckConstraint(
+            "(approved_revision IS NULL) = (approved_at IS NULL)"
+            " AND (approved_revision IS NULL OR approved_revision BETWEEN 1 AND revision_count)",
+            name="approval_consistent",
+        ),
         # Duplicate detection per user (FR-13), safe against concurrent uploads.
         Index("uq_documents_owner_sha256", "owner_id", "sha256", unique=True),
         # The personal queue: newest first per owner (keyset pagination over the UUIDv7 id).
@@ -85,6 +91,11 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     # Number of failures so far (FR-51 retries).
     attempt: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Metadata revisions (#28): number of the current revision (0: none yet) and the valid
+    # approval. Kept in step with document_revisions / document_approvals by the service.
+    revision_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    approved_revision: Mapped[int | None]
+    approved_at: Mapped[datetime | None]
     # The e-mail a document was taken from (ADR-0010); same owner, enforced by the service.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("documents.id", ondelete="RESTRICT"), index=True

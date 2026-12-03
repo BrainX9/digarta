@@ -63,6 +63,22 @@ Rules:
 - Each retry counts against the user's upload rate limit, so OCR cannot be kept busy in a loop. Retries are audited (`document.retry`).
 - The API reports `attempt` and `retryable`; the UI shows the button only when `retryable` is true.
 
+## Revisions and approval (2026-12-02, #28)
+
+- **Revisions:** `POST /api/v1/documents/{id}/revisions` stores the metadata the user edited as the next immutable revision (`document_revisions`: number, Paperless-ngx instance, validated content, source, author, time).
+  - The content mirrors `post_document` of Paperless-ngx: title, date, correspondent, document type, tags, archive serial number and custom field values.
+  - Every ID must be in the metadata cache of the user's own connection to the chosen instance (ADR-0011), and custom field values are checked per data type. Field errors answer 422 with the field path.
+  - The client sends the revision it edited (`base_revision`); a newer one answers 409 `revision_outdated`. Content equal to the current revision creates nothing (200).
+  - READY_FOR_ANALYSIS and APPROVED move to REVIEW_REQUIRED. At most 500 revisions per document.
+- **Approval:** `POST …/approval` with the revision number moves REVIEW_REQUIRED to APPROVED for exactly the current revision.
+  - The IDs are validated again (`metadata_changed`), and the original is hashed again (`original_modified`).
+  - `document_approvals` stores the document SHA-256, revision, user and time.
+- **Invalidation:** a new revision invalidates the approval (`changed`), and `DELETE …/approval` withdraws it (`revoked`); both return to REVIEW_REQUIRED. The approval row is kept with `invalidated_at`.
+- **Append-only:** database triggers refuse UPDATE and DELETE on revisions. Approvals may only be invalidated once. Rows disappear only through the cascade when their document is deleted (`pg_trigger_depth() > 1`).
+- **Concurrency:** the document row is locked (`FOR NO KEY UPDATE`) for each change, and the optimistic `version` and the unique revision number turn races into 409 `conflict`.
+- **Read models:** `documents.revision_count`, `approved_revision` and `approved_at` mirror the tables for lists and the export (#29).
+- **Audit:** `document.revision.create`, `document.approve` and `document.approval.invalidate` with revision numbers only, never metadata content.
+
 ## Consequences
 
 - Clear, testable behaviour; property-based tests over the transition table.

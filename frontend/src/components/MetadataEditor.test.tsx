@@ -1,0 +1,496 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  DocumentInfo,
+  PaperlessMetadataView,
+  PaperlessOverview,
+  RevisionInfo,
+} from "@/api/client";
+import { CSRF_HEADER } from "@/api/csrf";
+import { ALICE, json, META, mockApi, renderApp } from "@/test/render";
+
+vi.mock("@/lib/pdf", () => ({ loadPdf: vi.fn(() => new Promise(() => undefined)) }));
+
+const ID = "0190a000-0000-7000-8000-000000000042";
+const INSTANCE = "0190a000-0000-7000-8000-0000000000c1";
+const DOC_URL = `/api/v1/documents/${ID}`;
+
+function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
+  return {
+    id: ID,
+    filename: "Rechnung März.pdf",
+    kind: "pdf",
+    state: "READY_FOR_ANALYSIS",
+    size_bytes: 2048,
+    sha256: "a".repeat(64),
+    source: "web",
+    created_at: "2026-12-02T09:00:00Z",
+    updated_at: "2026-12-02T09:00:00Z",
+    attempt: 0,
+    retryable: false,
+    revision: 0,
+    ...overrides,
+  };
+}
+
+const CONNECTION = {
+  paperless_username: "alice",
+  paperless_version: "3.5.1",
+  checked_at: "2026-12-02T09:00:00Z",
+  last_error: null,
+  updated_at: "2026-12-02T09:00:00Z",
+  metadata: {
+    refreshed_at: "2026-12-02T09:00:00Z",
+    error: null,
+    refreshing: false,
+    counts: { correspondents: 1, document_types: 1, tags: 2, custom_fields: 2 },
+  },
+};
+
+function overview(instances = 1): PaperlessOverview {
+  return {
+    encryption_available: true,
+    instances: Array.from({ length: instances }, (_, i) => ({
+      id: i === 0 ? INSTANCE : `0190a000-0000-7000-8000-00000000000${String(i)}`,
+      name: i === 0 ? "Heim" : `Andere ${String(i)}`,
+      base_url: "http://paperless:8000",
+      connection: CONNECTION,
+    })),
+  };
+}
+
+const METADATA: PaperlessMetadataView = {
+  status: CONNECTION.metadata,
+  correspondents: [{ id: 1, name: "ACME" }],
+  document_types: [{ id: 2, name: "Rechnung" }],
+  tags: [
+    { id: 3, name: "Posteingang", color: null, is_inbox_tag: true, parent: null },
+    { id: 4, name: "Steuer", color: null, is_inbox_tag: false, parent: null },
+  ],
+  custom_fields: [
+    { id: 5, name: "Status", data_type: "select", select_options: [{ id: "o1", label: "Offen" }] },
+    { id: 6, name: "Betrag", data_type: "monetary", select_options: [] },
+  ],
+};
+
+function revision(number: number, title = "Rechnung März"): RevisionInfo {
+  return {
+    number,
+    instance_id: INSTANCE,
+    source: "manual",
+    created_at: "2026-12-02T10:00:00Z",
+    content: {
+      instance_id: INSTANCE,
+      title,
+      created: null,
+      correspondent: 1,
+      document_type: null,
+      tags: [3],
+      archive_serial_number: null,
+      custom_fields: [{ field: 6, value: "EUR12.50" }],
+    },
+  };
+}
+
+type Handlers = Parameters<typeof mockApi>[0];
+
+function api(
+  state: { doc: DocumentInfo; revisions: RevisionInfo[] },
+  extra: Handlers = {},
+  instances = 1,
+) {
+  return mockApi({
+    "GET /api/v1/auth/me": () => json(ALICE),
+    "GET /api/v1/meta": () => json(META),
+    [`GET ${DOC_URL}`]: () => json(state.doc),
+    [`GET ${DOC_URL}/texts`]: () => json([]),
+    [`GET ${DOC_URL}/revisions`]: () => json(state.revisions),
+    "GET /api/v1/paperless/instances": () => json(overview(instances)),
+    [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () => json(METADATA),
+    ...extra,
+  });
+}
+
+beforeEach(() => {
+  document.cookie = "digarta_csrf=csrf-123; path=/";
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("metadata editor", () => {
+  it("saves the first revision with the selected values", async () => {
+    const state = { doc: doc(), revisions: [] as RevisionInfo[] };
+    const requests = api(state, {
+      [`POST ${DOC_URL}/revisions`]: () => {
+        state.doc = doc({ state: "REVIEW_REQUIRED", revision: 1 });
+        state.revisions = [revision(1)];
+        return json({ document: state.doc, revision: revision(1), created: true }, 201);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    // The first render loads the page chunks; allow more than the default second.
+    const title = await screen.findByLabelText("Title", {}, { timeout: 5000 });
+    expect(title).toHaveValue("Rechnung März");
+    expect(screen.getByLabelText("Paperless-ngx instance")).toHaveValue(INSTANCE);
+    await user.selectOptions(screen.getByLabelText("Correspondent"), "ACME");
+    await user.selectOptions(screen.getByLabelText("Document type"), "Rechnung");
+    await user.click(screen.getByLabelText("Steuer"));
+    await user.type(screen.getByLabelText("Document date"), "2026-11-30");
+    await user.type(screen.getByLabelText("Archive serial number (ASN)"), "1a7");
+    await user.selectOptions(screen.getByLabelText("Add field…"), "Status");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.selectOptions(screen.getByLabelText("Status"), "Offen");
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+
+    const post = requests.find((r) => r.method === "POST");
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(await post?.json()).toEqual({
+      base_revision: 0,
+      content: {
+        instance_id: INSTANCE,
+        title: "Rechnung März",
+        created: "2026-11-30",
+        correspondent: 1,
+        document_type: 2,
+        tags: [4],
+        archive_serial_number: 17,
+        custom_fields: [{ field: 5, value: "o1" }],
+      },
+    });
+    expect(await screen.findByText("1 revision")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve…" })).toBeInTheDocument();
+  });
+
+  it("approves exactly the current revision after confirmation and can withdraw it", async () => {
+    const state = {
+      doc: doc({ state: "REVIEW_REQUIRED", revision: 2 }),
+      revisions: [revision(2), revision(1, "Alt")],
+    };
+    const requests = api(state, {
+      [`POST ${DOC_URL}/approval`]: () => {
+        state.doc = doc({
+          state: "APPROVED",
+          revision: 2,
+          approved_revision: 2,
+          approved_at: "2026-12-02T11:00:00Z",
+        });
+        return json(state.doc);
+      },
+      [`DELETE ${DOC_URL}/approval`]: () => {
+        state.doc = doc({ state: "REVIEW_REQUIRED", revision: 2 });
+        return json(state.doc);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    const dialog = screen.getByRole("dialog", { name: "Approve revision 2" });
+    expect(within(dialog).getByText("ACME")).toBeInTheDocument();
+    expect(within(dialog).getByText("Posteingang")).toBeInTheDocument();
+    expect(within(dialog).getByText("EUR12.50")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Approve…" }));
+    await user.click(screen.getByRole("button", { name: "Approve revision 2" }));
+    expect(await screen.findByText(/Approved: revision 2 on/)).toBeInTheDocument();
+    const approval = requests.find((r) => r.method === "POST" && r.url.endsWith("/approval"));
+    expect(await approval?.json()).toEqual({ revision: 2 });
+
+    await user.click(screen.getByRole("button", { name: "Withdraw approval" }));
+    expect(await screen.findByRole("button", { name: "Approve…" })).toBeInTheDocument();
+    expect(screen.queryByText(/Approved: revision 2/)).not.toBeInTheDocument();
+    await user.click(screen.getByText("2 revisions"));
+    expect(screen.getByText(/Revision 1 – .* – by hand: Alt/)).toBeInTheDocument();
+  });
+
+  it("shows readable values in the approval summary", async () => {
+    const rich = revision(1);
+    rich.content.custom_fields = [
+      { field: 5, value: "o1" },
+      { field: 7, value: true },
+      { field: 8, value: [3, 9] },
+      { field: 9, value: 4 },
+      { field: 10, value: { odd: 1 } },
+      { field: 11, value: "x9" },
+    ];
+    const fields: PaperlessMetadataView["custom_fields"] = [
+      {
+        id: 5,
+        name: "Status",
+        data_type: "select",
+        select_options: [{ id: "o1", label: "Offen" }],
+      },
+      { id: 7, name: "Bezahlt", data_type: "boolean", select_options: [] },
+      { id: 8, name: "Links", data_type: "documentlink", select_options: [] },
+      { id: 9, name: "Anzahl", data_type: "integer", select_options: [] },
+      { id: 10, name: "Seltsam", data_type: "string", select_options: [] },
+      { id: 11, name: "Auswahl", data_type: "select", select_options: [] },
+    ];
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [rich] },
+      {
+        [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () =>
+          json({ ...METADATA, custom_fields: fields }),
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    const dialog = screen.getByRole("dialog");
+    for (const text of ["Offen", "Yes", "3, 9", "4", '{"odd":1}', "x9"]) {
+      expect(within(dialog).getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it("warns that saving ends an approval and hides approve while editing", async () => {
+    api({
+      doc: doc({
+        state: "APPROVED",
+        revision: 1,
+        approved_revision: 1,
+        approved_at: "2026-12-02T11:00:00Z",
+      }),
+      revisions: [revision(1)],
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    const title = await screen.findByLabelText("Title");
+    await user.type(title, " neu");
+    expect(screen.getByText("Saving ends the current approval.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve…" })).not.toBeInTheDocument();
+  });
+
+  it("shows field errors and conflicts", async () => {
+    let answer = json(
+      {
+        detail: "invalid_metadata",
+        errors: [
+          { field: "tags[0]", code: "unknown_tag" },
+          { field: "custom_fields[0].value", code: "invalid_amount" },
+          { field: "title", code: "something_new" },
+        ],
+      },
+      422,
+    );
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [revision(1)] },
+      { [`POST ${DOC_URL}/revisions`]: () => answer },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Title"), "!");
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    expect(await screen.findByText("A selected tag is not available.")).toBeInTheDocument();
+    expect(screen.getByText("Amount in the form EUR12.50.")).toBeInTheDocument();
+    expect(screen.getByText("Invalid value.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("correct the marked fields");
+
+    answer = json({ detail: "revision_outdated" }, 409);
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("newer revision");
+
+    answer = json({ detail: "boom" }, 500);
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it.each([
+    ["original_modified", "file was changed"],
+    ["metadata_changed", "no longer exist"],
+  ])("explains a refused approval (%s)", async (detail, message) => {
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [revision(1)] },
+      { [`POST ${DOC_URL}/approval`]: () => json({ detail, errors: [] }, 409) },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    await user.click(screen.getByRole("button", { name: "Approve revision 1" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("asks to connect Paperless-ngx first", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      [`GET ${DOC_URL}`]: () => json(doc()),
+      [`GET ${DOC_URL}/texts`]: () => json([]),
+      "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/Connect a Paperless-ngx instance/)).toBeInTheDocument();
+  });
+
+  it("lets the user choose among several instances and reports an unloaded cache", async () => {
+    api(
+      { doc: doc(), revisions: [] },
+      {
+        [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () =>
+          json({ ...METADATA, status: { ...METADATA.status, refreshed_at: null } }),
+      },
+      2,
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    const select = await screen.findByLabelText("Paperless-ngx instance");
+    expect(select).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save as new revision" })).toBeDisabled();
+    await user.selectOptions(select, "Heim");
+    expect(await screen.findByText(/has not been loaded yet/)).toBeInTheDocument();
+  });
+
+  // Many interactions: give it more than the default 5 s on slow machines.
+  it("edits every kind of custom field", { timeout: 20_000 }, async () => {
+    const fields: PaperlessMetadataView["custom_fields"] = [
+      ["string", 10],
+      ["longtext", 11],
+      ["url", 12],
+      ["date", 13],
+      ["boolean", 14],
+      ["integer", 15],
+      ["float", 16],
+      ["documentlink", 17],
+    ].map(([type, id]) => ({
+      id: id as number,
+      name: `F-${String(type)}`,
+      data_type: type as string,
+      select_options: [],
+    }));
+    const requests = api(
+      { doc: doc(), revisions: [] },
+      {
+        [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () =>
+          json({ ...METADATA, tags: [], custom_fields: fields }),
+        [`POST ${DOC_URL}/revisions`]: () => json({ detail: "conflict" }, 409),
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await screen.findByLabelText("Title");
+    expect(screen.getByText("No tags in Paperless-ngx.")).toBeInTheDocument();
+    for (const field of fields) {
+      await user.selectOptions(screen.getByLabelText("Add field…"), field.name);
+      await user.click(screen.getByRole("button", { name: "Add" }));
+    }
+    await user.type(screen.getByLabelText("F-string"), "Kunde");
+    await user.type(screen.getByLabelText("F-longtext"), "Zeile");
+    await user.type(screen.getByLabelText("F-url"), "https://example.org");
+    await user.type(screen.getByLabelText("F-date"), "2026-12-01");
+    await user.click(screen.getByLabelText("F-boolean"));
+    await user.type(screen.getByLabelText("F-integer"), "42");
+    await user.type(screen.getByLabelText("F-float"), "2.5");
+    await user.type(screen.getByLabelText("F-documentlink"), "3, 9 x");
+    await user.click(screen.getByRole("button", { name: "Remove F-string" }));
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    const post = requests.find((r) => r.method === "POST");
+    const body = (await post?.json()) as { content: { custom_fields: unknown } };
+    expect(body.content.custom_fields).toEqual([
+      { field: 11, value: "Zeile" },
+      { field: 12, value: "https://example.org" },
+      { field: 13, value: "2026-12-01" },
+      { field: 14, value: true },
+      { field: 15, value: 42 },
+      { field: 16, value: 2.5 },
+      { field: 17, value: [3, 9] },
+    ]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed at the same time");
+  });
+
+  it("filters many tags and shows a field that no longer exists", async () => {
+    const tags = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      name: i === 0 ? "Versicherung" : `Tag ${String(i)}`,
+      color: null,
+      is_inbox_tag: false,
+      parent: null,
+    }));
+    const old = revision(1);
+    old.content.custom_fields = [{ field: 99, value: "x" }];
+    old.content.tags = [];
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [old] },
+      {
+        [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () => json({ ...METADATA, tags }),
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Filter tags"), "versich");
+    expect(screen.getByLabelText("Versicherung")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Tag 3")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Field 99 (no longer available)")).toBeInTheDocument();
+  });
+
+  it("reports network failures", async () => {
+    const offline = () => {
+      throw new Error("offline");
+    };
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [revision(1)] },
+      { [`POST ${DOC_URL}/approval`]: offline, [`POST ${DOC_URL}/revisions`]: offline },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Approve…" }));
+    await user.click(screen.getByRole("button", { name: "Approve revision 1" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    await user.type(screen.getByLabelText("Title"), "!");
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("shows load errors", async () => {
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [] },
+      { [`GET ${DOC_URL}/revisions`]: () => json({ detail: "x" }, 500) },
+    );
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText("The metadata could not be loaded.")).toBeInTheDocument();
+  });
+
+  it("shows a failed metadata request and a failed withdrawal", async () => {
+    api(
+      {
+        doc: doc({
+          state: "APPROVED",
+          revision: 1,
+          approved_revision: 1,
+          approved_at: "2026-12-02T11:00:00Z",
+        }),
+        revisions: [revision(1)],
+      },
+      {
+        [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () => json({ detail: "x" }, 500),
+        [`DELETE ${DOC_URL}/approval`]: () => {
+          throw new Error("offline");
+        },
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText("The metadata could not be loaded.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Withdraw approval" }));
+    expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
+  });
+
+  it("shows the approved revision read-only after the transfer started", async () => {
+    api({
+      doc: doc({
+        state: "EXPORTING",
+        revision: 1,
+        approved_revision: 1,
+        approved_at: "2026-12-02T11:00:00Z",
+      }),
+      revisions: [revision(1)],
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/Approved: revision 1 on/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Withdraw approval" })).not.toBeInTheDocument();
+  });
+});
