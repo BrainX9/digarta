@@ -373,7 +373,7 @@ class RetryConflict(BaseModel):
         404: {"description": "Unknown document"},
         409: {
             "model": RetryConflict,
-            "description": "not_failed, not_retryable, not_supported_yet or conflict",
+            "description": "not_failed, not_retryable or conflict",
         },
         429: {"description": "Too many uploads and retries"},
     },

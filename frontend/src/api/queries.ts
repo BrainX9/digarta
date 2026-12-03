@@ -192,11 +192,11 @@ export async function importAttachment(
 
 export type RetryResult =
   | { kind: "ok" }
-  | { kind: "not_failed" | "not_retryable" | "not_supported_yet" | "conflict" }
+  | { kind: "not_failed" | "not_retryable" | "conflict" }
   | { kind: "throttled"; retryAfterSeconds: number }
   | { kind: "error" };
 
-const RETRY_CONFLICTS = new Set(["not_failed", "not_retryable", "not_supported_yet", "conflict"]);
+const RETRY_CONFLICTS = new Set(["not_failed", "not_retryable", "conflict"]);
 
 /** Retry the failed stage of a document; the document returns to the stage's entry state. */
 export async function retryDocument(documentId: string): Promise<RetryResult> {

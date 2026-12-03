@@ -171,7 +171,11 @@
       "paperless_consumption_failed": "Paperless-ngx could not process the document.",
       "export_stalled": "Paperless-ngx did not report a result for too long.",
       "not_connected": "There is no connection to this Paperless-ngx instance.",
-      "token_unreadable": "The stored Paperless-ngx token cannot be used. Please enter it again on the Paperless page."
+      "token_unreadable": "The stored Paperless-ngx token cannot be used. Please enter it again on the Paperless page.",
+      "ai_unavailable": "The AI model could not be reached or is no longer enabled.",
+      "ai_timeout": "The AI model did not answer in time.",
+      "ai_rejected": "The AI provider refused the request (key, model or limit).",
+      "ai_invalid_output": "The AI model did not give a usable answer."
     },
     "stages": {
       "ocr": "processing (text and OCR)",
@@ -223,7 +227,6 @@
       "errors": {
         "not_failed": "The document is no longer in a failed state.",
         "not_retryable": "Trying again would fail again for this error.",
-        "not_supported_yet": "This step cannot be retried yet.",
         "conflict": "The document was changed in the meantime. Please reload.",
         "throttled_one": "Too many uploads and retries. Please try again in {{count}} minute.",
         "throttled_other": "Too many uploads and retries. Please try again in {{count}} minutes.",
@@ -356,7 +359,9 @@
       "conflict": "The document was changed at the same time. Please try again.",
       "invalid": "Please correct the marked fields.",
       "error": "Something went wrong. Please try again.",
-      "encryption_unavailable": "The server has no encryption key, so nothing can be transferred."
+      "encryption_unavailable": "The server has no encryption key, so nothing can be transferred.",
+      "model_unavailable": "This AI model is not available.",
+      "instance_required": "Please choose the Paperless-ngx instance."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -386,6 +391,17 @@
       "done": "In Paperless-ngx as document #{{id}}.",
       "alreadyPresent": "Paperless-ngx already had this file; the existing document was kept unchanged.",
       "foundByChecksum": "The transfer was confirmed by finding the file in Paperless-ngx."
+    },
+    "suggest": {
+      "title": "Suggestion by an AI model",
+      "model": "AI model",
+      "external": "external",
+      "start": "Create suggestion",
+      "running": "The AI is creating a suggestion… The page updates itself.",
+      "externalHint": "External model: the document text is sent to this provider.",
+      "notice": "Revision {{number}} is an AI suggestion. Please check it before approving.",
+      "truncated": "The document was too long for the model; only its beginning was used.",
+      "dropped": "These suggestions were dropped because they are not valid:"
     }
   },
   "ai": {

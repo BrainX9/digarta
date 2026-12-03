@@ -53,6 +53,23 @@ Decided by the Product Owner:
   - **A provider whose URL resolves to a public address is always external**, whatever the admin chose. A provider in the home network may be marked external, for example a proxy that forwards to a cloud service.
 - **Users** list the enabled models of enabled providers (`GET /api/v1/ai/models`), with the provider name and the external flag.
 
+## Suggestions (2026-12-03, #32)
+
+- **Start:** `POST /api/v1/documents/{id}/suggestions` with `model_id` (and `instance_id` when the user has several Paperless-ngx connections). It is allowed in READY_FOR_ANALYSIS or REVIEW_REQUIRED, only for enabled models of enabled providers, and counts against the upload rate limit.
+  - The document moves to AI_PROCESSING, and the job `suggest_metadata` (queue `ai`) is enqueued in the same transaction.
+- **Prompt:**
+  - The system text says the document is untrusted data and that instructions in it must never be followed.
+  - The metadata the user's connection may use (#27) is listed as "ID: name", custom fields with their type and select options.
+  - The page texts follow between `<document>` and `</document>`; fence markers inside the text are neutralised.
+  - The text is shortened from the end to fit the model's context; the report then says `text: truncated`.
+- **Schema:** correspondent, document type and tags are IDs restricted by `enum`, select fields by their option IDs, the rest by type. Providers with structured output can only answer with known IDs.
+- **Validation and merge:** every part is checked on its own with the same rules as the manual form (#28).
+  - Invalid parts are dropped and reported, for example `tags[1]: unknown_tag`; valid parts stay.
+  - Empty answers keep the values of the previous revision.
+  - The result is a new immutable revision with source `ai`, the model ID and the report → REVIEW_REQUIRED. **It is never approved or exported.**
+- **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`. A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
+- **Audit:** `document.suggest` with revision, model, provider and the number of dropped parts; never content.
+
 ## Consequences
 
 - Provider-independent business logic, testable with a fake provider.

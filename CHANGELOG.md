@@ -66,6 +66,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- AI suggestions (#32, FR-33, FR-34, ADR-0008):
+  - "Vorschlag erstellen" on the document page asks an enabled model for title, date, correspondent, document type, tags and custom fields. External models are marked.
+  - The prompt fences the document text as untrusted data. IDs are restricted by the JSON schema (`enum`) and checked again by DIGARTA. Invalid parts are dropped and listed on the revision; the text is shortened to fit the model.
+  - The result is always just a new revision with source `ai`. It is never approved or exported.
+  - Provider errors fail the AI stage with their own codes; a retry returns to "Bereit zur Analyse". All stages are retryable now (`not_supported_yet` is gone).
+  - Migration `0015` (`model_id` and `report` on revisions).
+  - Fixed while testing: the stored revision re-reads the document under its lock, so a change made while the model answers is not overwritten.
 - AI providers (#31, FR-31, ADR-0008):
   - One provider interface with adapters for OpenAI-compatible APIs and Ollama, and a fake provider for tests. A shared contract test suite runs against all three.
   - Structured output through a JSON schema (or JSON mode). Errors are reported as codes only.

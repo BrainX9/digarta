@@ -113,7 +113,7 @@ An uploaded e-mail (`.eml`) becomes one document: its body, rendered as a PDF wi
 
 `POST /api/v1/documents/{id}/retry` (session and CSRF, owner only) returns a `FAILED` document to the entry state of its failed stage and enqueues the work again (202). Document responses carry `attempt` and `retryable`. Answers:
 
-- 409 with `detail` `not_failed`, `not_retryable` (the file itself is the problem), `not_supported_yet` (AI or export, before M4/M5) or `conflict`;
+- 409 with `detail` `not_failed`, `not_retryable` (the file itself is the problem) or `conflict`. AI failures return to `READY_FOR_ANALYSIS`; export failures go through `RECONCILING`;
 - 429 when the user's upload rate limit is exhausted; retries count against it.
 
 ## Metadata revisions and approval
@@ -134,6 +134,10 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 - `POST …/{id}/discover` lists the provider's models (with context size where reported) and whether they are already added. It counts against the outbound check limit (429). Provider errors answer 409 (`key_rejected`, `model_not_found`, `target_blocked`, …) or 502 (`unreachable`, `timeout`, `invalid_response`, `rate_limited`).
 - `POST …/{id}/models`, `PATCH/DELETE …/models/{model_id}`: `name`, `display_name`, `enabled`, `structured_output` (`json_schema` or `json_object`), `context_tokens`, `max_output_tokens` (below the context size), `timeout_seconds`. 409 `model_exists`, 422 `invalid_limits`.
 - `GET /api/v1/ai/models` (every user): enabled models of enabled providers with `provider_name` and `external`.
+
+## AI suggestions
+
+`POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`), and a retry returns to `READY_FOR_ANALYSIS`.
 
 ## Transfer to Paperless-ngx
 

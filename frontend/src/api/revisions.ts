@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   api,
+  type AvailableModel,
   type DocumentInfo,
   type FieldErrorInfo,
   type PaperlessMetadataView,
@@ -25,6 +26,8 @@ export const REVISION_CONFLICTS = [
   "metadata_changed",
   "conflict",
   "encryption_unavailable",
+  "model_unavailable",
+  "instance_required",
 ] as const;
 export type RevisionConflict = (typeof REVISION_CONFLICTS)[number];
 
@@ -131,6 +134,42 @@ export async function startExport(documentId: string): Promise<ChangeResult> {
     if (response.status === 503) {
       return { kind: "conflict", reason: "encryption_unavailable", errors: [] };
     }
+    return failure(response.status, error);
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export const aiModelsQueryKey = ["ai", "models"] as const;
+
+/** Enabled models of enabled providers that every user may choose (#31). */
+export function useAIModels() {
+  return useQuery({
+    queryKey: aiModelsQueryKey,
+    queryFn: async (): Promise<AvailableModel[]> => {
+      const { data, response } = await api.GET("/api/v1/ai/models");
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+/** Asks an AI model for metadata; the result becomes a revision (#32). */
+export async function startSuggestion(
+  documentId: string,
+  modelId: string,
+  instanceId: string | undefined,
+): Promise<ChangeResult> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/v1/documents/{document_id}/suggestions",
+      {
+        params: { path: { document_id: documentId } },
+        body: { model_id: modelId, ...(instanceId ? { instance_id: instanceId } : {}) },
+      },
+    );
+    if (data) return { kind: "ok", document: data, created: false };
+    if (response.status === 429) return { kind: "conflict", reason: "conflict", errors: [] };
     return failure(response.status, error);
   } catch {
     return { kind: "error" };

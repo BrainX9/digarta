@@ -171,7 +171,11 @@
       "paperless_consumption_failed": "Paperless-ngx konnte das Dokument nicht verarbeiten.",
       "export_stalled": "Paperless-ngx hat zu lange kein Ergebnis gemeldet.",
       "not_connected": "Es gibt keine Verbindung zu dieser Paperless-ngx-Instanz.",
-      "token_unreadable": "Das gespeicherte Paperless-ngx-Token ist nicht verwendbar. Bitte gib es auf der Paperless-Seite neu ein."
+      "token_unreadable": "Das gespeicherte Paperless-ngx-Token ist nicht verwendbar. Bitte gib es auf der Paperless-Seite neu ein.",
+      "ai_unavailable": "Das KI-Modell war nicht erreichbar oder ist nicht mehr freigegeben.",
+      "ai_timeout": "Das KI-Modell hat nicht rechtzeitig geantwortet.",
+      "ai_rejected": "Der KI-Anbieter hat die Anfrage abgelehnt (Schlüssel, Modell oder Grenze).",
+      "ai_invalid_output": "Das KI-Modell hat keine verwertbare Antwort geliefert."
     },
     "stages": {
       "ocr": "Verarbeitung (Text und OCR)",
@@ -223,7 +227,6 @@
       "errors": {
         "not_failed": "Das Dokument ist nicht mehr fehlgeschlagen.",
         "not_retryable": "Bei diesem Fehler würde ein neuer Versuch wieder scheitern.",
-        "not_supported_yet": "Dieser Schritt kann noch nicht wiederholt werden.",
         "conflict": "Das Dokument wurde inzwischen geändert. Bitte lade die Seite neu.",
         "throttled_one": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minute erneut.",
         "throttled_other": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minuten erneut.",
@@ -356,7 +359,9 @@
       "conflict": "Das Dokument wurde gleichzeitig geändert. Bitte versuche es noch einmal.",
       "invalid": "Bitte korrigiere die markierten Felder.",
       "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
-      "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; es kann nichts übertragen werden."
+      "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; es kann nichts übertragen werden.",
+      "model_unavailable": "Dieses KI-Modell ist nicht verfügbar.",
+      "instance_required": "Bitte wähle die Paperless-ngx-Instanz."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -386,6 +391,17 @@
       "done": "In Paperless-ngx als Dokument #{{id}}.",
       "alreadyPresent": "Paperless-ngx hatte diese Datei schon; das vorhandene Dokument blieb unverändert.",
       "foundByChecksum": "Die Übertragung wurde bestätigt, indem die Datei in Paperless-ngx gefunden wurde."
+    },
+    "suggest": {
+      "title": "Vorschlag durch ein KI-Modell",
+      "model": "KI-Modell",
+      "external": "extern",
+      "start": "Vorschlag erstellen",
+      "running": "Die KI erstellt einen Vorschlag… Die Seite aktualisiert sich selbst.",
+      "externalHint": "Externes Modell: Der Dokumenttext wird an diesen Anbieter gesendet.",
+      "notice": "Revision {{number}} ist ein KI-Vorschlag. Bitte prüfe ihn vor der Freigabe.",
+      "truncated": "Das Dokument war für das Modell zu lang; nur sein Anfang wurde verwendet.",
+      "dropped": "Diese Vorschläge wurden verworfen, weil sie nicht gültig sind:"
     }
   },
   "ai": {

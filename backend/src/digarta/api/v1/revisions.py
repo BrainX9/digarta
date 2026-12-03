@@ -17,9 +17,10 @@ from digarta.api.v1.paperless import get_secret_box
 from digarta.auth.dependencies import AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
-from digarta.documents import export, revisions
+from digarta.documents import export, revisions, suggestions
 from digarta.documents.metadata import FieldError, RevisionContent
 from digarta.documents.models import DocumentRevision, RevisionSource
+from digarta.ingestion.throttle import UploadThrottledError
 from digarta.storage.layout import StorageLayout
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -46,6 +47,10 @@ class RevisionInfo(BaseModel):
     source: RevisionSource
     created_at: datetime
     content: RevisionContent
+    model_id: uuid.UUID | None = Field(default=None, description="AI model of a suggestion")
+    report: list[FieldErrorInfo] = Field(
+        default=[], description="Suggestion parts that were dropped, or the text was shortened"
+    )
 
     @classmethod
     def of(cls, revision: DocumentRevision) -> RevisionInfo:
@@ -55,6 +60,8 @@ class RevisionInfo(BaseModel):
             source=RevisionSource(revision.source),
             created_at=revision.created_at,
             content=RevisionContent.model_validate(revision.content),
+            model_id=revision.model_id,
+            report=[FieldErrorInfo(**item) for item in revision.report or []],
         )
 
 
@@ -211,5 +218,58 @@ async def start_export(
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except export.ExportError as exc:
+        return _problem(exc.reason, [], status.HTTP_409_CONFLICT)
+    return DocumentInfo.of(document)
+
+
+class SuggestionRequest(BaseModel):
+    model_id: uuid.UUID
+    instance_id: uuid.UUID | None = Field(
+        default=None, description="Paperless-ngx instance; optional with a single connection"
+    )
+
+
+@router.post(
+    "/{document_id}/suggestions",
+    response_model=DocumentInfo,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        **_ERRORS,
+        409: {
+            "model": MetadataProblem,
+            "description": "wrong_state, model_unavailable, instance_required, not_connected, "
+            "metadata_unavailable or conflict",
+        },
+        429: {"description": "Upload rate limit reached (suggestions count against it)"},
+    },
+)
+async def start_suggestion(
+    document_id: uuid.UUID,
+    body: SuggestionRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+) -> DocumentInfo | JSONResponse:
+    """Ask an AI model for metadata; the result becomes a revision (never an approval)."""
+    try:
+        document = await suggestions.start_suggestion(
+            db,
+            principal,
+            document_id,
+            model_id=body.model_id,
+            instance_id=body.instance_id,
+            now=now,
+            settings=settings,
+        )
+    except UploadThrottledError as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many requests",
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from None
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except suggestions.SuggestionError as exc:
         return _problem(exc.reason, [], status.HTTP_409_CONFLICT)
     return DocumentInfo.of(document)

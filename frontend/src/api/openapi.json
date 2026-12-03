@@ -971,6 +971,10 @@
           "paperless_consumption_failed",
           "export_stalled",
           "not_connected",
+          "ai_unavailable",
+          "ai_timeout",
+          "ai_rejected",
+          "ai_invalid_output",
           "token_unreadable"
         ],
         "title": "ErrorCode",
@@ -1615,9 +1619,31 @@
             "title": "Instance Id",
             "type": "string"
           },
+          "model_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "AI model of a suggestion",
+            "title": "Model Id"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "report": {
+            "default": [],
+            "description": "Suggestion parts that were dropped, or the text was shortened",
+            "items": {
+              "$ref": "#/components/schemas/FieldErrorInfo"
+            },
+            "title": "Report",
+            "type": "array"
           },
           "source": {
             "$ref": "#/components/schemas/RevisionSource"
@@ -1752,6 +1778,33 @@
         ],
         "title": "StructuredOutput",
         "type": "string"
+      },
+      "SuggestionRequest": {
+        "properties": {
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paperless-ngx instance; optional with a single connection",
+            "title": "Instance Id"
+          },
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "SuggestionRequest",
+        "type": "object"
       },
       "TagItem": {
         "properties": {
@@ -3358,7 +3411,7 @@
                 }
               }
             },
-            "description": "not_failed, not_retryable, not_supported_yet or conflict"
+            "description": "not_failed, not_retryable or conflict"
           },
           "422": {
             "content": {
@@ -3500,6 +3553,76 @@
           }
         },
         "summary": "Save Revision",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/suggestions": {
+      "post": {
+        "description": "Ask an AI model for metadata; the result becomes a revision (never an approval).",
+        "operationId": "start_suggestion_api_v1_documents__document_id__suggestions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "wrong_state, model_unavailable, instance_required, not_connected, metadata_unavailable or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Upload rate limit reached (suggestions count against it)"
+          }
+        },
+        "summary": "Start Suggestion",
         "tags": [
           "documents"
         ]

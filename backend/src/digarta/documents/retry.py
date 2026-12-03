@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import datetime
-from typing import Final
 
 from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,12 +17,9 @@ from digarta.ingestion.models import Document, DocumentState
 from digarta.ingestion.queries import get_document
 from digarta.ingestion.throttle import register_attempt
 
-# Stages whose work exists yet; AI follows in M5.
-SUPPORTED_STAGES: Final = frozenset({Stage.OCR, Stage.EXPORT})
-
 
 class RetryError(Exception):
-    """``reason``: not_failed, not_retryable, not_supported_yet or conflict."""
+    """``reason``: not_failed, not_retryable or conflict."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -36,7 +32,6 @@ def is_retryable(document: Document) -> bool:
         and document.error_code is not None
         and ErrorCode(document.error_code) in RETRYABLE_CODES
         and document.failed_stage is not None
-        and Stage(document.failed_stage) in SUPPORTED_STAGES
     )
 
 
@@ -59,12 +54,13 @@ async def retry_document(
         raise RetryError("not_failed")
     if document.error_code is None or ErrorCode(document.error_code) not in RETRYABLE_CODES:
         raise RetryError("not_retryable")
-    stage = Stage(document.failed_stage) if document.failed_stage else None
-    if stage not in SUPPORTED_STAGES:
-        raise RetryError("not_supported_yet")
+    stage = Stage(document.failed_stage or Stage.OCR)  # always set while FAILED
     attempt = document.attempt
     try:
-        if stage is Stage.EXPORT:
+        if stage is Stage.AI:
+            # Back to READY_FOR_ANALYSIS: the user starts a new suggestion or edits by hand.
+            change_state(document, DocumentState.READY_FOR_ANALYSIS, now=now)
+        elif stage is Stage.EXPORT:
             # Always through RECONCILING: a possibly uploaded document is never sent twice.
             change_state(document, DocumentState.RECONCILING, now=now)
             await db.flush()

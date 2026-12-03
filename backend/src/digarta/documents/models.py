@@ -50,6 +50,10 @@ class DocumentRevision(UUIDPrimaryKey, Base):
     source: Mapped[str] = mapped_column(String(8))
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     created_at: Mapped[datetime]
+    # AI suggestions (#32): the model used (no foreign key: history survives its removal) and
+    # what was dropped or shortened, as [{"field": ..., "code": ...}].
+    model_id: Mapped[uuid.UUID | None]
+    report: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
 
 
 class DocumentApproval(UUIDPrimaryKey, Base):

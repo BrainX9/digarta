@@ -59,7 +59,7 @@ Rules:
 - `POST /api/v1/documents/{id}/retry` (owner, session and CSRF) moves a `FAILED` document to the entry state of its stage through the same transition function. For the `ocr` stage, the processing job is enqueued in the same transaction. `attempt` is kept and grows with the next failure.
 - **Retryable codes:** `processing_failed`, `processing_timeout`, `processing_interrupted`, `processing_resource_limit` and `too_many_pages`; the last two can succeed after an admin raised the limits.
 - **Not retryable:** errors caused by the file itself (`original_modified`, `pdf_encrypted`, `pdf_invalid`, `email_invalid`, `email_too_complex`). They answer 409 `not_retryable`.
-- Retries of the `ai` stage answer 409 `not_supported_yet` until its job exists (M5), so no state is reached without work behind it. Since #29, export failures (except `original_modified`) are retryable; they go through RECONCILING and the export job (ADR-0007).
+- Since #32 every stage is retryable: an `ai` failure returns to READY_FOR_ANALYSIS, where the user starts a new suggestion or edits by hand. Since #29, export failures (except `original_modified`) are retryable; they go through RECONCILING and the export job (ADR-0007).
 - Each retry counts against the user's upload rate limit, so OCR cannot be kept busy in a loop. Retries are audited (`document.retry`).
 - The API reports `attempt` and `retryable`; the UI shows the button only when `retryable` is true.
 

@@ -433,6 +433,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Suggestion
+         * @description Ask an AI model for metadata; the result becomes a revision (never an approval).
+         */
+        post: operations["start_suggestion_api_v1_documents__document_id__suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/texts": {
         parameters: {
             query?: never;
@@ -966,7 +986,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "token_unreadable";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "token_unreadable";
         /** FieldErrorInfo */
         FieldErrorInfo: {
             /** Code */
@@ -1221,8 +1241,19 @@ export interface components {
              * Format: uuid
              */
             instance_id: string;
+            /**
+             * Model Id
+             * @description AI model of a suggestion
+             */
+            model_id?: string | null;
             /** Number */
             number: number;
+            /**
+             * Report
+             * @description Suggestion parts that were dropped, or the text was shortened
+             * @default []
+             */
+            report: components["schemas"]["FieldErrorInfo"][];
             source: components["schemas"]["RevisionSource"];
         };
         /**
@@ -1287,6 +1318,19 @@ export interface components {
          * @enum {string}
          */
         StructuredOutput: "json_schema" | "json_object";
+        /** SuggestionRequest */
+        SuggestionRequest: {
+            /**
+             * Instance Id
+             * @description Paperless-ngx instance; optional with a single connection
+             */
+            instance_id?: string | null;
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+        };
         /** TagItem */
         TagItem: {
             /** Color */
@@ -2580,7 +2624,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_failed, not_retryable, not_supported_yet or conflict */
+            /** @description not_failed, not_retryable or conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2702,6 +2746,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MetadataProblem"];
                 };
+            };
+        };
+    };
+    start_suggestion_api_v1_documents__document_id__suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description wrong_state, model_unavailable, instance_required, not_connected, metadata_unavailable or conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Upload rate limit reached (suggestions count against it) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
