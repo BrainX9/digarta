@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Backup and recovery concept (#37, ADR-0012, NFR-09): Hyper Backup of the stopped stack (`db/` and `data/` together), the encryption key backed up separately by hand, a manual restore test every six months with a checklist (`docs/operations/backup.md`).
 - Review aids and end-to-end test (#36):
   - The revision history shows what each revision changed.
   - The approval dialog shows what differs from the latest AI or chat result.

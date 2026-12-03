@@ -15,3 +15,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0009](0009-rag-ready-database.md) | Database prepared for RAG | accepted |
 | [0010](0010-email-handling.md) | E-mail and attachment handling | accepted |
 | [0011](0011-paperless-connection-model.md) | Paperless-ngx connection model | accepted |
+| [0012](0012-backup-and-recovery.md) | Backup and recovery | accepted |
