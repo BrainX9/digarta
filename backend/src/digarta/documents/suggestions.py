@@ -69,32 +69,45 @@ Factory = async_sessionmaker[AsyncSession]
 
 
 class SuggestionError(Exception):
-    """``reason``: wrong_state, model_unavailable, instance_required, not_connected,
-    metadata_unavailable or conflict."""
+    """``reason``: wrong_state, model_unavailable, external_disabled, instance_required,
+    not_connected, metadata_unavailable or conflict."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
 
 
-async def _available_model(
+async def _model_row(
     db: AsyncSession, model_id: uuid.UUID
 ) -> tuple[AIModel, AIProviderRecord] | None:
+    """The model and its provider, read fresh from the database."""
     row = (
         await db.execute(
             select(AIModel, AIProviderRecord)
             .join(AIProviderRecord)
-            .where(
-                AIModel.id == model_id,
-                AIModel.enabled.is_(True),
-                AIProviderRecord.enabled.is_(True),
-            )
+            .where(AIModel.id == model_id)
+            .execution_options(populate_existing=True)
         )
     ).one_or_none()
     if row is None:
         return None
     model, provider = row
     return model, provider
+
+
+async def _available_model(
+    db: AsyncSession, model_id: uuid.UUID
+) -> tuple[AIModel, AIProviderRecord] | None:
+    """The model if it may receive document text now (enabled, kill switch, FR-32)."""
+    row = await _model_row(db, model_id)
+    if row is None or not admin.usable(*row, await admin.external_enabled(db)):
+        return None
+    return row
+
+
+async def _blocked_by_kill_switch(db: AsyncSession, model_id: uuid.UUID) -> bool:
+    row = await _model_row(db, model_id)
+    return row is not None and admin.usable(*row, True) and not await admin.external_enabled(db)
 
 
 async def _instance(
@@ -141,7 +154,8 @@ async def start_suggestion(
     if DocumentState(document.state) not in STARTABLE:
         raise SuggestionError("wrong_state")
     if await _available_model(db, model_id) is None:
-        raise SuggestionError("model_unavailable")
+        blocked = await _blocked_by_kill_switch(db, model_id)
+        raise SuggestionError("external_disabled" if blocked else "model_unavailable")
     instance = await _instance(db, principal.user_id, instance_id)
     try:
         change_state(document, S.AI_PROCESSING, now=now)
@@ -213,10 +227,10 @@ class SuggestionRunner:
         model_id: uuid.UUID,
         instance_id: uuid.UUID,
     ) -> None:
-        available = await _available_model(db, model_id)
-        if available is None:
-            raise AIError(AIErrorCode.UNREACHABLE)  # disabled meanwhile
-        model, provider_record = available
+        row = await _model_row(db, model_id)
+        if row is None:
+            raise AIError(AIErrorCode.UNREACHABLE)  # removed meanwhile
+        model, provider_record = row
         await _instance(db, document.owner_id, instance_id)
         connection = await db.scalar(
             select(PaperlessConnection.id).where(
@@ -251,25 +265,74 @@ class SuggestionRunner:
             context_tokens=model.context_tokens,
             max_output_tokens=model.max_output_tokens,
         )
+        # Checked again right before sending: a kill switch or a disabled provider/model takes
+        # effect even for suggestions that were already waiting (FR-32).
+        if await _available_model(db, model.id) is None:
+            raise AIError(AIErrorCode.UNREACHABLE)
         provider = admin.provider_for(provider_record, self.box, self.client)
-        result = await provider.complete_structured(
-            StructuredRequest(
-                model=model.name,
-                system=prompt.system,
-                user=prompt.user,
-                schema=prompt.schema,
-                limits=ModelLimits(
-                    context_tokens=model.context_tokens,
-                    max_output_tokens=model.max_output_tokens,
-                    timeout_seconds=model.timeout_seconds,
-                    structured_output=StructuredOutput(model.structured_output),
-                ),
+        try:
+            result = await provider.complete_structured(
+                StructuredRequest(
+                    model=model.name,
+                    system=prompt.system,
+                    user=prompt.user,
+                    schema=prompt.schema,
+                    limits=ModelLimits(
+                        context_tokens=model.context_tokens,
+                        max_output_tokens=model.max_output_tokens,
+                        timeout_seconds=model.timeout_seconds,
+                        structured_output=StructuredOutput(model.structured_output),
+                    ),
+                )
             )
+        except AIError as exc:
+            await self._audit_call(document, model, provider_record, error=exc.code.value)
+            raise
+        await self._audit_call(
+            document,
+            model,
+            provider_record,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
         )
         known = await known_metadata(db, document.owner_id, instance_id)
         await self._store(
             db, document, model, provider_record, instance_id, result.data, known, prompt.truncated
         )
+
+    async def _audit_call(
+        self,
+        document: Document,
+        model: AIModel,
+        provider_record: AIProviderRecord,
+        *,
+        error: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
+        """One audit entry per call (ADR-0008, #33), in its own transaction; never content."""
+        details: dict[str, object] = {
+            "provider": provider_record.name,
+            "model": model.name[:200],
+            "external": provider_record.external,
+        }
+        if error is not None:
+            details["error_code"] = error
+        if input_tokens is not None:
+            details["input_tokens"] = input_tokens
+        if output_tokens is not None:
+            details["output_tokens"] = output_tokens
+        async with self.factory() as audit_db:
+            await record_event(
+                audit_db,
+                action="ai.call",
+                outcome=Outcome.SUCCESS if error is None else Outcome.FAILURE,
+                actor_user_id=document.owner_id,
+                object_type="document",
+                object_id=str(document.id),
+                details=details,
+            )
+            await audit_db.commit()
 
     async def _store(
         self,
@@ -318,6 +381,7 @@ class SuggestionRunner:
             created_at=now,
             model_id=model.id,
             report=report,
+            ai_external=provider_record.external,
         )
         db.add(revision)
         locked.revision_count = revision.number

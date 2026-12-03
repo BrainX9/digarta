@@ -53,6 +53,8 @@ class DocumentRevision(UUIDPrimaryKey, Base):
     # AI suggestions (#32): the model used (no foreign key: history survives its removal) and
     # what was dropped or shortened, as [{"field": ..., "code": ...}].
     model_id: Mapped[uuid.UUID | None]
+    # Whether the suggestion's provider was external when it was made (FR-32, #33).
+    ai_external: Mapped[bool | None]
     report: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
 
 

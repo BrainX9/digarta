@@ -66,6 +66,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- External AI controls (#33, FR-32, ADR-0008):
+  - A kill switch on the *KI-Anbieter* page blocks every external provider at once. It is effective right before each call, so suggestions already waiting send nothing; local models keep working.
+  - Disabled or removed providers and models are checked at the same point.
+  - External models are labelled in the model choice, on suggestions and in the revision history. Revisions record `ai_external`.
+  - Every AI call is audited (`ai.call`: provider, model, external, outcome, token counts), never with content. Migration `0016`.
 - AI suggestions (#32, FR-33, FR-34, ADR-0008):
   - "Vorschlag erstellen" on the document page asks an enabled model for title, date, correspondent, document type, tags and custom fields. External models are marked.
   - The prompt fences the document text as untrusted data. IDs are restricted by the JSON schema (`enum`) and checked again by DIGARTA. Invalid parts are dropped and listed on the revision; the text is shortened to fit the model.

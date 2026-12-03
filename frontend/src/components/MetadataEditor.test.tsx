@@ -644,6 +644,7 @@ describe("AI suggestions", () => {
     );
     await renderApp(`/documents/${ID}`);
     expect(await screen.findByText(/Revision 1 is an AI suggestion/)).toBeInTheDocument();
+    expect(screen.getByText("Made by a local model.")).toBeInTheDocument();
     expect(screen.getByText(/only its beginning was used/)).toBeInTheDocument();
     expect(screen.getByText("tags[1]")).toBeInTheDocument();
     expect(screen.getByText(/A selected tag is not available/)).toBeInTheDocument();
@@ -706,5 +707,26 @@ describe("AI suggestions", () => {
     await renderApp(`/documents/${ID}`);
     expect(await screen.findByText(/The AI is creating a suggestion/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  });
+});
+
+describe("external suggestions", () => {
+  it("labels suggestions of external models and refuses while blocked", async () => {
+    const suggested: RevisionInfo = { ...revision(1), source: "ai", ai_external: true, report: [] };
+    api(
+      { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [suggested] },
+      {
+        "GET /api/v1/ai/models": () =>
+          json([{ id: "m", display_name: "GPT", provider_name: "Cloud", external: true }]),
+        [`POST ${DOC_URL}/suggestions`]: () => json({ detail: "external_disabled" }, 409),
+      },
+    );
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Made by an external model/)).toBeInTheDocument();
+    await user.click(screen.getByText("1 revision"));
+    expect(screen.getByText(/AI suggestion \(external\): Rechnung März/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create suggestion" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("blocked by the administrator");
   });
 });

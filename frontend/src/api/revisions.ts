@@ -27,6 +27,7 @@ export const REVISION_CONFLICTS = [
   "conflict",
   "encryption_unavailable",
   "model_unavailable",
+  "external_disabled",
   "instance_required",
 ] as const;
 export type RevisionConflict = (typeof REVISION_CONFLICTS)[number];

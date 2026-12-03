@@ -139,6 +139,11 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 `POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`), and a retry returns to `READY_FOR_ANALYSIS`.
 
+## External AI controls
+
+- `GET/PUT /api/v1/admin/settings/ai` (admins, session and CSRF) with `{"external_enabled": bool}`: the kill switch for external AI providers. While it is off, external models disappear from `GET /api/v1/ai/models`, starting one answers 409 `external_disabled`, and waiting suggestions send nothing (FAILED `ai_unavailable`).
+- Every AI call is audited as `ai.call` (provider, model, `external`, error code, token counts; never content). Revisions carry `ai_external`.
+
 ## Transfer to Paperless-ngx
 
 `POST /api/v1/documents/{id}/export` (owner, session and CSRF) starts the transfer of an approved document (202, state `EXPORTING`). 409 `wrong_state` or `not_connected`; 503 `encryption_unavailable`. The worker job `export_document` (queue `export`) uploads exactly the approved revision, follows the Paperless-ngx task and reconciles unclear outcomes by task and checksum before any new upload (ADR-0007). Document responses carry `paperless_document_id` and `export_result` (`created`, `already_present`, `found_by_checksum`). Export error codes: `paperless_rejected`, `paperless_unavailable`, `paperless_consumption_failed`, `export_stalled`, `not_connected`, `token_unreadable`, `original_modified`; all but the last are retryable through `POST …/retry` (which reconciles first).

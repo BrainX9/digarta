@@ -361,7 +361,8 @@
       "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
       "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; es kann nichts übertragen werden.",
       "model_unavailable": "Dieses KI-Modell ist nicht verfügbar.",
-      "instance_required": "Bitte wähle die Paperless-ngx-Instanz."
+      "instance_required": "Bitte wähle die Paperless-ngx-Instanz.",
+      "external_disabled": "Externe KI-Anbieter sind derzeit vom Administrator gesperrt."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -401,7 +402,9 @@
       "externalHint": "Externes Modell: Der Dokumenttext wird an diesen Anbieter gesendet.",
       "notice": "Revision {{number}} ist ein KI-Vorschlag. Bitte prüfe ihn vor der Freigabe.",
       "truncated": "Das Dokument war für das Modell zu lang; nur sein Anfang wurde verwendet.",
-      "dropped": "Diese Vorschläge wurden verworfen, weil sie nicht gültig sind:"
+      "dropped": "Diese Vorschläge wurden verworfen, weil sie nicht gültig sind:",
+      "madeExternal": "Von einem externen Modell erstellt: Der Dokumenttext wurde an dessen Anbieter gesendet.",
+      "madeLocal": "Von einem lokalen Modell erstellt."
     }
   },
   "ai": {
@@ -431,7 +434,8 @@
     "badges": {
       "external": "Extern",
       "local": "Lokal",
-      "disabled": "Gesperrt"
+      "disabled": "Gesperrt",
+      "killSwitch": "Durch Notaus gesperrt"
     },
     "keyStored": "API-Schlüssel gespeichert (verschlüsselt).",
     "noKey": "Kein API-Schlüssel.",
@@ -477,6 +481,16 @@
       "rate_limited": "Der Anbieter begrenzt die Anfragen. Bitte später noch einmal versuchen.",
       "invalid_response": "Die Antwort passt nicht zu diesem Anbietertyp. Prüfe Adresse und Typ.",
       "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal."
+    },
+    "killSwitch": {
+      "title": "Externe KI-Anbieter",
+      "allowed": "Erlaubt: Nutzer können externe Modelle wählen; der Dokumenttext geht dann an diesen Anbieter.",
+      "blocked": "Durch den Notaus gesperrt: An externe Anbieter wird kein Dokumenttext gesendet, auch nicht für bereits wartende Vorschläge. Lokale Modelle funktionieren weiter.",
+      "changed": "Zuletzt geändert: {{when}}",
+      "block": "Externe Anbieter sperren",
+      "confirm": "Alle externen Anbieter jetzt sperren?",
+      "blockYes": "Jetzt sperren",
+      "allow": "Externe Anbieter wieder erlauben"
     }
   }
 }

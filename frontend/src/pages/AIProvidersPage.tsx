@@ -9,9 +9,12 @@ import {
   deleteModel,
   deleteProvider,
   discoverModels,
+  setExternalEnabled,
   updateModel,
   updateProvider,
   useAIProviders,
+  useAISettings,
+  aiSettingsQueryKey,
   type AIResult,
   type ProviderKind,
 } from "@/api/ai";
@@ -79,11 +82,97 @@ export function AIProvidersPage() {
           <p className="mt-4 text-sm text-slate-600">{t("ai.empty")}</p>
         )}
       </Card>
+      <KillSwitch />
       {providers.data?.map((provider) => (
         <ProviderCard key={provider.id} provider={provider} />
       ))}
       <NewProvider />
     </div>
+  );
+}
+
+/** Admins block every external provider at once (FR-32); takes effect immediately. */
+function KillSwitch() {
+  const { t, i18n } = useTranslation();
+  const errorText = useErrorText();
+  const queryClient = useQueryClient();
+  const settings = useAISettings();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  if (!settings.data) return null;
+  const enabled = settings.data.external_enabled;
+
+  async function toggle(next: boolean) {
+    setBusy(true);
+    const result = await setExternalEnabled(next);
+    setBusy(false);
+    setConfirming(false);
+    setMessage(result.kind === "ok" ? null : { tone: "error", text: errorText(result.code) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: aiSettingsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: aiProvidersQueryKey }),
+    ]);
+  }
+
+  const changed = settings.data.updated_at
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(
+        new Date(settings.data.updated_at),
+      )
+    : null;
+  return (
+    <Card
+      aria-labelledby="kill-switch"
+      className={enabled ? undefined : "border-red-300 bg-red-50"}
+    >
+      <h2 id="kill-switch" className="text-lg font-semibold text-slate-900">
+        {t("ai.killSwitch.title")}
+      </h2>
+      <p className="mt-2 text-sm text-slate-800">
+        {t(enabled ? "ai.killSwitch.allowed" : "ai.killSwitch.blocked")}
+      </p>
+      {changed && (
+        <p className="mt-1 text-xs text-slate-600">
+          {t("ai.killSwitch.changed", { when: changed })}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {enabled && !confirming && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            {t("ai.killSwitch.block")}
+          </Button>
+        )}
+        {enabled && confirming && (
+          <>
+            <span className="self-center text-sm text-slate-800">{t("ai.killSwitch.confirm")}</span>
+            <Button size="sm" disabled={busy} onClick={() => void toggle(false)}>
+              {t("ai.killSwitch.blockYes")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setConfirming(false);
+              }}
+            >
+              {t("ai.cancel")}
+            </Button>
+          </>
+        )}
+        {!enabled && (
+          <Button size="sm" disabled={busy} onClick={() => void toggle(true)}>
+            {t("ai.killSwitch.allow")}
+          </Button>
+        )}
+      </div>
+      <MessageLine message={message} />
+    </Card>
   );
 }
 
@@ -208,6 +297,8 @@ function NewProvider() {
 
 function ProviderCard({ provider }: { provider: ProviderInfo }) {
   const { t } = useTranslation();
+  const settings = useAISettings();
+  const externalBlocked = settings.data?.external_enabled === false;
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -247,6 +338,11 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         >
           {t(provider.external ? "ai.badges.external" : "ai.badges.local")}
         </span>
+        {provider.external && externalBlocked && (
+          <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-900">
+            {t("ai.badges.killSwitch")}
+          </span>
+        )}
         {!provider.enabled && (
           <span className="rounded bg-slate-200 px-2 py-0.5 text-xs text-slate-800">
             {t("ai.badges.disabled")}

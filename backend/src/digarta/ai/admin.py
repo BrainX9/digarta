@@ -9,13 +9,14 @@ import ipaddress
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from digarta.ai.adapters import OllamaProvider, OpenAICompatibleProvider
-from digarta.ai.models import AIModel, AIProviderRecord
+from digarta.ai.models import AIModel, AIProviderRecord, SystemSettings
 from digarta.ai.provider import AIProvider, DiscoveredModel, ProviderKind
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.permissions import ObjectNotFoundError
@@ -291,12 +292,47 @@ async def delete_model(
     await db.commit()
 
 
+async def system_settings(db: AsyncSession) -> SystemSettings:
+    return await db.get_one(SystemSettings, 1)
+
+
+async def external_enabled(db: AsyncSession) -> bool:
+    """False while the admin's kill switch blocks every external provider (FR-32)."""
+    return bool(await db.scalar(select(SystemSettings.external_ai_enabled)))
+
+
+async def set_external_enabled(
+    db: AsyncSession, principal: Principal, enabled: bool, *, now: datetime
+) -> SystemSettings:
+    settings = await system_settings(db)
+    if settings.external_ai_enabled != enabled:
+        settings.external_ai_enabled = enabled
+        settings.updated_at = now
+        settings.updated_by = principal.user_id
+        await record_event(
+            db,
+            action="ai.external.enable" if enabled else "ai.external.disable",
+            outcome=Outcome.SUCCESS,
+            actor_user_id=principal.user_id,
+            object_type="system_settings",
+            object_id="1",
+        )
+        await db.commit()
+    return settings
+
+
+def usable(model: AIModel, provider: AIProviderRecord, external_allowed: bool) -> bool:
+    """May this model receive document text now? Checked when starting and before sending."""
+    return model.enabled and provider.enabled and (external_allowed or not provider.external)
+
+
 async def available_models(db: AsyncSession) -> Sequence[tuple[AIModel, AIProviderRecord]]:
-    """Enabled models of enabled providers: what every user may choose (FR-30, #30)."""
+    """Models every user may choose now (FR-30, #30): enabled, of an enabled provider, and
+    not external while the kill switch is on (FR-32)."""
+    allowed = await external_enabled(db)
     rows = await db.execute(
         select(AIModel, AIProviderRecord)
         .join(AIProviderRecord)
-        .where(AIModel.enabled.is_(True), AIProviderRecord.enabled.is_(True))
         .order_by(func.lower(AIModel.display_name), AIModel.id)
     )
-    return [(model, provider) for model, provider in rows.all()]
+    return [(m, p) for m, p in rows.all() if usable(m, p, allowed)]

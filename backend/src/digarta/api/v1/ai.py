@@ -372,3 +372,41 @@ async def available_models(_: CurrentPrincipal, db: DbSession) -> list[Available
         )
         for model, provider in await admin.available_models(db)
     ]
+
+
+class AISettings(BaseModel):
+    external_enabled: bool = Field(
+        description="False: the kill switch blocks every external provider (FR-32)"
+    )
+    updated_at: datetime | None = None
+    updated_by: uuid.UUID | None = None
+
+
+settings_router = APIRouter(prefix="/api/v1/admin/settings", tags=["admin"])
+
+
+@settings_router.get("/ai", response_model=AISettings)
+async def get_ai_settings(_: AdminPrincipal, db: DbSession) -> AISettings:
+    settings = await admin.system_settings(db)
+    return AISettings(
+        external_enabled=settings.external_ai_enabled,
+        updated_at=settings.updated_at,
+        updated_by=settings.updated_by,
+    )
+
+
+class UpdateAISettings(BaseModel):
+    external_enabled: bool
+
+
+@settings_router.put("/ai", response_model=AISettings)
+async def update_ai_settings(
+    body: UpdateAISettings, principal: AdminPrincipal, db: DbSession, now: Now
+) -> AISettings:
+    """The kill switch: takes effect at once, also for suggestions already waiting."""
+    settings = await admin.set_external_enabled(db, principal, body.external_enabled, now=now)
+    return AISettings(
+        external_enabled=settings.external_ai_enabled,
+        updated_at=settings.updated_at,
+        updated_by=settings.updated_by,
+    )

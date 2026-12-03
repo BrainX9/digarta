@@ -70,6 +70,19 @@ Decided by the Product Owner:
 - **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`. A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
 - **Audit:** `document.suggest` with revision, model, provider and the number of dropped parts; never content.
 
+## Kill switch, labelling and audit (2026-12-03, #33)
+
+- **Kill switch** (`system_settings.external_ai_enabled`, `GET/PUT /api/v1/admin/settings/ai`, audited as `ai.external.disable`/`enable`):
+  - while it is off, external models are not listed for users and cannot be started (409 `external_disabled`);
+  - suggestions already waiting check again **right before sending** and send nothing (FAILED `ai_unavailable`);
+  - local models keep working, and admins may still fetch model lists, because that sends no document content.
+- **Disabled or removed providers and models** are checked at the same point, so disabling one stops waiting suggestions too.
+- **Labelling:**
+  - external models are marked in the model choice, with a hint that the text is sent out;
+  - revisions record `ai_external` at creation time, and the UI says whether a suggestion was made by an external or a local model;
+  - the admin page marks external providers as blocked while the kill switch is on.
+- **Audit:** every AI call writes `ai.call` in its own transaction, also when the call fails. It records provider, model, `external`, the error code and token counts if reported, and never the prompt, the document text or the answer.
+
 ## Consequences
 
 - Provider-independent business logic, testable with a fake provider.
