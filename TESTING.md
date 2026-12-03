@@ -13,7 +13,8 @@
 | Level | Tooling | Scope |
 |---|---|---|
 | Unit | pytest | State machine, validation, AI output validation, crypto helpers, permission rules |
-| Integration | pytest + Testcontainers (`pgvector/pgvector`, later Paperless-ngx) | Repositories, migrations up/down, job queue behaviour, restart recovery |
+| Integration | pytest + Testcontainers (`pgvector/pgvector`) | Repositories, migrations up/down, job queue behaviour, restart recovery |
+| Paperless-ngx | pytest `-m paperless` + Testcontainers (Paperless-ngx 3.5.1, Valkey 8.1.12, pinned by digest) | Export with metadata, duplicate handling, interruption after the upload without a second upload (#29) |
 | API | pytest + HTTPX test client | Every endpoint incl. authentication, authorisation and error cases |
 | Static | Ruff (lint + format), mypy (strict for `core`, `jobs`, `review`, `paperless`) | |
 
@@ -69,13 +70,14 @@ Coverage is a guide, not a goal: critical paths need meaningful assertions, not 
 `.github/workflows/ci.yml` runs on every pull request (whatever its base branch), on pushes to `main` and nightly. Each job calls `scripts/checks.sh`, so a local run checks exactly the same:
 
 ```bash
-scripts/checks.sh all        # or: lint | test | sast | audit | secrets | workflows | image
+scripts/checks.sh all        # or: lint | test | paperless | sast | audit | secrets | workflows | image
 ```
 
 | Job (status check) | `checks.sh` | Content |
 |---|---|---|
 | Lint and types (backend) | `lint` | Ruff lint and format check, mypy (strict) |
-| Tests (backend) | `test` | pytest unit, API and integration tests (Testcontainers), coverage ≥ 85 % |
+| Tests (backend) | `test` | pytest unit, API and integration tests (Testcontainers), coverage ≥ 85 % (the project keeps 100 %); without `-m paperless` |
+| Paperless-ngx integration | `paperless` | Export against a real Paperless-ngx in Testcontainers (not part of `all`: about 1 GB of images) |
 | SAST (Bandit, Semgrep) | `sast` | Bandit on `backend/src`; Semgrep rulesets `p/python`, `p/dockerfile`, `p/github-actions` |
 | Dependency audit (pip-audit) | `audit` | Locked runtime dependencies with hashes |
 | Secret scan (Gitleaks) | `secrets` | Whole Git history, `.gitleaks.toml` |
@@ -84,7 +86,7 @@ scripts/checks.sh all        # or: lint | test | sast | audit | secrets | workfl
 | Workflow audit (zizmor) | `workflows` | GitHub Actions security issues |
 | Image (amd64), Image (arm64) | `image` | Hadolint, build on native runners, smoke test (UID 10001, no Ghostscript/unpaper/pngquant), `digarta ocr-selftest` (real OCR of a synthetic mixed PDF in the hardened container), Trivy image and config scan |
 
-All of these are required status checks in the `protect-main` ruleset. End-to-end tests with Playwright follow with the first complete document flow.
+All of these are required status checks in the `protect-main` ruleset ("Paperless-ngx integration" from #29 on, added by the PO). End-to-end tests with Playwright follow with the first complete document flow.
 
 Supply chain rules for CI:
 - Third-party actions are pinned by commit SHA, tool images by digest (`ci/tools/*.Dockerfile`, a single `FROM` line that Dependabot keeps current). Prefer a pinned container over a marketplace action.

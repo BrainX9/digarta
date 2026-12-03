@@ -164,7 +164,13 @@
       "pdf_invalid": "The PDF is damaged and cannot be read.",
       "too_many_pages": "The PDF has more pages than allowed.",
       "email_invalid": "The e-mail cannot be read.",
-      "email_too_complex": "The e-mail has too many parts, is nested too deeply or its attachments are too large."
+      "email_too_complex": "The e-mail has too many parts, is nested too deeply or its attachments are too large.",
+      "paperless_rejected": "Paperless-ngx refused the transfer (for example, a correspondent or tag no longer exists, or the token is no longer valid). Nothing was stored.",
+      "paperless_unavailable": "Paperless-ngx could not be reached; nothing was sent.",
+      "paperless_consumption_failed": "Paperless-ngx could not process the document.",
+      "export_stalled": "Paperless-ngx did not report a result for too long.",
+      "not_connected": "There is no connection to this Paperless-ngx instance.",
+      "token_unreadable": "The stored Paperless-ngx token cannot be used. Please enter it again on the Paperless page."
     },
     "stages": {
       "ocr": "processing (text and OCR)",
@@ -348,7 +354,8 @@
       "metadata_changed": "Some entries no longer exist in Paperless-ngx or you may no longer use them. Please correct and save the metadata.",
       "conflict": "The document was changed at the same time. Please try again.",
       "invalid": "Please correct the marked fields.",
-      "error": "Something went wrong. Please try again."
+      "error": "Something went wrong. Please try again.",
+      "encryption_unavailable": "The server has no encryption key, so nothing can be transferred."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -370,6 +377,14 @@
       "invalid": "Invalid value."
     },
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "export": {
+      "start": "Transfer to Paperless-ngx",
+      "running": "Transferring to Paperless-ngx… The page updates itself.",
+      "reconciling": "Checking with Paperless-ngx whether the transfer arrived…",
+      "done": "In Paperless-ngx as document #{{id}}.",
+      "alreadyPresent": "Paperless-ngx already had this file; the existing document was kept unchanged.",
+      "foundByChecksum": "The transfer was confirmed by finding the file in Paperless-ngx."
+    }
   }
 }

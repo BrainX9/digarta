@@ -111,13 +111,13 @@ def _tls_failure() -> Exception:
 @pytest.mark.parametrize(
     ("exc", "code"),
     [
-        (httpx2.ConnectTimeout("t"), OutboundErrorCode.TIMEOUT),
+        (httpx2.ConnectTimeout("t"), OutboundErrorCode.UNREACHABLE),
         (httpx2.ReadTimeout("t"), OutboundErrorCode.TIMEOUT),
         (httpx2.ConnectError("refused"), OutboundErrorCode.UNREACHABLE),
         (_tls_failure(), OutboundErrorCode.TLS_ERROR),
         (httpx2.RemoteProtocolError("bad"), OutboundErrorCode.INVALID_RESPONSE),
         (httpx2.DecodingError("bad"), OutboundErrorCode.INVALID_RESPONSE),
-        (httpx2.ReadError("reset"), OutboundErrorCode.UNREACHABLE),
+        (httpx2.ReadError("reset"), OutboundErrorCode.CONNECTION_LOST),
     ],
 )
 async def test_network_errors_become_codes(exc: Exception, code: OutboundErrorCode) -> None:
@@ -140,3 +140,23 @@ async def test_overall_deadline() -> None:
     with pytest.raises(OutboundError) as caught:
         await client.request("GET", "http://paperless/")
     assert caught.value.code is OutboundErrorCode.TIMEOUT
+
+
+async def test_multipart_upload_with_its_own_deadline(tmp_path: object) -> None:
+    import io
+
+    client = _client(lambda r: httpx2.Response(200, content=b'"task"'), timeout=1)
+    response = await client.request(
+        "POST",
+        "http://paperless/api/documents/post_document/",
+        data={"title": "Rechnung", "tags": ["3", "4"]},
+        files={"document": ("a.pdf", io.BytesIO(b"%PDF-1.7 synthetic"), "application/pdf")},
+        timeout_seconds=30,
+    )
+    assert response.body == b'"task"'
+    sent = seen[0]
+    assert sent.headers["content-type"].startswith("multipart/form-data")
+    body = sent.read()
+    assert b'name="title"' in body
+    assert body.count(b'name="tags"') == 2
+    assert b"%PDF-1.7 synthetic" in body

@@ -79,8 +79,12 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--strict-markers"
-markers = ["integration: needs Docker (Testcontainers)"]
+# Tests against a real Paperless-ngx are slow: run them with `-m paperless` (scripts/checks.sh).
+addopts = "--strict-markers -m 'not paperless'"
+markers = [
+    "integration: needs Docker (Testcontainers)",
+    "paperless: needs a real Paperless-ngx in Testcontainers (slow)",
+]
 
 [tool.coverage.run]
 branch = true

@@ -14,6 +14,7 @@ import { usePaperless } from "@/api/paperless";
 import {
   approveRevision,
   revokeApproval,
+  startExport,
   saveRevision,
   usePaperlessMetadata,
   useRevisions,
@@ -105,7 +106,12 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
   const editable = EDITABLE_STATES.has(document.state);
   return (
     <div className="space-y-4">
-      {document.approved_revision && document.approved_at && <ApprovalBanner document={document} />}
+      {document.approved_revision && document.approved_at && (
+        <ApprovalBanner
+          document={document}
+          instanceUrl={overview.data.instances.find((i) => i.id === current?.instance_id)?.base_url}
+        />
+      )}
       {editable && connected.length === 0 && (
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           {t("metadata.notConnected")}
@@ -125,43 +131,95 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
   );
 }
 
-function ApprovalBanner({ document }: { document: DocumentInfo }) {
+const TRANSFERRING: ReadonlySet<DocumentInfo["state"]> = new Set([
+  "EXPORTING",
+  "EXPORT_VERIFYING",
+  "RECONCILING",
+]);
+
+function ApprovalBanner({
+  document,
+  instanceUrl,
+}: {
+  document: DocumentInfo;
+  instanceUrl: string | undefined;
+}) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const when = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(document.approved_at ?? ""));
 
-  async function revoke() {
+  async function act(action: () => Promise<ChangeResult>) {
     setBusy(true);
-    const result = await revokeApproval(document.id);
+    const result = await action();
     setBusy(false);
-    setFailed(result.kind !== "ok");
+    setMessage(conflictMessage(t, result));
     await queryClient.invalidateQueries({ queryKey: ["documents"] });
   }
 
+  const paperlessId = document.paperless_document_id;
   return (
     <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm">
       <p className="font-medium text-green-900">
         {t("metadata.approvedBanner", { revision: document.approved_revision, when })}
       </p>
       {document.state === "APPROVED" && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          disabled={busy}
-          onClick={() => void revoke()}
-        >
-          {t("metadata.revoke")}
-        </Button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => void act(() => startExport(document.id))}
+          >
+            {t("metadata.export.start")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void act(() => revokeApproval(document.id))}
+          >
+            {t("metadata.revoke")}
+          </Button>
+        </div>
       )}
-      {failed && (
+      {TRANSFERRING.has(document.state) && (
+        <p role="status" className="mt-2 text-slate-700">
+          {t(
+            document.state === "RECONCILING"
+              ? "metadata.export.reconciling"
+              : "metadata.export.running",
+          )}
+        </p>
+      )}
+      {document.state === "COMPLETED" && paperlessId && (
+        <p className="mt-2 text-green-900">
+          {instanceUrl ? (
+            <a
+              className="underline"
+              href={`${instanceUrl}/documents/${String(paperlessId)}/details`}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              {t("metadata.export.done", { id: paperlessId })}
+            </a>
+          ) : (
+            t("metadata.export.done", { id: paperlessId })
+          )}
+          {document.export_result === "already_present" && (
+            <span className="block text-slate-700">{t("metadata.export.alreadyPresent")}</span>
+          )}
+          {document.export_result === "found_by_checksum" && (
+            <span className="block text-slate-700">{t("metadata.export.foundByChecksum")}</span>
+          )}
+        </p>
+      )}
+      {message && (
         <p role="alert" className="mt-2 text-red-800">
-          {t("metadata.conflicts.error")}
+          {message}
         </p>
       )}
     </div>

@@ -30,6 +30,13 @@ class ErrorCode(StrEnum):
     TOO_MANY_PAGES = "too_many_pages"
     EMAIL_INVALID = "email_invalid"
     EMAIL_TOO_COMPLEX = "email_too_complex"
+    # Export to Paperless-ngx (#29, ADR-0007)
+    PAPERLESS_REJECTED = "paperless_rejected"  # refused the upload: definitely not stored
+    PAPERLESS_UNAVAILABLE = "paperless_unavailable"  # not reached: nothing was sent
+    PAPERLESS_CONSUMPTION_FAILED = "paperless_consumption_failed"
+    EXPORT_STALLED = "export_stalled"  # no result from Paperless-ngx for too long
+    NOT_CONNECTED = "not_connected"
+    TOKEN_UNREADABLE = "token_unreadable"  # noqa: S105  # nosec B105 - an error code
 
 
 class InvalidTransitionError(ValueError):
@@ -87,6 +94,13 @@ RETRYABLE_CODES: Final = frozenset(
         ErrorCode.PROCESSING_INTERRUPTED,
         ErrorCode.PROCESSING_RESOURCE_LIMIT,
         ErrorCode.TOO_MANY_PAGES,
+        # Export failures: the retry goes through RECONCILING, so nothing is uploaded twice.
+        ErrorCode.PAPERLESS_REJECTED,
+        ErrorCode.PAPERLESS_UNAVAILABLE,
+        ErrorCode.PAPERLESS_CONSUMPTION_FAILED,
+        ErrorCode.EXPORT_STALLED,
+        ErrorCode.NOT_CONNECTED,
+        ErrorCode.TOKEN_UNREADABLE,
     }
 )
 

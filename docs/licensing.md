@@ -21,6 +21,8 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | Python | **3.14** (`.python-version`; base image `python:3.14-slim-trixie`) | 2030-10 | All runtime dependencies declare 3.14 support and ship wheels for amd64 and arm64. Python 3.15 (released 2026-10) is not yet declared by several dependencies (httpx, openai, argon2-cffi, pdfminer.six); re-evaluate before v1.0. |
 | Node.js | **26 LTS** (`.nvmrc`; build stage only, not in the runtime image) | 2029-04 | Active LTS since 2026-10-28; satisfies the engine ranges of all frontend tools. |
 | pnpm | **12.23.0** | – | Recorded in `frontend/package.json` (`packageManager`) when the frontend skeleton is created. |
+| Paperless-ngx (tests only) | 3.5.1: `ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9` | – | GPL-3.0 | Started by `tests/paperless` (Testcontainers) to test the export (#29); never part of the DIGARTA image or distribution, DIGARTA only talks to it over HTTP |
+| Valkey (tests only) | 8.1.12: `valkey/valkey:8.1.12@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7` | – | BSD-3-Clause | Broker for the test Paperless-ngx; chosen instead of Redis 8 (tri-licensed AGPL/RSAL/SSPL) |
 | PostgreSQL + pgvector | **18** with pgvector 0.8.7: `pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa` (multi-arch index) | 2030-11 | 18.7 is mature. PostgreSQL 19.0 (released 2026-11-19) is too new for the start. Re-evaluate before v1.0, because switching the major version before the first release costs nothing. |
 | Debian | trixie (13) for the Python and PostgreSQL images | – | Same Debian release in all images. |
 

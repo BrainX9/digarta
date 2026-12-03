@@ -126,6 +126,10 @@ The owner edits a document's Paperless-ngx metadata in revisions (ADR-0003, #28)
 - `DELETE /api/v1/documents/{id}/approval`: withdraws the approval.
 - Document responses carry `revision`, `approved_revision` and `approved_at`.
 
+## Transfer to Paperless-ngx
+
+`POST /api/v1/documents/{id}/export` (owner, session and CSRF) starts the transfer of an approved document (202, state `EXPORTING`). 409 `wrong_state` or `not_connected`; 503 `encryption_unavailable`. The worker job `export_document` (queue `export`) uploads exactly the approved revision, follows the Paperless-ngx task and reconciles unclear outcomes by task and checksum before any new upload (ADR-0007). Document responses carry `paperless_document_id` and `export_result` (`created`, `already_present`, `found_by_checksum`). Export error codes: `paperless_rejected`, `paperless_unavailable`, `paperless_consumption_failed`, `export_stalled`, `not_connected`, `token_unreadable`, `original_modified`; all but the last are retryable through `POST …/retry` (which reconciles first).
+
 ## Paperless-ngx connections
 
 Admins manage instances, and every user stores their own API token per instance (ADR-0011). Paperless-ngx 3.0 or newer is required; DIGARTA speaks API version 10. All endpoints need a web session (CSRF for changes); API keys are not accepted.

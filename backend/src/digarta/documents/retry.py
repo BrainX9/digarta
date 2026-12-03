@@ -11,14 +11,15 @@ from sqlalchemy.orm.exc import StaleDataError
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.principal import Principal
 from digarta.core.config import Settings
-from digarta.documents.service import start_processing
+from digarta.documents import export
+from digarta.documents.service import change_state, start_processing
 from digarta.documents.state import RETRYABLE_CODES, ErrorCode, Stage
 from digarta.ingestion.models import Document, DocumentState
 from digarta.ingestion.queries import get_document
 from digarta.ingestion.throttle import register_attempt
 
-# Stages whose work exists yet; AI (M5) and export (M4) follow with their jobs.
-SUPPORTED_STAGES: Final = frozenset({Stage.OCR})
+# Stages whose work exists yet; AI follows in M5.
+SUPPORTED_STAGES: Final = frozenset({Stage.OCR, Stage.EXPORT})
 
 
 class RetryError(Exception):
@@ -63,7 +64,13 @@ async def retry_document(
         raise RetryError("not_supported_yet")
     attempt = document.attempt
     try:
-        await start_processing(db, document, now=now)  # FAILED -> OCR_PENDING (ADR-0003)
+        if stage is Stage.EXPORT:
+            # Always through RECONCILING: a possibly uploaded document is never sent twice.
+            change_state(document, DocumentState.RECONCILING, now=now)
+            await db.flush()
+            await export.enqueue(db, document.id)
+        else:
+            await start_processing(db, document, now=now)  # FAILED -> OCR_PENDING (ADR-0003)
         await record_event(
             db,
             action="document.retry",
@@ -71,7 +78,7 @@ async def retry_document(
             actor_user_id=principal.user_id,
             object_type="document",
             object_id=str(document_id),
-            details={"stage": Stage.OCR.value, "attempt": attempt + 1},
+            details={"stage": stage.value, "attempt": attempt + 1},
         )
         await db.commit()
     except StaleDataError, AlreadyEnqueued:

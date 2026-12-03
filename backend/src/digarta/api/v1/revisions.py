@@ -8,14 +8,16 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from digarta.api.v1.documents import DocumentInfo
+from digarta.api.v1.paperless import get_secret_box
 from digarta.auth.dependencies import AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
-from digarta.documents import revisions
+from digarta.core.crypto import SecretBox
+from digarta.documents import export, revisions
 from digarta.documents.metadata import FieldError, RevisionContent
 from digarta.documents.models import DocumentRevision, RevisionSource
 from digarta.storage.layout import StorageLayout
@@ -182,4 +184,32 @@ async def revoke(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
     except revisions.RevisionError as exc:
         return _conflict(exc)
+    return DocumentInfo.of(document)
+
+
+@router.post(
+    "/{document_id}/export",
+    response_model=DocumentInfo,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        **_ERRORS,
+        503: {"description": "encryption_unavailable: the server has no key file"},
+    },
+)
+async def start_export(
+    document_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+) -> DocumentInfo | JSONResponse:
+    """Transfer the approved revision to Paperless-ngx; the state shows the progress."""
+    if box is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "encryption_unavailable")
+    try:
+        document = await export.start_export(db, principal, document_id, now=now)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except export.ExportError as exc:
+        return _problem(exc.reason, [], status.HTTP_409_CONFLICT)
     return DocumentInfo.of(document)

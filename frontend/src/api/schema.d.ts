@@ -241,6 +241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Export
+         * @description Transfer the approved revision to Paperless-ngx; the state shows the progress.
+         */
+        post: operations["start_export_api_v1_documents__document_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/preview": {
         parameters: {
             query?: never;
@@ -702,6 +722,11 @@ export interface components {
              */
             created_at: string;
             error_code?: components["schemas"]["ErrorCode"] | null;
+            /**
+             * Export Result
+             * @description created, already_present (duplicate) or found_by_checksum
+             */
+            export_result?: string | null;
             failed_stage?: components["schemas"]["Stage"] | null;
             /** Filename */
             filename: string | null;
@@ -711,6 +736,11 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["FileKind"];
+            /**
+             * Paperless Document Id
+             * @description The document in Paperless-ngx after the transfer
+             */
+            paperless_document_id?: number | null;
             /** Parent Id */
             parent_id?: string | null;
             /**
@@ -768,7 +798,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "token_unreadable";
         /** FieldErrorInfo */
         FieldErrorInfo: {
             /** Code */
@@ -1735,6 +1765,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    start_export_api_v1_documents__document_id__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description encryption_unavailable: the server has no key file */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

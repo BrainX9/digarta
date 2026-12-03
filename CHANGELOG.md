@@ -66,6 +66,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Transfer to Paperless-ngx (#29, FR-44, FR-45, ADR-0007):
+  - "An Paperless übertragen" on an approved document uploads exactly the approved revision (with all metadata) and follows the Paperless-ngx task until it reports the document. Only then is the document COMPLETED, with a link to it in Paperless-ngx.
+  - Every attempt is recorded before the upload (`document_exports`, migration `0013`). An interrupted or unclear upload is reconciled by task and by SHA-256 checksum and is never uploaded a second time.
+  - A duplicate reported by Paperless-ngx completes as "already present", and the existing document stays unchanged.
+  - Export failures are retryable through reconciliation, and the 5-minute reconciler resumes lost export jobs.
+  - The outbound client gains multipart uploads, a per-request deadline, and a distinction between "not sent" and "maybe arrived" errors.
+  - New tests against a real Paperless-ngx 3.5.1 with Valkey in Testcontainers (`scripts/checks.sh paperless`, new CI job "Paperless-ngx integration").
 - Metadata revisions and approval (#28, FR-42, FR-43, ADR-0003):
   - The document page has a metadata form for Paperless-ngx: instance, title, date, correspondent, document type, tags, ASN and custom fields of every type, with choices from the user's own metadata cache.
   - Every save creates an immutable revision (`document_revisions`, migration `0012`). IDs and values are validated against the cache, with field-level errors, and stale edits are refused (`revision_outdated`).

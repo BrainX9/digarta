@@ -8,7 +8,15 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -78,3 +86,59 @@ class DocumentApproval(UUIDPrimaryKey, Base):
     approved_at: Mapped[datetime]
     invalidated_at: Mapped[datetime | None]
     invalidation_reason: Mapped[str | None] = mapped_column(String(8))
+
+
+class ExportStatus(StrEnum):
+    UPLOADING = "uploading"  # recorded before the upload: the outcome may be unknown
+    UPLOADED = "uploaded"  # Paperless-ngx returned a task ID
+    RECONCILING = "reconciling"  # outcome unclear: check before any new upload
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class ExportResult(StrEnum):
+    CREATED = "created"  # Paperless-ngx consumed this upload
+    ALREADY_PRESENT = "already_present"  # Paperless-ngx reported a duplicate
+    FOUND_BY_CHECKSUM = "found_by_checksum"  # found during reconciliation
+
+
+class DocumentExport(UUIDPrimaryKey, Base):
+    """One attempt to transfer an approved revision to Paperless-ngx (ADR-0007, #29).
+
+    Written before the upload, so a crash in between is recognised and reconciled instead of
+    uploading twice.
+    """
+
+    __tablename__ = "document_exports"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('uploading', 'uploaded', 'reconciling', 'completed', 'failed')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "result IS NULL OR result IN ('created', 'already_present', 'found_by_checksum')",
+            name="result_valid",
+        ),
+        CheckConstraint("(status = 'completed') = (result IS NOT NULL)", name="result_complete"),
+        CheckConstraint("paperless_document_id > 0", name="paperless_document_id_positive"),
+        CheckConstraint("upload_sha256 ~ '^[0-9a-f]{64}$'", name="upload_sha256_hex"),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    approval_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_approvals.id", ondelete="CASCADE")
+    )
+    instance_id: Mapped[uuid.UUID]
+    # SHA-256 of the uploaded file: the original PDF, or the body PDF of an e-mail. Paperless-ngx
+    # 3.x stores the same checksum, so reconciliation searches for it.
+    upload_sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))
+    task_id: Mapped[str | None] = mapped_column(String(64))
+    paperless_document_id: Mapped[int | None] = mapped_column(BigInteger)
+    result: Mapped[str | None] = mapped_column(String(24))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime]
+    uploaded_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]

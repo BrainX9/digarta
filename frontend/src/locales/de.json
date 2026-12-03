@@ -164,7 +164,13 @@
       "pdf_invalid": "Das PDF ist beschädigt und kann nicht gelesen werden.",
       "too_many_pages": "Das PDF hat mehr Seiten als erlaubt.",
       "email_invalid": "Die E-Mail kann nicht gelesen werden.",
-      "email_too_complex": "Die E-Mail hat zu viele Teile, ist zu tief verschachtelt oder ihre Anhänge sind zu groß."
+      "email_too_complex": "Die E-Mail hat zu viele Teile, ist zu tief verschachtelt oder ihre Anhänge sind zu groß.",
+      "paperless_rejected": "Paperless-ngx hat die Übertragung abgelehnt (zum Beispiel gibt es einen Korrespondenten oder Tag nicht mehr, oder das Token ist nicht mehr gültig). Es wurde nichts gespeichert.",
+      "paperless_unavailable": "Paperless-ngx war nicht erreichbar; es wurde nichts gesendet.",
+      "paperless_consumption_failed": "Paperless-ngx konnte das Dokument nicht verarbeiten.",
+      "export_stalled": "Paperless-ngx hat zu lange kein Ergebnis gemeldet.",
+      "not_connected": "Es gibt keine Verbindung zu dieser Paperless-ngx-Instanz.",
+      "token_unreadable": "Das gespeicherte Paperless-ngx-Token ist nicht verwendbar. Bitte gib es auf der Paperless-Seite neu ein."
     },
     "stages": {
       "ocr": "Verarbeitung (Text und OCR)",
@@ -348,7 +354,8 @@
       "metadata_changed": "Einige Einträge gibt es in Paperless-ngx nicht mehr, oder du darfst sie nicht mehr verwenden. Bitte korrigiere und speichere die Metadaten.",
       "conflict": "Das Dokument wurde gleichzeitig geändert. Bitte versuche es noch einmal.",
       "invalid": "Bitte korrigiere die markierten Felder.",
-      "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal."
+      "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
+      "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; es kann nichts übertragen werden."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -370,6 +377,14 @@
       "invalid": "Ungültiger Wert."
     },
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "export": {
+      "start": "An Paperless übertragen",
+      "running": "Wird an Paperless-ngx übertragen… Die Seite aktualisiert sich selbst.",
+      "reconciling": "Es wird mit Paperless-ngx abgeglichen, ob die Übertragung angekommen ist…",
+      "done": "In Paperless-ngx als Dokument #{{id}}.",
+      "alreadyPresent": "Paperless-ngx hatte diese Datei schon; das vorhandene Dokument blieb unverändert.",
+      "foundByChecksum": "Die Übertragung wurde bestätigt, indem die Datei in Paperless-ngx gefunden wurde."
+    }
   }
 }
