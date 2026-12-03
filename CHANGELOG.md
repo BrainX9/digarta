@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Security review (#41): OWASP ZAP baseline as `scripts/checks.sh zap` and CI job "ZAP baseline" (no High or Medium findings); the threat model in SECURITY.md covers AI providers, chat, retention and key handling.
 - Project documentation skeleton: README, requirements, architecture, security, testing, roadmap, contributing guide, agent rules.
 - Architecture Decision Records ADR-0001 to ADR-0009, accepted by the Product Owner on 2026-11-30.
 - Dependency licence review (`docs/licensing.md`).
