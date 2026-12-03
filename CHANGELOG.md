@@ -66,6 +66,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Prompt-injection test corpus (#34, SECURITY.md):
+  - Twelve synthetic attack documents (PDF and e-mail) run through upload, real extraction and a suggestion by a model that obeys them.
+  - The tests prove that no approval, export, outbound request, permission or settings change can be triggered.
+  - Fence-like markers in the document text are now neutralised regardless of case, spaces, look-alike characters and invisible characters.
 - External AI controls (#33, FR-32, ADR-0008):
   - A kill switch on the *KI-Anbieter* page blocks every external provider at once. It is effective right before each call, so suggestions already waiting send nothing; local models keep working.
   - Disabled or removed providers and models are checked at the same point.

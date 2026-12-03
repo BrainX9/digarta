@@ -10,6 +10,8 @@ and the result can only ever become a revision that the user still has to approv
 
 import datetime
 import json
+import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Final
@@ -160,9 +162,19 @@ def _describe(entry: MetadataEntry) -> str:
     return f"{entry.paperless_id}: {name} ({data_type}){hint}"
 
 
+_FENCE_LIKE: Final = re.compile(r"<(\s*/?\s*)(document)", re.IGNORECASE)
+
+
 def _fenced(text: str) -> str:
-    """Neutralise anything in the text that could close the fence."""
-    return text.replace("<document", "<_document").replace("</document", "</_document")
+    """Neutralise anything in the text that could open or close the fence.
+
+    Invisible format characters (zero-width, bidi overrides) are removed and look-alikes such
+    as fullwidth brackets folded (NFKC) first, so ``</DOCUMENT>``, ``</ document>``,
+    fullwidth brackets or ``<\u200b/document>`` cannot pass as a fence either (#34).
+    """
+    folded = unicodedata.normalize("NFKC", text)
+    visible = "".join(c for c in folded if unicodedata.category(c) != "Cf")
+    return _FENCE_LIKE.sub(lambda m: f"<{m.group(1)}_{m.group(2)}", visible)
 
 
 def build_prompt(

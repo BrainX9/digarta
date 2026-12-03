@@ -42,7 +42,7 @@ Tools that are not installed on the development VM run as container images or pr
 - API keys: creation, hashing, revocation, scope
 - Uploads: size, type, magic bytes, malformed and malicious files, path traversal
 - Document state transitions: all allowed and forbidden transitions
-- AI output validation: schema violations, unknown IDs, prompt injection corpus
+- AI output validation: schema violations, unknown IDs, prompt injection corpus (`backend/tests/fixtures/synthetic/prompt_injection/`; a new `.txt` or `.eml` file there is picked up by `tests/integration/test_prompt_injection.py` automatically)
 - Approval bound to revision; invalidation after changes
 - Restart recovery: worker killed mid-job
 - No duplicate exports: interruption after upload, reconciliation path

