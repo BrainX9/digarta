@@ -66,6 +66,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- Review aids and end-to-end test (#36):
+  - The revision history shows what each revision changed.
+  - The approval dialog shows what differs from the latest AI or chat result.
+  - The confirmation "Saved as revision N" no longer disappears when the form reloads for the new revision (found by the end-to-end test).
+  - `scripts/checks.sh e2e` and the CI job "End-to-end" run the whole flow in the browser against the built image, a real Paperless-ngx and a simulated AI provider. The flow covers upload, OCR, AI suggestion, streamed chat, review, approval and transfer, checked in Paperless-ngx.
 - Metadata chat (#35, FR-35, ADR-0008):
   - Owners refine the metadata in a chat on the document page; the answer streams in while the model writes.
   - Changes are proposed with readable values and dropped parts; **Apply** saves them as a revision with source `chat`.

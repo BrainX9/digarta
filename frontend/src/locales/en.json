@@ -407,7 +407,15 @@
       "dropped": "These suggestions were dropped because they are not valid:",
       "madeExternal": "Made by an external model: the document text was sent to its provider.",
       "madeLocal": "Made by a local model."
-    }
+    },
+    "diff": {
+      "since": "Changes since revision {{revision}}:",
+      "first": "Values of the first revision:",
+      "none": "No changes.",
+      "sinceSuggestion": "Changed since the AI suggestion (revision {{revision}})",
+      "unchangedSuggestion": "Taken over from the AI suggestion without changes. Please check the values."
+    },
+    "tagsLabel": "Tags"
   },
   "ai": {
     "title": "AI providers",

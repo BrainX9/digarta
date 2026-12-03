@@ -2,7 +2,7 @@
 # Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
 # subcommands, so a local run checks exactly what CI checks. See TESTING.md.
 #
-# Usage: scripts/checks.sh <lint|test|paperless|frontend|api-client|sast|audit|secrets|workflows|image|all>
+# Usage: scripts/checks.sh <lint|test|paperless|e2e|frontend|api-client|sast|audit|secrets|workflows|image|all>
 #
 # Needs uv, Node.js with pnpm, and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
 set -euo pipefail
@@ -35,6 +35,81 @@ check_test() {
 check_paperless() {
   cd "$BACKEND"
   uv run --frozen pytest -m paperless --no-cov tests/paperless
+}
+
+# End-to-end test (#36): the built image with db, app and worker as in production, plus a real
+# Paperless-ngx and a simulated AI provider (e2e/compose.e2e.yaml); Playwright drives German UI.
+E2E="$ROOT/e2e"
+e2e_compose() {
+  docker compose --project-name digarta-e2e --project-directory "$ROOT" \
+    --env-file "$E2E/e2e.env" -f "$ROOT/compose.yaml" -f "$E2E/compose.e2e.yaml" "$@"
+}
+
+e2e_down() {
+  local status=$?
+  if [[ $status -ne 0 ]]; then
+    mkdir -p "$E2E/test-results"
+    e2e_compose logs --no-color > "$E2E/test-results/compose.log" 2>&1 || true
+  fi
+  e2e_compose down --volumes --remove-orphans > /dev/null 2>&1 || true
+  docker image rm digarta:e2e > /dev/null 2>&1 || true
+  rm -rf "$E2E/.run"
+  return $status
+}
+
+wait_for() {
+  local what="$1" url="$2" tries="${3:-90}"
+  for _ in $(seq "$tries"); do
+    if curl --silent --fail --output /dev/null "$url"; then return 0; fi
+    sleep 2
+  done
+  echo "$what did not become ready: $url" >&2
+  return 1
+}
+
+check_e2e() {
+  # shellcheck disable=SC1091
+  source "$E2E/e2e.env"
+  local base="http://127.0.0.1:$DIGARTA_PORT" paperless="http://127.0.0.1:$PAPERLESS_PORT"
+  cd "$E2E"
+  pnpm install --frozen-lockfile
+  docker build --tag digarta:e2e --build-arg VERSION=e2e "$ROOT"
+  rm -rf "$E2E/.run" "$E2E/test-results" "$E2E/playwright-report"
+  mkdir -m 755 "$E2E/.run"
+  docker run --rm digarta:e2e generate-key > "$E2E/.run/digarta.key"
+  chmod 444 "$E2E/.run/digarta.key"
+  trap 'e2e_down; rm -rf "$WORKDIR"' EXIT
+  e2e_compose up --detach --wait app worker db
+  e2e_compose up --detach paperless broker fake-ai
+  wait_for DIGARTA "$base/healthz"
+  wait_for Paperless-ngx "$paperless/accounts/login/" 150
+  printf '%s\n' 'E2e-Admin-Password-2026!' |
+    e2e_compose exec -T app digarta create-user --username e2e-admin --admin --password-stdin
+  printf '%s\n' 'E2e-User-Password-2026!' |
+    e2e_compose exec -T app digarta create-user --username e2e-alice --password-stdin
+
+  # Paperless-ngx: an API token and the metadata the flow uses (via its REST API).
+  local token
+  token="$(curl --silent --fail --data-urlencode username=e2e-admin \
+    --data-urlencode password=e2e-only-paperless-password "$paperless/api/token/" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+  paperless_post() {
+    curl --silent --fail --output /dev/null -H "Authorization: Token $token" \
+      -H "Content-Type: application/json" --data "$2" "$paperless/api/$1/"
+  }
+  for name in "Musterbank AG" "Stadtwerke Musterstadt"; do
+    paperless_post correspondents "{\"name\": \"$name\"}"
+  done
+  for name in Rechnung Vertrag; do paperless_post document_types "{\"name\": \"$name\"}"; done
+  for name in Bank "Steuer 2026" Versicherung; do paperless_post tags "{\"name\": \"$name\"}"; done
+  paperless_post custom_fields '{"name": "Betrag", "data_type": "monetary"}'
+  paperless_post custom_fields '{"name": "Status", "data_type": "select",
+    "extra_data": {"select_options": [{"label": "Offen"}, {"label": "Bezahlt"}]}}'
+
+  docker run --rm --network host --user "$(id -u):$(id -g)" --env HOME=/tmp \
+    --env E2E_BASE_URL="$base" --env E2E_PAPERLESS_URL="$paperless" \
+    --env E2E_PAPERLESS_TOKEN="$token" --volume "$E2E:/e2e" --workdir /e2e \
+    "$(tool_image playwright)" node_modules/.bin/playwright test
 }
 
 check_frontend() {
@@ -130,6 +205,7 @@ main() {
   case "$command" in
     lint | test | frontend | sast | audit | secrets | workflows | image) "check_$command" ;;
     paperless) check_paperless ;;
+    e2e) check_e2e ;;
     api-client) check_api_client ;;
     all)
       # One call per line: errexit is suspended inside functions chained with &&.
@@ -144,7 +220,7 @@ main() {
       check_image
       ;;
     *)
-      echo "usage: $0 <lint|test|paperless|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
+      echo "usage: $0 <lint|test|paperless|e2e|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
       exit 2
       ;;
   esac

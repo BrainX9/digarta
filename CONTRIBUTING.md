@@ -8,7 +8,7 @@ Read [AGENTS.md](AGENTS.md) first; it applies to humans and coding agents alike.
 2. Agree on a plan before implementing.
 3. Create a branch from `main`: `feat/<issue>-short-name`, `fix/…`, `docs/…`, `chore/…`, `refactor/…`, `test/…`, `ci/…`.
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`. Scopes follow the modules (`auth`, `ingestion`, `processing`, `jobs`, `ai`, `paperless`, `review`, `audit`, `admin`, `frontend`, `ci`, `docs`).
-5. Run all quality gates locally (see [TESTING.md](TESTING.md)).
+5. Run all quality gates locally (see [TESTING.md](TESTING.md)): `scripts/checks.sh all`. Changes to the document flow should also pass `scripts/checks.sh paperless` and `scripts/checks.sh e2e` (needs Docker and pnpm only; browsers come in a container).
 6. Update `CHANGELOG.md` (`Unreleased`) and affected documentation/ADRs.
 7. Open a pull request using the template, including the commands you ran and their results.
 8. The Product Owner reviews and merges (squash merge). Contributors never merge.
