@@ -126,6 +126,15 @@ The owner edits a document's Paperless-ngx metadata in revisions (ADR-0003, #28)
 - `DELETE /api/v1/documents/{id}/approval`: withdraws the approval.
 - Document responses carry `revision`, `approved_revision` and `approved_at`.
 
+## AI providers
+
+Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
+
+- `GET/POST /api/v1/admin/ai-providers`, `PATCH/DELETE …/{id}`: name, `kind` (`openai_compatible` with a base URL ending in `/v1`, or `ollama`), `base_url`, `external`, `enabled`, and an optional `api_key` (write-only; responses carry `has_api_key`; `clear_api_key` removes it). A public URL makes the provider external. Responses after create/update carry `target_status`. 409 `name_taken`, 422 `invalid_url`, 503 `encryption_unavailable`.
+- `POST …/{id}/discover` lists the provider's models (with context size where reported) and whether they are already added. It counts against the outbound check limit (429). Provider errors answer 409 (`key_rejected`, `model_not_found`, `target_blocked`, …) or 502 (`unreachable`, `timeout`, `invalid_response`, `rate_limited`).
+- `POST …/{id}/models`, `PATCH/DELETE …/models/{model_id}`: `name`, `display_name`, `enabled`, `structured_output` (`json_schema` or `json_object`), `context_tokens`, `max_output_tokens` (below the context size), `timeout_seconds`. 409 `model_exists`, 422 `invalid_limits`.
+- `GET /api/v1/ai/models` (every user): enabled models of enabled providers with `provider_name` and `external`.
+
 ## Transfer to Paperless-ngx
 
 `POST /api/v1/documents/{id}/export` (owner, session and CSRF) starts the transfer of an approved document (202, state `EXPORTING`). 409 `wrong_state` or `not_connected`; 503 `encryption_unavailable`. The worker job `export_document` (queue `export`) uploads exactly the approved revision, follows the Paperless-ngx task and reconciles unclear outcomes by task and checksum before any new upload (ADR-0007). Document responses carry `paperless_document_id` and `export_result` (`created`, `already_present`, `found_by_checksum`). Export error codes: `paperless_rejected`, `paperless_unavailable`, `paperless_consumption_failed`, `export_stalled`, `not_connected`, `token_unreadable`, `original_modified`; all but the last are retryable through `POST …/retry` (which reconciles first).

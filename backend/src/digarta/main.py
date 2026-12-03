@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from digarta import __version__
 from digarta.api import health
+from digarta.api.v1 import ai as ai_api
 from digarta.api.v1 import api_keys as api_keys_api
 from digarta.api.v1 import auth as auth_api
 from digarta.api.v1 import documents as documents_api
@@ -54,6 +55,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(meta_api.router)
     app.include_router(paperless_api.router)
     app.include_router(paperless_api.admin_router)
+    app.include_router(ai_api.router)
+    app.include_router(ai_api.admin_router)
     # Last: the frontend's catch-all route must not shadow API routes.
     mount_frontend(app, settings.static_dir)
     return app

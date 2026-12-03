@@ -66,6 +66,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Per-user duplicate detection over SHA-256 with a unique index (409 with the existing document ID).
   - New `documents` table with all ADR-0003 states (only `RECEIVED` is used so far) and an `upload_throttle` table (migration `0005`).
   - Audit events `document.upload` for successes and rejections, without file names or content.
+- AI providers (#31, FR-31, ADR-0008):
+  - One provider interface with adapters for OpenAI-compatible APIs and Ollama, and a fake provider for tests. A shared contract test suite runs against all three.
+  - Structured output through a JSON schema (or JSON mode). Errors are reported as codes only.
+  - Input is estimated before sending, and requests that cannot fit are refused without being sent. Per-model timeouts and a 2 MB answer limit apply. All calls go through the SSRF-protected outbound client.
+  - Admins manage providers and models on the new *KI-Anbieter* page and API: encrypted, write-only API keys; model discovery with context size; limits per model; enabling and disabling. Public addresses are always external. Migration `0014`.
+  - Users list the enabled models (`GET /api/v1/ai/models`).
 - Transfer to Paperless-ngx (#29, FR-44, FR-45, ADR-0007):
   - "An Paperless übertragen" on an approved document uploads exactly the approved revision (with all metadata) and follows the Paperless-ngx task until it reports the document. Only then is the document COMPLETED, with a link to it in Paperless-ngx.
   - Every attempt is recorded before the upload (`document_exports`, migration `0013`). An interrupted or unclear upload is reconciled by task and by SHA-256 checksum and is never uploaded a second time.

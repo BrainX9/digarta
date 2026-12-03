@@ -1,5 +1,6 @@
 """Imports every model module so ``Base.metadata`` is complete (Alembic, tests)."""
 
+from digarta.ai.models import AIModel, AIProviderRecord
 from digarta.audit.models import AuditEvent
 from digarta.auth.models import ApiKey, LoginThrottle, Session
 from digarta.core.models import Base
@@ -15,6 +16,8 @@ from digarta.processing.models import DocumentText
 from digarta.users.models import User
 
 __all__ = [
+    "AIModel",
+    "AIProviderRecord",
     "ApiKey",
     "AuditEvent",
     "Base",

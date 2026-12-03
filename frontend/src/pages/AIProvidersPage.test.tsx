@@ -1,0 +1,252 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ModelInfo, ProviderInfo } from "@/api/client";
+import { CSRF_HEADER } from "@/api/csrf";
+import { ALICE, json, META, mockApi, renderApp } from "@/test/render";
+
+const ADMIN = { ...ALICE, role: "admin" } as const;
+const ID = "0190a000-0000-7000-8000-0000000000d1";
+const URL_BASE = "/api/v1/admin/ai-providers";
+
+const MODEL: ModelInfo = {
+  id: "0190a000-0000-7000-8000-0000000000e1",
+  name: "qwen2.5:0.5b",
+  display_name: "Qwen klein",
+  enabled: true,
+  structured_output: "json_schema",
+  context_tokens: 32768,
+  max_output_tokens: 1024,
+  timeout_seconds: 120,
+};
+
+function provider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
+  return {
+    id: ID,
+    name: "Heim",
+    kind: "ollama",
+    base_url: "http://ollama:11434",
+    external: false,
+    enabled: true,
+    has_api_key: false,
+    models: [],
+    created_at: "2026-12-03T09:00:00Z",
+    updated_at: "2026-12-03T09:00:00Z",
+    target_status: null,
+    ...overrides,
+  };
+}
+
+type Handlers = Parameters<typeof mockApi>[0];
+
+function api(list: () => ProviderInfo[], extra: Handlers = {}, me: object = ADMIN) {
+  document.cookie = "digarta_csrf=csrf-123; path=/";
+  return mockApi({
+    "GET /api/v1/auth/me": () => json(me),
+    "GET /api/v1/meta": () => json(META),
+    [`GET ${URL_BASE}`]: () => json(list()),
+    ...extra,
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("AI providers page", () => {
+  it("is in the navigation for admins only", async () => {
+    api(() => []);
+    const { router } = await renderApp("/");
+    await userEvent.setup().click(await screen.findByRole("link", { name: "AI providers" }));
+    expect(router.state.location.pathname).toBe("/ai-providers");
+    expect(await screen.findByText("No AI provider has been set up yet.")).toBeInTheDocument();
+  });
+
+  it("tells users that only admins manage providers", async () => {
+    api(() => [], {}, ALICE);
+    await renderApp("/ai-providers");
+    expect(await screen.findByText("Only administrators manage AI providers.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI providers" })).not.toBeInTheDocument();
+  });
+
+  it("adds a provider with an API key and shows a reachability hint", async () => {
+    let list: ProviderInfo[] = [];
+    const requests = api(() => list, {
+      [`POST ${URL_BASE}`]: () => {
+        list = [provider({ kind: "openai_compatible", external: true, has_api_key: true })];
+        return json({ ...list[0], target_status: "unresolvable" }, 201);
+      },
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "Heim");
+    await user.selectOptions(screen.getByLabelText("Type"), "OpenAI-compatible");
+    expect(screen.getByText(/including \/v1/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Address"), "https://api.example/v1");
+    await user.type(screen.getByLabelText("API key (optional)"), "secret-key");
+    await user.click(screen.getByLabelText(/External provider/));
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("host name could not be found");
+    const post = requests.find((r) => r.method === "POST");
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(await post?.json()).toEqual({
+      name: "Heim",
+      kind: "openai_compatible",
+      base_url: "https://api.example/v1",
+      external: true,
+      api_key: "secret-key",
+    });
+    const card = await screen.findByRole("region", { name: "Heim" });
+    expect(within(card).getByText("External")).toBeInTheDocument();
+    expect(within(card).getByText("API key stored (encrypted).")).toBeInTheDocument();
+    expect(screen.getByLabelText("API key (optional)")).toHaveValue("");
+  });
+
+  it.each([
+    [409, "name_taken", "already exists"],
+    [503, "encryption_unavailable", "no encryption key"],
+    [500, "x", "Something went wrong"],
+  ])("explains a failed create (%i)", async (status, detail, message) => {
+    api(() => [], { [`POST ${URL_BASE}`]: () => json({ detail }, status) });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "Heim");
+    await user.type(screen.getByLabelText("Address"), "http://ollama:11434");
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("confirms a create without problems", async () => {
+    api(() => [], {
+      [`POST ${URL_BASE}`]: () => json({ ...provider(), target_status: "ok" }, 201),
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "Heim");
+    await user.type(screen.getByLabelText("Address"), "http://ollama:11434");
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Provider saved.");
+  });
+
+  it("fetches models and adds one with limits from the provider", async () => {
+    let current = provider();
+    const requests = api(() => [current], {
+      [`POST ${URL_BASE}/${ID}/discover`]: () =>
+        json([
+          { name: "qwen2.5:0.5b", context_tokens: 32768, added: false },
+          { name: "other", context_tokens: null, added: true },
+          { name: "plain", context_tokens: null, added: false },
+        ]),
+      [`POST ${URL_BASE}/${ID}/models`]: () => {
+        current = provider({ models: [MODEL] });
+        return json(MODEL, 201);
+      },
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    const card = await screen.findByRole("region", { name: "Heim" });
+    expect(within(card).getByText("Local")).toBeInTheDocument();
+    expect(within(card).getByText("No API key.")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Fetch models" }));
+    expect(await within(card).findByText(/32768 token context/)).toBeInTheDocument();
+    expect(within(card).getByText("added")).toBeInTheDocument();
+    const add = within(card).getAllByRole("button", { name: "Add" })[0] as HTMLElement;
+    await user.click(add);
+    const post = requests.find((r) => r.url.endsWith("/models"));
+    expect(await post?.json()).toEqual({
+      name: "qwen2.5:0.5b",
+      context_tokens: 32768,
+      max_output_tokens: 2048,
+    });
+    expect(await within(card).findByText("Qwen klein")).toBeInTheDocument();
+    expect(within(card).getByText("32768 context, 1024 output tokens, 120 s")).toBeInTheDocument();
+    expect(within(card).getAllByText("added")).toHaveLength(2);
+  });
+
+  it("explains a failed model fetch", async () => {
+    api(() => [provider()], {
+      [`POST ${URL_BASE}/${ID}/discover`]: () => json({ detail: "x" }, 429),
+    });
+    await renderApp("/ai-providers");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Fetch models" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many checks");
+  });
+
+  it("shows when nothing is offered", async () => {
+    api(() => [provider()], { [`POST ${URL_BASE}/${ID}/discover`]: () => json([]) });
+    await renderApp("/ai-providers");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Fetch models" }));
+    expect(await screen.findByText("The provider offers no models.")).toBeInTheDocument();
+  });
+
+  it("enables, disables, replaces and removes keys, models and providers", async () => {
+    let current = provider({ models: [MODEL], has_api_key: true, enabled: false });
+    const requests = api(() => (current.id ? [current] : []), {
+      [`PATCH ${URL_BASE}/${ID}`]: async (request) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        current = {
+          ...current,
+          ...(body.enabled !== undefined ? { enabled: body.enabled as boolean } : {}),
+          has_api_key: body.clear_api_key ? false : current.has_api_key,
+        };
+        return json(current);
+      },
+      [`PATCH ${URL_BASE}/${ID}/models/${MODEL.id}`]: () => {
+        current = { ...current, models: [{ ...MODEL, enabled: false }] };
+        return json(current.models[0]);
+      },
+      [`DELETE ${URL_BASE}/${ID}/models/${MODEL.id}`]: () => {
+        current = { ...current, models: [] };
+        return new Response(null, { status: 204 });
+      },
+      [`DELETE ${URL_BASE}/${ID}`]: () => {
+        current = { ...current, id: "" };
+        return new Response(null, { status: 204 });
+      },
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    const card = await screen.findByRole("region", { name: "Heim" });
+    expect(within(card).getByText("Disabled")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Enable" }));
+    await user.type(within(card).getByLabelText("New API key"), "new-key");
+    await user.click(within(card).getByRole("button", { name: "Save key" }));
+    expect(within(card).getByLabelText("New API key")).toHaveValue("");
+    await user.click(within(card).getByRole("button", { name: "Remove API key" }));
+    expect(await within(card).findByText("No API key.")).toBeInTheDocument();
+    const row = within(card).getByRole("row", { name: /Qwen klein/ });
+    await user.click(within(row).getByRole("button", { name: "Disable" }));
+    expect(await within(card).findAllByText("Disabled")).toHaveLength(1);
+    await user.click(within(card).getByRole("button", { name: "Remove Qwen klein" }));
+    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    await user.click(within(card).getByRole("button", { name: "Cancel" }));
+    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    expect(screen.getByText("Delete Heim and its models?")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("No AI provider has been set up yet.")).toBeInTheDocument();
+    const keyUpdate = requests.find((r) => r.method === "PATCH" && r.url.endsWith(ID));
+    expect(await keyUpdate?.json()).toEqual({ enabled: true, clear_api_key: false });
+  });
+
+  it("shows load and network errors", async () => {
+    api(() => [provider()], {
+      [`POST ${URL_BASE}/${ID}/discover`]: () => {
+        throw new Error("offline");
+      },
+    });
+    await renderApp("/ai-providers");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Fetch models" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("shows a load error", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ADMIN),
+      "GET /api/v1/meta": () => json(META),
+      [`GET ${URL_BASE}`]: () => json({ detail: "x" }, 500),
+    });
+    await renderApp("/ai-providers");
+    expect(await screen.findByText("The AI providers could not be loaded.")).toBeInTheDocument();
+  });
+});

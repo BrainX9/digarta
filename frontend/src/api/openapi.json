@@ -240,6 +240,35 @@
         "title": "AttachmentInfo",
         "type": "object"
       },
+      "AvailableModel": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "external": {
+            "title": "External",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider_name": {
+            "title": "Provider Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "provider_name",
+          "external"
+        ],
+        "title": "AvailableModel",
+        "type": "object"
+      },
       "ConnectionInfo": {
         "properties": {
           "checked_at": {
@@ -363,6 +392,144 @@
           "base_url"
         ],
         "title": "CreateInstanceRequest",
+        "type": "object"
+      },
+      "CreateModelRequest": {
+        "properties": {
+          "context_tokens": {
+            "anyOf": [
+              {
+                "maximum": 2000000.0,
+                "minimum": 512.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Tokens"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "maximum": 65536.0,
+                "minimum": 16.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "structured_output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateModelRequest",
+        "type": "object"
+      },
+      "CreateProviderRequest": {
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "description": "OpenAI-compatible: ends in /v1; Ollama: server URL",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "external": {
+            "default": true,
+            "title": "External",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "base_url"
+        ],
+        "title": "CreateProviderRequest",
         "type": "object"
       },
       "CreatedApiKey": {
@@ -529,6 +696,36 @@
           "field"
         ],
         "title": "CustomFieldValue",
+        "type": "object"
+      },
+      "DiscoveredModelInfo": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "boolean"
+          },
+          "context_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Tokens"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "context_tokens",
+          "added"
+        ],
+        "title": "DiscoveredModelInfo",
         "type": "object"
       },
       "DocumentInfo": {
@@ -977,6 +1174,134 @@
         "title": "MetadataStatus",
         "type": "object"
       },
+      "ModelInfo": {
+        "properties": {
+          "context_tokens": {
+            "title": "Context Tokens",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "structured_output": {
+            "$ref": "#/components/schemas/StructuredOutput"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "enabled",
+          "structured_output",
+          "context_tokens",
+          "max_output_tokens",
+          "timeout_seconds"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "ModelRequest": {
+        "properties": {
+          "context_tokens": {
+            "anyOf": [
+              {
+                "maximum": 2000000.0,
+                "minimum": 512.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Tokens"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "maximum": 65536.0,
+                "minimum": 16.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
+          "structured_output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          }
+        },
+        "title": "ModelRequest",
+        "type": "object"
+      },
       "NamedItem": {
         "properties": {
           "id": {
@@ -1083,6 +1408,90 @@
         ],
         "title": "PaperlessOverview",
         "type": "object"
+      },
+      "ProviderInfo": {
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "external": {
+            "description": "Document text leaves the house; forced for public URLs",
+            "title": "External",
+            "type": "boolean"
+          },
+          "has_api_key": {
+            "title": "Has Api Key",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "target_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only after create or update: 'ok', or why DIGARTA cannot reach the URL now",
+            "title": "Target Status"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "base_url",
+          "external",
+          "enabled",
+          "has_api_key",
+          "models",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProviderInfo",
+        "type": "object"
+      },
+      "ProviderKind": {
+        "enum": [
+          "openai_compatible",
+          "ollama"
+        ],
+        "title": "ProviderKind",
+        "type": "string"
       },
       "RetryConflict": {
         "properties": {
@@ -1336,6 +1745,14 @@
         "title": "Stage",
         "type": "string"
       },
+      "StructuredOutput": {
+        "enum": [
+          "json_schema",
+          "json_object"
+        ],
+        "title": "StructuredOutput",
+        "type": "string"
+      },
       "TagItem": {
         "properties": {
           "color": {
@@ -1422,6 +1839,81 @@
           }
         },
         "title": "UpdateInstanceRequest",
+        "type": "object"
+      },
+      "UpdateProviderRequest": {
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "clear_api_key": {
+            "default": false,
+            "title": "Clear Api Key",
+            "type": "boolean"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "external": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "UpdateProviderRequest",
         "type": "object"
       },
       "UploadSource": {
@@ -1566,6 +2058,385 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/ai-providers": {
+      "get": {
+        "operationId": "list_providers_api_v1_admin_ai_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderInfo"
+                  },
+                  "title": "Response List Providers Api V1 Admin Ai Providers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Providers",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_provider_api_v1_admin_ai_providers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Create Provider",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider_id}": {
+      "delete": {
+        "operationId": "delete_provider_api_v1_admin_ai_providers__provider_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Delete Provider",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "update_provider_api_v1_admin_ai_providers__provider_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Update Provider",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider_id}/discover": {
+      "post": {
+        "description": "Ask the provider which models it offers (counts against the outbound check limit).",
+        "operationId": "discover_models_api_v1_admin_ai_providers__provider_id__discover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredModelInfo"
+                  },
+                  "title": "Response Discover Models Api V1 Admin Ai Providers  Provider Id  Discover Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "429": {
+            "description": "Too many outbound checks"
+          },
+          "502": {
+            "description": "unreachable, timeout, invalid_response, rate_limited"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Discover Models",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider_id}/models": {
+      "post": {
+        "operationId": "add_model_api_v1_admin_ai_providers__provider_id__models_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Add Model",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-providers/{provider_id}/models/{model_id}": {
+      "delete": {
+        "operationId": "delete_model_api_v1_admin_ai_providers__provider_id__models__model_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Delete Model",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "update_model_api_v1_admin_ai_providers__provider_id__models__model_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Update Model",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/paperless-instances": {
       "get": {
         "operationId": "list_instances_api_v1_admin_paperless_instances_get",
@@ -1712,6 +2583,32 @@
         "summary": "Update Instance",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/ai/models": {
+      "get": {
+        "description": "The models every user may choose: enabled models of enabled providers (FR-30).",
+        "operationId": "available_models_api_v1_ai_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableModel"
+                  },
+                  "title": "Response Available Models Api V1 Ai Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Available Models",
+        "tags": [
+          "ai"
         ]
       }
     },

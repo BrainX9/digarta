@@ -1,0 +1,148 @@
+"""The provider interface (ADR-0008): one contract for local and external AI providers.
+
+Adapters translate it to a provider's API. Business logic only sees this module, so it is
+testable with ``FakeProvider``. Provider answers are untrusted: only the JSON object of a
+structured completion is returned, and errors are reduced to codes.
+"""
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Final, Protocol
+
+# Deliberately cautious: about 3 characters per token for German and English text.
+CHARS_PER_TOKEN: Final = 3
+MAX_RESPONSE_BYTES: Final = 2 * 1024 * 1024
+DEFAULT_TIMEOUT_SECONDS: Final = 120
+MAX_TIMEOUT_SECONDS: Final = 600
+
+
+class ProviderKind(StrEnum):
+    OPENAI_COMPATIBLE = "openai_compatible"
+    OLLAMA = "ollama"
+
+
+class StructuredOutput(StrEnum):
+    JSON_SCHEMA = "json_schema"  # the provider enforces the schema
+    JSON_OBJECT = "json_object"  # JSON only; the schema is checked afterwards
+
+
+class AIErrorCode(StrEnum):
+    UNREACHABLE = "unreachable"
+    TIMEOUT = "timeout"
+    TARGET_BLOCKED = "target_blocked"
+    HTTPS_REQUIRED = "https_required"
+    KEY_REJECTED = "key_rejected"
+    MODEL_NOT_FOUND = "model_not_found"
+    REJECTED = "rejected"
+    RATE_LIMITED = "rate_limited"
+    INVALID_RESPONSE = "invalid_response"
+    OUTPUT_TRUNCATED = "output_truncated"
+    CONTEXT_TOO_LONG = "context_too_long"
+
+
+class AIError(Exception):
+    def __init__(self, code: AIErrorCode) -> None:
+        super().__init__(code.value)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class DiscoveredModel:
+    name: str
+    context_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class ModelLimits:
+    context_tokens: int
+    max_output_tokens: int
+    timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
+    structured_output: StructuredOutput = StructuredOutput.JSON_SCHEMA
+
+
+@dataclass(frozen=True)
+class StructuredRequest:
+    model: str
+    system: str
+    user: str
+    schema: Mapping[str, object]
+    limits: ModelLimits
+    schema_name: str = "result"
+
+
+@dataclass(frozen=True)
+class StructuredResult:
+    data: dict[str, object]
+    finish_reason: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+def estimate_tokens(*texts: str) -> int:
+    return sum(len(text) for text in texts) // CHARS_PER_TOKEN + 1
+
+
+def check_budget(request: StructuredRequest) -> None:
+    """Refuse requests that cannot fit before anything is sent."""
+    schema = json.dumps(request.schema, separators=(",", ":"))
+    needed = estimate_tokens(request.system, request.user, schema)
+    if needed + request.limits.max_output_tokens > request.limits.context_tokens:
+        raise AIError(AIErrorCode.CONTEXT_TOO_LONG)
+
+
+def parse_object(content: object) -> dict[str, object]:
+    """The JSON object in ``content`` (a string from the provider), else ``invalid_response``."""
+    if not isinstance(content, str):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    text = content.strip()
+    if text.startswith("```"):  # some models wrap JSON in a code fence despite JSON mode
+        text = text.strip("`").removeprefix("json").strip()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise AIError(AIErrorCode.INVALID_RESPONSE) from None
+    if not isinstance(data, dict):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    return data
+
+
+def error_for_status(status: int) -> AIError:
+    if status in {401, 403}:
+        return AIError(AIErrorCode.KEY_REJECTED)
+    if status == 404:
+        return AIError(AIErrorCode.MODEL_NOT_FOUND)
+    if status == 429:
+        return AIError(AIErrorCode.RATE_LIMITED)
+    if 400 <= status < 500:
+        return AIError(AIErrorCode.REJECTED)
+    return AIError(AIErrorCode.INVALID_RESPONSE)
+
+
+class AIProvider(Protocol):
+    """What every adapter offers. ``stream_chat`` follows with the chat (M6)."""
+
+    async def list_models(self) -> list[DiscoveredModel]: ...
+
+    async def complete_structured(self, request: StructuredRequest) -> StructuredResult: ...
+
+
+@dataclass
+class FakeProvider:
+    """A provider without network: returns ``answers`` in order and records the requests."""
+
+    answers: list[dict[str, object] | AIError] = field(default_factory=list)
+    models: list[DiscoveredModel] = field(default_factory=list)
+    requests: list[StructuredRequest] = field(default_factory=list)
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        return list(self.models)
+
+    async def complete_structured(self, request: StructuredRequest) -> StructuredResult:
+        check_budget(request)
+        self.requests.append(request)
+        answer = self.answers.pop(0) if self.answers else AIError(AIErrorCode.INVALID_RESPONSE)
+        if isinstance(answer, AIError):
+            raise answer
+        return StructuredResult(data=answer, finish_reason="stop")
