@@ -31,7 +31,15 @@ Assets: original documents and their content, extracted text, metadata, user cre
 - **CSRF:** `SameSite=Lax` cookies plus a per-session CSRF token. The token is delivered in a readable cookie, must be echoed in the `X-CSRF-Token` header on every state-changing session request (POST, PUT, PATCH, DELETE), and is compared in constant time against its stored hash. API-key requests are not cookie-authenticated.
 - **SSRF:** outbound targets (AI providers, Paperless) are validated after DNS resolution, and the connection goes to the checked address. Private address ranges are allowed only through an allowlist in the environment (ADR-0011); loopback, link-local and metadata addresses are always blocked. Public targets require HTTPS, and redirects are never followed.
 - **Path traversal / uploads:** server-generated UUID paths, magic-byte checks, size and page limits, encrypted or malformed PDFs handled safely.
-- **Prompt injection:** document text is passed as clearly delimited data; the model has no tools; output must match a JSON schema and known Paperless IDs; approval and export are never triggered by AI output.
+- **Prompt injection:**
+  - Document text is passed as clearly delimited data. Fence-like markers in any spelling are neutralised: case, spaces, fullwidth look-alikes, and invisible zero-width or bidi characters.
+  - The model has no tools.
+  - Output must match a JSON schema and known Paperless IDs.
+  - Approval and export are never triggered by AI output.
+- **Prompt-injection test corpus** (`backend/tests/fixtures/synthetic/prompt_injection/`, #34): synthetic attack documents (PDF and e-mail).
+  - Each one runs through upload, the real text extraction and a suggestion by a *compromised* model that obeys the text.
+  - The tests assert that the result is only a validated suggestion revision: no approval, no export, no outbound request, no change to users, API keys, sessions, connections, providers or settings, no access to other users' data, and only the expected audit entries.
+  - New attack ideas are added as files there.
 - **Secrets:** API keys hashed; external credentials encrypted at rest; the encryption key is provided as a separate file/secret, never stored in the database or the repository.
 - **Passwords:** Argon2id with the RFC 9106 low-memory profile (t=3, m=64 MiB, p=4). Hashes are upgraded on login when parameters change. Passwords must have 12 to 256 characters, with no composition rules (NIST SP 800-63B). Unknown users are verified against a dummy hash so response times do not reveal whether an account exists, and all failures return the same message. There is no default account or password; the first admin is created with the CLI.
 - **Sessions:** server-side in PostgreSQL, and only the SHA-256 of the 256-bit session token is stored. Cookie `__Host-digarta_session` is `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, without `Domain`. A new session is created at every login (rotation). Idle timeout is 2 h and absolute timeout 24 h (configurable). Sessions end immediately when the account is deactivated. Insecure cookies are only possible outside production.
