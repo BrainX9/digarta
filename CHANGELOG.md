@@ -144,6 +144,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Typed API client generated from the backend's OpenAPI schema (`digarta openapi`, `pnpm api:generate`).
 - ADR-0010 (#18): an e-mail's body always becomes its own document, and PDF attachments can be selected as child documents (FR-14).
 - ADR-0011 (#25): admins configure Paperless-ngx instances and every user stores their own API token (FR-41); private outbound targets are allowed only through an environment allowlist.
+- ADR-0008 addendum (#30): admins manage AI providers, models and their API keys centrally (encrypted, write-only); all users may use every enabled model, external ones labelled, audited and covered by a global kill switch.
 - Guide for uploading from Apple Shortcuts via the share sheet and the document scanner, with security notes on storing and revoking API keys (#17, `docs/guides/apple-shortcuts.md`).
 - Documents page (#15, FR-10, FR-12) replaces the start page:
   - Upload by drag and drop or file selection. Files are uploaded one after another with a progress bar (XMLHttpRequest). Rejections are explained per file (duplicate, too large, empty, wrong type, incomplete, too many uploads with waiting time, storage full, session expired), and failed uploads can be retried.

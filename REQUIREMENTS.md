@@ -36,7 +36,7 @@ Prepare documents for Paperless-ngx quickly and under control: less manual metad
 - **FR-23** Integrated document preview. **(implemented 2026-12-02, #23)** Document page with a PDF.js preview (OCR version for PDFs, body PDF for e-mails) and the extracted text per page; owner only.
 
 ### AI suggestions
-- **FR-30** Per-document selection of an AI model from the models an admin has enabled.
+- **FR-30** Per-document selection of an AI model from the models an admin has enabled. Admins manage providers, models and their API keys centrally; every user may use every enabled model (decided in #30, ADR-0008).
 - **FR-31** Support for local (e.g. Ollama) and external OpenAI-compatible providers; native adapters where required.
 - **FR-32** Local and external providers are clearly labelled in the UI; external providers can be disabled globally by an admin.
 - **FR-33** Suggestions for title, document date, correspondent, document type, tags and custom fields, restricted to metadata that exists in Paperless-ngx (creating new entries only with explicit user action).

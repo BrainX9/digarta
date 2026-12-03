@@ -60,7 +60,7 @@ Rule-based automation, further formats, notifications, RAG (see ADR-0009), invoi
 | 1 | Repository visibility and branch protection | M0 | **Decided:** public repository, `main` protected by ruleset |
 | 2 | Installed RAM of the production NAS | M1 limits / M7 | **Decided:** 16 GB available; resource efficiency remains a goal (NFR-03) |
 | 3 | Paperless connection model | M4 | **Decided** (#25, ADR-0011): instances configured by admin, per-user token; private targets allowed only through an environment allowlist |
-| 4 | Management of external AI credentials | M5 | Central by admin; users choose enabled models |
+| 4 | Management of external AI credentials | M5 | **Decided** (#30, ADR-0008): central by admin, encrypted per provider; all users choose among enabled models |
 | 5 | EML and attachments | M3 | **Decided** (#18, ADR-0010): body always one document, PDF attachments selectable as child documents |
 | 6 | Retention and deletion | M3 / M7 | **Decided** (#19): content deleted 30 days after completion or discarding (admin-configurable 0–365); minimal record and audit log kept |
 | 7 | UI languages | M1 | German and English |
