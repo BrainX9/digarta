@@ -22,7 +22,7 @@ Later beta versions follow the same pattern (`v0.1.1`, `v0.2.0`, … as pre-rele
 
 ## Steps
 
-1. **Release pull request:** move the `Unreleased` entries in `CHANGELOG.md` to a new section `## [X.Y.Z] - YYYY-MM-DD` and set the version in `backend/pyproject.toml` and `backend/src/digarta/__init__.py`.
+1. **Release pull request:** move the `Unreleased` entries in `CHANGELOG.md` to a new section `## [X.Y.Z] - YYYY-MM-DD`, set the version in `backend/pyproject.toml` and `backend/src/digarta/__init__.py`, run `uv lock` in `backend/` and `pnpm api:generate` in `frontend/` (the OpenAPI schema contains the version), and update `DIGARTA_VERSION` in `.env.example`.
 2. After the merge, the Product Owner creates the tag on `main` and pushes it:
 
    ```sh
