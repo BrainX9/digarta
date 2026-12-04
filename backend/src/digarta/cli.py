@@ -134,6 +134,50 @@ def _check_secret_key(path: Path | None) -> bool:
     return True
 
 
+async def _rotate_key(settings: Settings, new_path: Path) -> int:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from digarta.core.crypto import SecretKeyError, read_key_file
+    from digarta.core.db import create_session_factory
+    from digarta.key_rotation import RotationError, rotate
+
+    if settings.secret_key_file is None:
+        print("error: DIGARTA_SECRET_KEY_FILE is not set", file=sys.stderr)
+        return 2
+    try:
+        old, new = read_key_file(settings.secret_key_file), read_key_file(new_path)
+    except SecretKeyError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if old.key_id == new.key_id:
+        print("error: the new key is the current key", file=sys.stderr)
+        return 2
+    engine = create_async_engine(settings.database_url.get_secret_value())
+    try:
+        async with create_session_factory(engine)() as db:
+            result = await rotate(db, old, new)
+    except RotationError:
+        print(
+            "error: a stored secret can be read with neither key; nothing was changed",
+            file=sys.stderr,
+        )
+        return 1
+    finally:
+        await engine.dispose()
+    print(
+        f"re-encrypted {result.rotated} secrets ({result.already_new} already used the new key)."
+        " Now stop the stack, replace the key file with the new key, start the stack and back"
+        " up the new key."
+    )
+    return 0
+
+
+def _cmd_rotate_key(args: argparse.Namespace) -> int:
+    from digarta.core.config import Settings
+
+    return asyncio.run(_rotate_key(Settings(), Path(args.new_key_file)))
+
+
 def _cmd_generate_key(_: argparse.Namespace) -> int:
     from digarta.core.crypto import generate_key
 
@@ -262,6 +306,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "generate-key", help="print a new master key for DIGARTA_SECRET_KEY_FILE"
     )
     keygen.set_defaults(handler=_cmd_generate_key)
+
+    rotate = commands.add_parser(
+        "rotate-key", help="re-encrypt stored secrets with a new master key (ADR-0005)"
+    )
+    rotate.add_argument("--new-key-file", required=True, help="file created by generate-key")
+    rotate.set_defaults(handler=_cmd_rotate_key)
 
     selftest = commands.add_parser(
         "ocr-selftest", help="run text extraction and OCR on a synthetic PDF (image check)"

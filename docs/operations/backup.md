@@ -50,6 +50,32 @@ If Hyper Backup is still running at step 3, that backup may be inconsistent. Che
 - **Never** put it into the same backup target as the data: whoever holds both can read every token.
 - Without the key a restore still gives all documents, revisions and the audit log. Every user then enters their Paperless-ngx token again, and the admin enters the AI provider keys again.
 
+### Rotating the key
+
+Rotate the key if it may have been exposed, or as a routine. `digarta rotate-key` re-encrypts every stored token and AI key with the new key in a single transaction. If any secret can be read with neither key, nothing is changed. A repeated run is harmless.
+
+1. Make a backup (stop, Hyper Backup, start; or wait for the nightly one).
+2. Create the new key next to the old one:
+   ```sh
+   cd /volume1/docker/digarta
+   sudo docker compose exec -T app digarta generate-key | sudo tee secrets/digarta.key.new > /dev/null
+   sudo chmod 444 secrets/digarta.key.new
+   ```
+3. Re-encrypt (the running stack keeps using the old key until step 4):
+   ```sh
+   sudo docker compose run --rm --no-deps -v ./secrets/digarta.key.new:/run/new.key:ro app \
+     rotate-key --new-key-file /run/new.key
+   ```
+4. Switch to the new key:
+   ```sh
+   sudo docker compose stop
+   sudo mv secrets/digarta.key secrets/digarta.key.old && sudo mv secrets/digarta.key.new secrets/digarta.key
+   sudo docker compose start
+   ```
+5. Back up the **new** key separately. Then delete `secrets/digarta.key.old` (`sudo shred -u`).
+
+Rotation is audited as `secret_key.rotate`.
+
 ## Restore
 
 1. Stop DIGARTA if it runs: `docker compose stop` (or start with an empty folder on a new NAS).

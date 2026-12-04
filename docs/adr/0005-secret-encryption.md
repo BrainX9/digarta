@@ -31,3 +31,7 @@ Paperless tokens and external AI provider keys must be stored encrypted; the key
 
 - Plain environment variables per credential: does not scale to per-user tokens.
 - External secret manager: too heavy for a single NAS.
+
+## Key rotation (2026-12-03, #39)
+
+`digarta rotate-key --new-key-file <file>` re-encrypts all Paperless-ngx tokens and AI provider keys with a new key in one transaction (same associated data, new `key_id`). The procedure is in [docs/operations/backup.md](../operations/backup.md#rotating-the-key).
