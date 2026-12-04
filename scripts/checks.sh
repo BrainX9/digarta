@@ -2,7 +2,7 @@
 # Quality gates and security checks. GitHub Actions (.github/workflows/ci.yml) calls the same
 # subcommands, so a local run checks exactly what CI checks. See TESTING.md.
 #
-# Usage: scripts/checks.sh <lint|test|paperless|e2e|measure|frontend|api-client|sast|audit|secrets|workflows|image|all>
+# Usage: scripts/checks.sh <lint|test|paperless|e2e|measure|zap|frontend|api-client|sast|audit|secrets|workflows|image|all>
 #
 # Needs uv, Node.js with pnpm, and Docker. Tool images are pinned by digest in ci/tools/*.Dockerfile.
 set -euo pipefail
@@ -127,7 +127,8 @@ check_e2e() {
 
 # Resource measurement (NFR-03, #38): db, app and worker from compose.yaml with the e2e settings,
 # idle and during OCR; prints a Markdown report. Not part of `all`; see measure.yml.
-check_measure() {
+# db, app and worker from compose.yaml with the built image and the e2e settings; removed on exit.
+app_stack_up() {
   cd "$ROOT"
   docker build --tag digarta:e2e --build-arg VERSION=e2e "$ROOT"
   rm -rf "$E2E/.run"
@@ -136,9 +137,38 @@ check_measure() {
   chmod 444 "$E2E/.run/digarta.key"
   trap 'e2e_down; rm -rf "$WORKDIR"' EXIT
   e2e_compose up --detach --wait db app worker
+}
+
+check_measure() {
+  app_stack_up
   sleep 30 # let start-up work (migrations, first periodic jobs) settle
   "$ROOT/scripts/measure-resources.sh" --project-name digarta-e2e --project-directory "$ROOT" \
     --env-file "$E2E/e2e.env" -f "$ROOT/compose.yaml" -f "$E2E/compose.e2e.yaml"
+}
+
+# OWASP ZAP baseline (#41): passive scan of the running app without signing in; fails on any
+# High finding and lists the others. The report is kept in e2e/test-results/zap.
+check_zap() {
+  app_stack_up
+  # shellcheck disable=SC1091
+  source "$E2E/e2e.env"
+  local out="$E2E/test-results/zap"
+  rm -rf "$out"
+  mkdir -p "$out"
+  chmod 777 "$out" # the ZAP container writes as its own user
+  # Exit codes 1/2 only mean warnings or failures by ZAP's default rules; judged below.
+  docker run --rm --network host --volume "$out:/zap/wrk" "$(tool_image zap)" \
+    zap-baseline.py -t "http://127.0.0.1:$DIGARTA_PORT/" -J report.json -r report.html -I || true
+  python3 - "$out/report.json" <<'PY'
+import json, sys
+alerts = [a for site in json.load(open(sys.argv[1]))["site"] for a in site["alerts"]]
+names = {"3": "High", "2": "Medium", "1": "Low", "0": "Info"}
+for alert in sorted(alerts, key=lambda a: -int(a["riskcode"])):
+    print(f"{names[alert['riskcode']]:6} {alert['pluginid']:>6} {alert['name']} ({alert['count']})")
+high = [a for a in alerts if a["riskcode"] == "3"]
+print(f"ZAP baseline: {len(high)} High, {len(alerts)} alerts in total")
+sys.exit(1 if high else 0)
+PY
 }
 
 check_frontend() {
@@ -236,6 +266,7 @@ main() {
     paperless) check_paperless ;;
     e2e) check_e2e ;;
     measure) check_measure ;;
+    zap) check_zap ;;
     api-client) check_api_client ;;
     all)
       # One call per line: errexit is suspended inside functions chained with &&.
@@ -250,7 +281,7 @@ main() {
       check_image
       ;;
     *)
-      echo "usage: $0 <lint|test|paperless|e2e|measure|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
+      echo "usage: $0 <lint|test|paperless|e2e|measure|zap|frontend|api-client|sast|audit|secrets|workflows|image|all>" >&2
       exit 2
       ;;
   esac

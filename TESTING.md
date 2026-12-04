@@ -78,6 +78,7 @@ scripts/checks.sh all        # or: lint | test | paperless | sast | audit | secr
 | Lint and types (backend) | `lint` | Ruff lint and format check, mypy (strict) |
 | Tests (backend) | `test` | pytest unit, API and integration tests (Testcontainers), coverage ≥ 85 % (the project keeps 100 %); without `-m paperless` |
 | Paperless-ngx integration | `paperless` | Export against a real Paperless-ngx in Testcontainers (not part of `all`: about 1 GB of images) |
+| ZAP baseline | `zap` | Passive OWASP ZAP baseline scan of the built app without signing in; fails on any High finding (#41) |
 | End-to-end | `e2e` | The whole document flow in the browser against the built image (not part of `all`; about 2 minutes); see below |
 | SAST (Bandit, Semgrep) | `sast` | Bandit on `backend/src`; Semgrep rulesets `p/python`, `p/dockerfile`, `p/github-actions` |
 | Dependency audit (pip-audit) | `audit` | Locked runtime dependencies with hashes |

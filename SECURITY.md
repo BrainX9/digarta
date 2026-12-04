@@ -23,6 +23,26 @@ Assets: original documents and their content, extracted text, metadata, user cre
 | Denial of service | PDF bombs, huge uploads, OCR exhaustion | Size and page limits, OCR timeouts and resource limits, job concurrency limits, rate limiting |
 | Elevation of privilege | Prompt injection in document text, malicious files exploiting OCR tools | AI output only as schema-validated suggestions, no tool calls, OCR in a restricted subprocess in a non-root, read-only container |
 
+Since M4 (Paperless-ngx export, AI providers, chat):
+
+| Threat | Examples | Main controls |
+|---|---|---|
+| Information disclosure to AI providers | Document text sent to an external provider unnoticed | External providers labelled everywhere, kill switch checked again right before sending, every AI call audited without content (ADR-0008) |
+| SSRF via configured URLs | Paperless-ngx or AI base URL pointing at internal services | Checked after DNS resolution, pinned connection, no redirects, private addresses only via allowlist, loopback and metadata addresses always blocked (ADR-0011) |
+| Prompt injection in chat | Owner's chat combined with hostile document text | Same fence and schema as suggestions; chat answers are proposals only, applied by the owner; never approval or export (#35) |
+| Tampering with history | Changing revisions or approvals afterwards | Append-only triggers; only the retention job may delete, in its own transaction (#40) |
+| Loss or theft of the key | Backup stolen together with the key; key exposed | Key never in the data backup, separate manual backup, `digarta rotate-key` (ADR-0005, ADR-0012) |
+| Over-retention | Personal documents kept forever | Content deleted after the retention period, minimal record only (FR-54) |
+
+## Security review 2026-12 (#41)
+
+- **OWASP ZAP baseline:** passive scan of the built app, without signing in. The CI job "ZAP baseline" runs `scripts/checks.sh zap` and fails on any High finding.
+  - Result: **no High, no Medium.**
+  - Low: `Cross-Origin-Embedder-Policy` header missing (90004). Accepted: the app loads only same-origin resources and has a strict CSP; COEP would only matter for cross-origin isolation, which DIGARTA does not use.
+  - Informational: cacheable static assets, "modern web application", a comment in the bundled JavaScript.
+- **Open security issues:** none. The intermittently failing sandbox timeout test is a test timing problem (the process had already exited); it has no security impact and is put aside by the PO.
+- **Scope:** the authenticated API is covered by the automated tests: object-level authorisation, CSRF, API keys, SSRF and the prompt-injection corpus. An authenticated active ZAP scan is not part of 1.0.
+
 ## Controls by topic
 
 - **Access control / IDOR:** every query is scoped to the acting user; cross-user tests are mandatory for every endpoint.
