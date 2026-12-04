@@ -1,9 +1,10 @@
 """Invoice configuration per Paperless-ngx instance (FR-57, ADR-0013)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import ARRAY, Boolean, ForeignKey, Integer
+from sqlalchemy import ARRAY, BigInteger, Boolean, Date, ForeignKey, Integer, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base
@@ -27,3 +28,38 @@ class InvoiceSettings(Base):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+class InvoiceDocument(Base):
+    """A cached Paperless-ngx document of an invoice type, as one connection sees it (FR-58).
+
+    Replaced as a whole by every sync of that connection; values are validated on the way in.
+    """
+
+    __tablename__ = "invoice_documents"
+
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paperless_connections.id", ondelete="CASCADE"), primary_key=True
+    )
+    paperless_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(String(255))
+    correspondent_id: Mapped[int | None] = mapped_column(BigInteger)
+    document_type_id: Mapped[int | None] = mapped_column(BigInteger)
+    created: Mapped[date | None] = mapped_column(Date)
+    modified: Mapped[datetime | None]
+    # [{"field": id, "value": ...}] exactly as validated from Paperless-ngx.
+    custom_fields: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
+
+
+class InvoiceSync(Base):
+    """Sync state of a connection's invoice cache."""
+
+    __tablename__ = "invoice_syncs"
+
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paperless_connections.id", ondelete="CASCADE"), primary_key=True
+    )
+    requested_at: Mapped[datetime | None]
+    synced_at: Mapped[datetime | None]
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)

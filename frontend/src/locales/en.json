@@ -28,7 +28,8 @@
     "main": "Main navigation",
     "logout": "Sign out",
     "paperless": "Paperless",
-    "aiProviders": "AI providers"
+    "aiProviders": "AI providers",
+    "invoices": "Invoices"
   },
   "status": {
     "loading": "Loading…"
@@ -580,6 +581,46 @@
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
       }
+    },
+    "sync": "Sync with Paperless",
+    "syncing": "Syncing…",
+    "loadError": "The invoices could not be loaded.",
+    "syncFailed": "The sync could not be started.",
+    "notConfigured": "No invoices yet: an administrator has to choose the invoice document types for a Paperless-ngx instance, and you need your own connection to that instance (page \"Paperless\").",
+    "syncedAt": "synced {{when}}",
+    "neverSynced": "not synced yet",
+    "truncated": "(cut to 10,000 entries)",
+    "empty": "No invoices found.",
+    "paid": "paid",
+    "open": "open",
+    "filter": {
+      "paid": "Status",
+      "all": "All",
+      "open": "Open",
+      "paidOnly": "Paid",
+      "correspondent": "Correspondent",
+      "document_type": "Document type",
+      "instance": "Instance"
+    },
+    "columns": {
+      "title": "Title",
+      "correspondent": "Correspondent",
+      "type": "Document type",
+      "date": "Date",
+      "amount": "Amount",
+      "status": "Status",
+      "method": "Payment method",
+      "instance": "Instance"
+    },
+    "errors": {
+      "token_rejected": "Paperless-ngx rejected your token.",
+      "permission_denied": "Your Paperless-ngx account may not see these documents.",
+      "token_unreadable": "Your stored token cannot be decrypted.",
+      "encryption_unavailable": "The server has no key for stored tokens.",
+      "target_blocked": "DIGARTA may not reach this address (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
+      "unreachable": "Paperless-ngx cannot be reached.",
+      "timeout": "Paperless-ngx did not answer in time.",
+      "sync_failed": "The sync failed."
     }
   }
 }

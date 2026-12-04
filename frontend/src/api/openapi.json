@@ -1343,6 +1343,142 @@
         "title": "InvoiceFields",
         "type": "object"
       },
+      "InvoiceItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paperless-ngx monetary value, e.g. EUR12.50",
+            "title": "Amount"
+          },
+          "correspondent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "instance_name": {
+            "title": "Instance Name",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "paperless_id": {
+            "title": "Paperless Id",
+            "type": "integer"
+          },
+          "paperless_url": {
+            "title": "Paperless Url",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "instance_name",
+          "paperless_id",
+          "paperless_url",
+          "title",
+          "correspondent",
+          "document_type",
+          "created",
+          "paid",
+          "amount",
+          "payment_method",
+          "paid_on"
+        ],
+        "title": "InvoiceItem",
+        "type": "object"
+      },
+      "InvoiceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "syncs": {
+            "description": "One entry per own connection whose instance has invoice types configured",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSyncInfo"
+            },
+            "title": "Syncs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "syncs"
+        ],
+        "title": "InvoiceList",
+        "type": "object"
+      },
       "InvoiceSettingsInfo": {
         "properties": {
           "connected": {
@@ -1408,6 +1544,60 @@
           "custom_fields"
         ],
         "title": "InvoiceSettingsInfo",
+        "type": "object"
+      },
+      "InvoiceSyncInfo": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "instance_name": {
+            "title": "Instance Name",
+            "type": "string"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "syncing": {
+            "title": "Syncing",
+            "type": "boolean"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "instance_id",
+          "instance_name",
+          "synced_at",
+          "syncing",
+          "error_code",
+          "truncated"
+        ],
+        "title": "InvoiceSyncInfo",
         "type": "object"
       },
       "JsonValue": {},
@@ -1691,6 +1881,24 @@
         "title": "NamedOption",
         "type": "object"
       },
+      "NamedRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedRef",
+        "type": "object"
+      },
       "PageText": {
         "properties": {
           "page": {
@@ -1712,6 +1920,15 @@
         ],
         "title": "PageText",
         "type": "object"
+      },
+      "PaidFilter": {
+        "enum": [
+          "all",
+          "open",
+          "paid"
+        ],
+        "title": "PaidFilter",
+        "type": "string"
       },
       "PaperlessMetadataView": {
         "description": "What the user's token may see in Paperless-ngx, as of ``status.refreshed_at``.",
@@ -4562,6 +4779,124 @@
         "summary": "Document Texts",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/invoices": {
+      "get": {
+        "description": "Invoices from the user's own connections (cached; see POST /sync).",
+        "operationId": "list_invoices_api_v1_invoices_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "correspondent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Correspondent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instance"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paid",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaidFilter",
+              "default": "all"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Invoices",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoices/sync": {
+      "post": {
+        "description": "Sync all own configured connections now (worker job; poll GET for the result).",
+        "operationId": "sync_invoices_api_v1_invoices_sync_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceSyncInfo"
+                  },
+                  "title": "Response Sync Invoices Api V1 Invoices Sync Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Invoices",
+        "tags": [
+          "invoices"
         ]
       }
     },

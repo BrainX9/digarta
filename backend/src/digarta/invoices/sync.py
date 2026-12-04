@@ -1,0 +1,289 @@
+"""Invoice cache per connection and its sync (FR-58, ADR-0013).
+
+Every connection is synced with its own token, so a user only ever sees what Paperless-ngx
+shows that user. Pages are built by DIGARTA (no ``next`` links), entries are validated, the
+cache is replaced as a whole, and the number of entries is limited.
+"""
+
+import asyncio
+import datetime as dt
+import json
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Final
+
+import structlog
+from procrastinate.exceptions import AlreadyEnqueued
+from sqlalchemy import delete, or_, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from digarta.core.crypto import DecryptionError, SecretBox
+from digarta.invoices.models import InvoiceDocument, InvoiceSettings, InvoiceSync
+from digarta.jobs.enqueue import defer_in_transaction
+from digarta.outbound.client import OutboundClient
+from digarta.outbound.policy import OutboundErrorCode
+from digarta.paperless.api import PaperlessError, clean_text, get_json
+from digarta.paperless.connections import TOKEN_UNREADABLE, decrypt_token
+from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+
+log = structlog.get_logger(__name__)
+
+Factory = async_sessionmaker[AsyncSession]
+PAGE_SIZE: Final = 100
+MAX_INVOICES: Final = 10_000
+MAX_TITLE_LENGTH: Final = 255
+MAX_VALUE_LENGTH: Final = 2000
+SYNC_TIMEOUT_SECONDS: Final = 300
+SYNC_LOCK: Final = "invoice_sync:{id}"
+FIELDS: Final = "id,title,correspondent,document_type,created,modified,custom_fields"
+ENCRYPTION_UNAVAILABLE: Final = "encryption_unavailable"
+SYNC_FAILED: Final = "sync_failed"
+_MAX_ID: Final = 2**63 - 1
+
+
+@dataclass
+class FetchResult:
+    items: list[dict[str, object]] = field(default_factory=list)
+    truncated: bool = False
+
+
+def _id(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= _MAX_ID:
+        return None
+    return value
+
+
+def _value(value: object) -> tuple[bool, object]:
+    """(usable, value) for a custom field value from Paperless-ngx."""
+    if value is None or isinstance(value, bool):
+        return True, value
+    if isinstance(value, int | float):
+        return True, value
+    if isinstance(value, str):
+        return len(value) <= MAX_VALUE_LENGTH, value
+    if isinstance(value, list) and len(value) <= 100 and all(_id(v) for v in value):
+        return True, value
+    return False, None
+
+
+def parse_document(raw: object) -> dict[str, object] | None:
+    """A validated invoice document, or ``None`` if ``raw`` is not usable."""
+    if not isinstance(raw, dict):
+        return None
+    paperless_id = _id(raw.get("id"))
+    title = raw.get("title")
+    if paperless_id is None or not isinstance(title, str):
+        return None
+    created: dt.date | None = None
+    if isinstance(raw.get("created"), str):
+        try:
+            created = dt.date.fromisoformat(str(raw["created"])[:10])
+        except ValueError:
+            created = None
+    modified: datetime | None = None
+    if isinstance(raw.get("modified"), str):
+        try:
+            modified = datetime.fromisoformat(str(raw["modified"]))
+        except ValueError:
+            modified = None
+    fields: list[dict[str, object]] = []
+    raw_fields = raw.get("custom_fields")
+    for entry in raw_fields if isinstance(raw_fields, list) else []:
+        if not isinstance(entry, dict) or _id(entry.get("field")) is None:
+            continue
+        usable, value = _value(entry.get("value"))
+        if usable:
+            fields.append({"field": entry["field"], "value": value})
+    return {
+        "paperless_id": paperless_id,
+        "title": clean_text(title, MAX_TITLE_LENGTH),
+        "correspondent_id": _id(raw.get("correspondent")),
+        "document_type_id": _id(raw.get("document_type")),
+        "created": created,
+        "modified": modified,
+        "custom_fields": fields,
+    }
+
+
+def query(settings: InvoiceSettings) -> dict[str, str | int]:
+    """Filter parameters: the invoice types and, if wanted, open invoices only."""
+    params: dict[str, str | int] = {
+        "document_type__id__in": ",".join(str(i) for i in sorted(settings.document_type_ids)),
+        "fields": FIELDS,
+        "page_size": PAGE_SIZE,
+    }
+    if settings.only_open and settings.paid_field_id is not None:
+        paid = settings.paid_field_id
+        # Open: not paid, or the field is missing or empty (verified against 3.5.1, ADR-0013).
+        params["custom_field_query"] = json.dumps(
+            ["OR", [[paid, "exact", False], [paid, "exists", False], [paid, "isnull", True]]]
+        )
+    return params
+
+
+async def fetch(
+    client: OutboundClient, base_url: str, token: str, settings: InvoiceSettings
+) -> FetchResult:
+    result = FetchResult()
+    seen: set[int] = set()
+    received = 0
+    page = 1
+    while True:
+        body, _ = await get_json(
+            client, base_url, "documents/", token, {**query(settings), "page": page}
+        )
+        if not isinstance(body, dict):
+            raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+        count, results = body.get("count"), body.get("results")
+        if isinstance(count, bool) or not isinstance(count, int) or not isinstance(results, list):
+            raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+        for raw in results:
+            item = parse_document(raw)
+            if item is None or item["paperless_id"] in seen:
+                continue
+            if len(result.items) >= MAX_INVOICES:
+                result.truncated = True
+                return result
+            seen.add(int(str(item["paperless_id"])))
+            result.items.append(item)
+        received += len(results)
+        if not results or received >= count:
+            return result
+        page += 1
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+async def sync(
+    factory: Factory, connection_id: uuid.UUID, *, box: SecretBox | None, client: OutboundClient
+) -> None:
+    """Replace the connection's invoice cache; on failure the old cache stays."""
+    async with factory() as db:
+        row = (
+            await db.execute(
+                select(PaperlessConnection, PaperlessInstance.base_url, InvoiceSettings)
+                .join(PaperlessInstance, PaperlessInstance.id == PaperlessConnection.instance_id)
+                .outerjoin(
+                    InvoiceSettings,
+                    InvoiceSettings.instance_id == PaperlessConnection.instance_id,
+                )
+                .where(PaperlessConnection.id == connection_id)
+            )
+        ).one_or_none()
+    if row is None:
+        return
+    connection, base_url, settings = row
+    error: str | None = None
+    result = FetchResult()
+    if settings is not None and settings.document_type_ids:
+        token: str | None = None
+        if box is None:
+            error = ENCRYPTION_UNAVAILABLE
+        else:
+            try:
+                token = decrypt_token(box, connection)
+            except DecryptionError:
+                error = TOKEN_UNREADABLE
+        if token is not None:
+            try:
+                async with asyncio.timeout(SYNC_TIMEOUT_SECONDS):
+                    result = await fetch(client, base_url, token, settings)
+            except PaperlessError as exc:
+                error = exc.code
+            except Exception as exc:  # never leave the sync pending forever
+                await log.aerror(
+                    "invoice sync failed",
+                    connection_id=str(connection_id),
+                    error_type=type(exc).__name__,
+                )
+                error = SYNC_FAILED
+    async with factory() as db:
+        if await db.get(PaperlessConnection, connection_id) is None:
+            return  # removed meanwhile
+        if error is None:
+            await db.execute(
+                delete(InvoiceDocument).where(InvoiceDocument.connection_id == connection_id)
+            )
+            db.add_all(InvoiceDocument(connection_id=connection_id, **i) for i in result.items)
+        state = await db.get(InvoiceSync, connection_id) or InvoiceSync(connection_id=connection_id)
+        state.error_code = error
+        if error is None:
+            state.synced_at = _now()
+            state.truncated = result.truncated
+        db.add(state)
+        await db.commit()
+    await log.ainfo(
+        "invoices synced" if error is None else "invoices not synced",
+        connection_id=str(connection_id),
+        count=len(result.items),
+        error_code=error,
+    )
+
+
+async def request_sync(db: AsyncSession, connection_id: uuid.UUID, *, now: datetime) -> None:
+    """Mark and enqueue a sync in the caller's transaction; a waiting one is not duplicated."""
+    from digarta.invoices.tasks import sync_invoices  # tasks import this module
+
+    await db.execute(
+        insert(InvoiceSync)
+        .values(connection_id=connection_id, requested_at=now, truncated=False)
+        .on_conflict_do_update(
+            index_elements=[InvoiceSync.connection_id], set_={"requested_at": now}
+        )
+    )
+    lock = SYNC_LOCK.format(id=connection_id)
+    try:
+        async with db.begin_nested():
+            await defer_in_transaction(
+                db, sync_invoices, queueing_lock=lock, lock=lock, connection_id=str(connection_id)
+            )
+    except AlreadyEnqueued:
+        pass
+
+
+async def configured_connections(
+    db: AsyncSession, user_id: uuid.UUID | None = None
+) -> Sequence[PaperlessConnection]:
+    """Connections whose instance has invoice types configured (optionally of one user)."""
+    query_ = (
+        select(PaperlessConnection)
+        .join(InvoiceSettings, InvoiceSettings.instance_id == PaperlessConnection.instance_id)
+        .where(InvoiceSettings.document_type_ids != [])
+    )
+    if user_id is not None:
+        query_ = query_.where(PaperlessConnection.user_id == user_id)
+    return list(await db.scalars(query_))
+
+
+async def request_user_sync(db: AsyncSession, user_id: uuid.UUID, *, now: datetime) -> int:
+    connections = await configured_connections(db, user_id)
+    for connection in connections:
+        await request_sync(db, connection.id, now=now)
+    await db.commit()
+    return len(connections)
+
+
+async def request_stale_syncs(factory: Factory, *, now: datetime, max_age: timedelta) -> int:
+    async with factory() as db:
+        stale = [
+            c.id
+            for c in await configured_connections(db)
+            if not await db.scalar(
+                select(InvoiceSync.connection_id).where(
+                    InvoiceSync.connection_id == c.id,
+                    or_(
+                        InvoiceSync.synced_at > now - max_age,
+                        InvoiceSync.requested_at > now - max_age,
+                    ),
+                )
+            )
+        ]
+        for connection_id in stale:
+            await request_sync(db, connection_id, now=now)
+        await db.commit()
+    return len(stale)
