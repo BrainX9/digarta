@@ -547,5 +547,39 @@
       "invalid_metadata": "Die aktuellen Metadaten passen nicht mehr zu Paperless-ngx; bitte im Formular korrigieren."
     },
     "model": "KI-Modell für den Chat"
+  },
+  "invoices": {
+    "title": "Rechnungen",
+    "nav": "Rechnungen",
+    "fields": {
+      "paid": "Bezahlt",
+      "payment_method": "Zahlungsart",
+      "amount": "Betrag",
+      "paid_on": "Bezahlt am"
+    },
+    "settings": {
+      "title": "Rechnungen konfigurieren",
+      "loadError": "Die Rechnungseinstellungen konnten nicht geladen werden.",
+      "notConnected": "Verbinde zuerst dein eigenes Konto mit dieser Instanz; die Auswahl nutzt deine Dokumenttypen und Felder.",
+      "types": "Dokumenttypen, die als Rechnungen gelten",
+      "noTypes": "Keine Dokumenttypen in Paperless-ngx.",
+      "onlyOpen": "Nur offene Rechnungen abrufen",
+      "none": "– keines –",
+      "create": "In Paperless anlegen",
+      "save": "Einstellungen speichern",
+      "saved": "Einstellungen gespeichert.",
+      "created": "Feld in Paperless-ngx angelegt und ausgewählt.",
+      "errors": {
+        "not_connected": "Dafür brauchst du eine eigene Verbindung zu dieser Instanz.",
+        "unknown_document_type": "Ein gewählter Dokumenttyp ist in Paperless-ngx nicht mehr vorhanden.",
+        "wrong_field": "Ein gewähltes Feld fehlt oder hat den falschen Typ.",
+        "permission_denied": "Dein Paperless-ngx-Konto darf keine benutzerdefinierten Felder anlegen.",
+        "rejected": "Paperless-ngx hat das Feld abgelehnt (gibt es den Namen schon?).",
+        "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
+        "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden; speichere es neu.",
+        "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
+        "error": "Das hat nicht geklappt."
+      }
+    }
   }
 }

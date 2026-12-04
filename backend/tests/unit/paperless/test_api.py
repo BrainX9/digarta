@@ -149,3 +149,42 @@ def test_parse_version(value: str, expected: tuple[int, int] | None) -> None:
 def test_api_url() -> None:
     assert api_url("http://p:8000/", "profile/") == "http://p:8000/api/profile/"
     assert api_url("http://p/sub", "/tasks/") == "http://p/sub/api/tasks/"
+
+
+async def test_send_json_maps_every_answer() -> None:
+    import httpx2
+
+    from digarta.outbound.client import OutboundClient
+    from digarta.outbound.policy import Allowlist
+    from digarta.paperless.api import PaperlessError, send_json
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return ["172.18.0.5"]
+
+    def client(response: httpx2.Response | Exception) -> OutboundClient:
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            if isinstance(response, Exception):
+                raise response
+            return response
+
+        return OutboundClient(
+            Allowlist.parse(["paperless"]),
+            5,
+            resolver=resolve,
+            transport=httpx2.MockTransport(handler),
+        )
+
+    ok = client(httpx2.Response(201, content=b'{"id": 1}'))
+    assert await send_json(ok, "http://paperless", "POST", "custom_fields/", "t", {}) == {"id": 1}
+    for response, code in (
+        (httpx2.Response(400, content=b'{"name": ["secret detail"]}'), "rejected"),
+        (httpx2.Response(401), "token_rejected"),
+        (httpx2.Response(403), "permission_denied"),
+        (httpx2.Response(406), "unsupported_version"),
+        (httpx2.Response(500), "invalid_response"),
+        (httpx2.Response(200, content=b"not json"), "invalid_response"),
+        (httpx2.ConnectError("refused"), "unreachable"),
+    ):
+        with pytest.raises(PaperlessError) as caught:
+            await send_json(client(response), "http://paperless", "PATCH", "documents/1/", "t", {})
+        assert caught.value.code == code

@@ -350,6 +350,103 @@ describe("Paperless page for admins", () => {
   });
 });
 
+describe("invoice settings", () => {
+  const ADMIN = { ...ALICE, role: "admin" } as const;
+  const SETTINGS_URL = `${ADMIN_URL}/${ID}/invoice-settings`;
+  const BASE = {
+    instance_id: ID,
+    connected: true,
+    document_type_ids: [],
+    only_open: true,
+    fields: { paid: null, payment_method: null, amount: null, paid_on: null },
+    document_types: [
+      { id: 2, name: "Rechnung" },
+      { id: 3, name: "Mahnung" },
+    ],
+    custom_fields: [
+      { id: 7, name: "Bezahlt", data_type: "boolean" },
+      { id: 9, name: "Betrag", data_type: "monetary" },
+    ],
+    updated_at: null,
+  };
+
+  function settingsApi(extra: Handlers = {}, settings: object = BASE) {
+    return api(
+      () => ({ encryption_available: true, instances: [] }),
+      {
+        [`GET ${ADMIN_URL}`]: () => json([ADMIN_INSTANCE]),
+        [`GET ${SETTINGS_URL}`]: () => json(settings),
+        ...extra,
+      },
+      ADMIN,
+    );
+  }
+
+  it("saves document types, the open filter and fields", async () => {
+    const requests = settingsApi({
+      [`PUT ${SETTINGS_URL}`]: () => json({ ...BASE, document_type_ids: [2] }),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Configure invoices"));
+    await user.click(await screen.findByLabelText("Rechnung"));
+    await user.click(screen.getByLabelText("Fetch open invoices only"));
+    await user.selectOptions(screen.getByLabelText("Paid"), "7");
+    expect(screen.getByLabelText("Amount")).toHaveTextContent("Betrag (#9)");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+    const put = requests.find((r) => r.method === "PUT");
+    expect(await put?.json()).toEqual({
+      document_type_ids: [2],
+      only_open: false,
+      fields: { paid: 7, payment_method: null, amount: null, paid_on: null },
+    });
+  });
+
+  it("creates a field and reports refusals", async () => {
+    let status = 200;
+    settingsApi({
+      [`POST ${SETTINGS_URL}/fields/payment_method`]: () =>
+        status === 200
+          ? json({
+              ...BASE,
+              fields: { ...BASE.fields, payment_method: 42 },
+              custom_fields: [
+                ...BASE.custom_fields,
+                { id: 42, name: "Zahlungsart", data_type: "select" },
+              ],
+            })
+          : json({ detail: "permission_denied" }, 409),
+      [`PUT ${SETTINGS_URL}`]: () => json({ detail: "wrong_field" }, 409),
+    });
+    await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Configure invoices"));
+    const buttons = await screen.findAllByRole("button", { name: "Create in Paperless" });
+    await user.click(buttons[1] as HTMLElement);
+    expect(await screen.findByText(/Field created in Paperless-ngx/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Payment method")).toHaveValue("42");
+    status = 409;
+    await user.click(buttons[1] as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent("may not create custom fields");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("wrong type");
+  });
+
+  it("asks for an own connection first, and reports load errors", async () => {
+    settingsApi({}, { ...BASE, connected: false });
+    const view = await renderApp("/paperless");
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Configure invoices"));
+    expect(await screen.findByText(/Connect your own account/)).toBeInTheDocument();
+    view.unmount();
+    settingsApi({ [`GET ${SETTINGS_URL}`]: () => json({ detail: "x" }, 500) });
+    await renderApp("/paperless");
+    await user.click(await screen.findByText("Configure invoices"));
+    expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument();
+  });
+});
+
 describe("Paperless metadata", () => {
   it("shows counts and refreshes on request while polling", async () => {
     document.cookie = "digarta_csrf=csrf-123; path=/";
