@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+New: deleting documents and the invoice area (ADR-0013). Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.2.0`, then `docker compose pull && docker compose up -d`; migrations `0019` to `0021` run at start-up. Then configure invoices per instance on the Paperless page (admins), see `docs/operations/synology.md` for updates.
+
 ### Added
 
 - ADR-0013 invoice management and requirements FR-57 to FR-59 (0.2.0).
