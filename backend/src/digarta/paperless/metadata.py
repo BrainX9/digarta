@@ -148,6 +148,7 @@ async def fetch_kind(
     """All entries of one kind the token may see, page by page, up to ``MAX_ITEMS_PER_KIND``."""
     result = FetchResult()
     seen: set[int] = set()
+    received = 0  # entries actually returned: the server may use a smaller page size (#99)
     page = 1
     while True:
         params = {"page": page, "page_size": PAGE_SIZE}
@@ -174,9 +175,10 @@ async def fetch_kind(
                     return result
                 seen.add(item.paperless_id)
                 result.items.append(item)
-        if not results or page * PAGE_SIZE >= count:
+        received += len(results)
+        if not results or received >= count:
             return result
-        if page * PAGE_SIZE >= MAX_ITEMS_PER_KIND:
+        if received >= MAX_ITEMS_PER_KIND:
             result.truncated = True
             return result
         page += 1

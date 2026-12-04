@@ -12,6 +12,7 @@ Fixes from the first installation on a Synology DS723+. Update: replace `compose
 
 ### Fixed
 
+- Only the first page of correspondents, document types, tags and custom fields was read when Paperless-ngx returned fewer entries per page than requested (25 instead of 100). DIGARTA now counts the entries it actually received. Use "Refresh now" on the Paperless page after updating.
 - `compose.yaml` no longer sets `pids_limit` either (DSM has no PIDs cgroup and Docker warned on every start).
 - `.env.example` no longer contains an empty `DIGARTA_OUTBOUND_ALLOWED_PRIVATE=` line, which silently overrode a value added earlier in `.env`.
 - The login page warns when DIGARTA is opened over plain HTTP: secure session cookies are not stored there, so every request after signing in failed with 401.

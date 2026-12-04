@@ -150,6 +150,18 @@ async def test_pages_are_built_by_digarta() -> None:
     assert {r.url.host for r in requests} == {"172.18.0.5"}
 
 
+async def test_server_page_size_smaller_than_requested() -> None:
+    """Paperless-ngx may ignore ``page_size`` (seen on a real instance: 25 per page)."""
+    tags = [{"id": i, "name": f"t{i}"} for i in range(1, 61)]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        page = int(request.url.params["page"])
+        return _page(tags[(page - 1) * 25 : page * 25], count=60)
+
+    result = await fetch_kind(_client(handler), "http://paperless", "t", K.TAG)
+    assert len(result.items) == 60
+
+
 async def test_duplicates_and_invalid_entries() -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         return _page([{"id": 1, "name": "a"}, {"id": 1, "name": "again"}, {"id": "x"}])
