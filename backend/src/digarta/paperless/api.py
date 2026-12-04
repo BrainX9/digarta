@@ -33,6 +33,9 @@ class PaperlessErrorCode(StrEnum):
     PERMISSION_DENIED = "permission_denied"
     # 400: Paperless-ngx refused the values (its error text is not passed on).
     REJECTED = "rejected"
+    # The next page repeated entries already read: page parameters do not reach Paperless-ngx
+    # (seen behind a reverse proxy that drops the query string).
+    PAGINATION_IGNORED = "pagination_ignored"
 
 
 class PaperlessError(Exception):

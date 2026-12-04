@@ -2,7 +2,9 @@ import type { RouteObject } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout";
 import { RequireAuth } from "@/components/RequireAuth";
-import { AIProvidersPage } from "@/pages/AIProvidersPage";
+import { Navigate } from "react-router";
+
+import { AdminPage } from "@/pages/AdminPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { DocumentPage } from "@/pages/DocumentPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
@@ -58,9 +60,13 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/ai-providers",
+        element: <Navigate to="/admin/ai-providers" replace />,
+      },
+      {
+        path: "/admin/:section?",
         element: (
           <RequireAuth>
-            <AIProvidersPage />
+            <AdminPage />
           </RequireAuth>
         ),
       },

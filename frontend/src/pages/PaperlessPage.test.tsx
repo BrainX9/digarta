@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -241,8 +241,8 @@ describe("Paperless page for admins", () => {
         return json({ ...ADMIN_INSTANCE, target_status: "target_blocked" }, 201);
       },
     });
-    await renderApp("/paperless");
-    expect(await screen.findByText(/Add one below/)).toBeInTheDocument();
+    await renderApp("/admin/paperless");
+    expect(await screen.findByLabelText("Address")).toBeInTheDocument();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Name"), " Home ");
     await user.type(screen.getByLabelText("Address"), "http://paperless:8000");
@@ -261,7 +261,7 @@ describe("Paperless page for admins", () => {
     [500, "x", "could not be saved"],
   ])("explains a failed create (%i)", async (status, detail, message) => {
     adminApi(() => [], { [`POST ${ADMIN_URL}`]: () => json({ detail }, status) });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Name"), "Home");
     await user.type(screen.getByLabelText("Address"), "http://p");
@@ -277,7 +277,7 @@ describe("Paperless page for admins", () => {
         return json({ ...instances[0], target_status: "ok" });
       },
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -296,7 +296,7 @@ describe("Paperless page for admins", () => {
     adminApi(() => [ADMIN_INSTANCE], {
       [`PATCH ${ADMIN_URL}/${ID}`]: () => json({ detail: "name_taken" }, 409),
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -311,7 +311,7 @@ describe("Paperless page for admins", () => {
         return new Response(null, { status: 204 });
       },
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     expect(
@@ -320,8 +320,9 @@ describe("Paperless page for admins", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText(/Add one below/)).toBeInTheDocument();
-    expect(screen.queryByText("2 users connected")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("2 users connected")).not.toBeInTheDocument();
+    });
   });
 
   it("reports a failed delete and a load error", async () => {
@@ -332,7 +333,7 @@ describe("Paperless page for admins", () => {
       [`GET ${ADMIN_URL}`]: () => json([ADMIN_INSTANCE]),
       [`DELETE ${ADMIN_URL}/${ID}`]: () => json({ detail: "x" }, 500),
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -343,7 +344,7 @@ describe("Paperless page for admins", () => {
     adminApi(() => {
       throw new Error("network");
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/paperless");
     expect(
       await screen.findByText("The Paperless-ngx instances could not be loaded."),
     ).toBeInTheDocument();
@@ -386,9 +387,8 @@ describe("invoice settings", () => {
     const requests = settingsApi({
       [`PUT ${SETTINGS_URL}`]: () => json({ ...BASE, document_type_ids: [2] }),
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/invoices");
     const user = userEvent.setup();
-    await user.click(await screen.findByText("Configure invoices"));
     await user.click(await screen.findByLabelText("Rechnung"));
     await user.click(screen.getByLabelText("Fetch open invoices only"));
     await user.selectOptions(screen.getByLabelText("Paid"), "7");
@@ -419,9 +419,8 @@ describe("invoice settings", () => {
           : json({ detail: "permission_denied" }, 409),
       [`PUT ${SETTINGS_URL}`]: () => json({ detail: "wrong_field" }, 409),
     });
-    await renderApp("/paperless");
+    await renderApp("/admin/invoices");
     const user = userEvent.setup();
-    await user.click(await screen.findByText("Configure invoices"));
     const buttons = await screen.findAllByRole("button", { name: "Create in Paperless" });
     await user.click(buttons[1] as HTMLElement);
     expect(await screen.findByText(/Field created in Paperless-ngx/)).toBeInTheDocument();
@@ -435,15 +434,58 @@ describe("invoice settings", () => {
 
   it("asks for an own connection first, and reports load errors", async () => {
     settingsApi({}, { ...BASE, connected: false });
-    const view = await renderApp("/paperless");
-    const user = userEvent.setup();
-    await user.click(await screen.findByText("Configure invoices"));
+    const view = await renderApp("/admin/invoices");
     expect(await screen.findByText(/Connect your own account/)).toBeInTheDocument();
     view.unmount();
     settingsApi({ [`GET ${SETTINGS_URL}`]: () => json({ detail: "x" }, 500) });
-    await renderApp("/paperless");
-    await user.click(await screen.findByText("Configure invoices"));
+    await renderApp("/admin/invoices");
     expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument();
+  });
+});
+
+describe("administration", () => {
+  const ADMIN = { ...ALICE, role: "admin" } as const;
+  const OTHER = { ...ADMIN_INSTANCE, id: "0190a000-0000-7000-8000-0000000000c2", name: "Büro" };
+
+  it("chooses the instance for the invoice settings", async () => {
+    const settings = (id: string) => ({
+      instance_id: id,
+      connected: id === ID,
+      document_type_ids: [],
+      only_open: true,
+      fields: { paid: null, payment_method: null, amount: null, paid_on: null },
+      document_types: [],
+      custom_fields: [],
+      updated_at: null,
+    });
+    api(
+      () => ({ encryption_available: true, instances: [] }),
+      {
+        [`GET ${ADMIN_URL}`]: () => json([ADMIN_INSTANCE, OTHER]),
+        [`GET ${ADMIN_URL}/${ID}/invoice-settings`]: () => json(settings(ID)),
+        [`GET ${ADMIN_URL}/${OTHER.id}/invoice-settings`]: () => json(settings(OTHER.id)),
+      },
+      ADMIN,
+    );
+    await renderApp("/admin/invoices");
+    const user = userEvent.setup();
+    expect(await screen.findByText("No document types in Paperless-ngx.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Instance"), OTHER.id);
+    expect(await screen.findByText(/Connect your own account/)).toBeInTheDocument();
+  });
+
+  it("explains a missing instance and redirects unknown sections", async () => {
+    api(
+      () => ({ encryption_available: true, instances: [] }),
+      { [`GET ${ADMIN_URL}`]: () => json([]) },
+      ADMIN,
+    );
+    const { router } = await renderApp("/admin/unknown");
+    expect(await screen.findByRole("heading", { name: "Administration" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/paperless");
+    const sections = screen.getByRole("navigation", { name: "Administration sections" });
+    await userEvent.setup().click(within(sections).getByRole("link", { name: "Invoices" }));
+    expect(await screen.findByText(/Add an instance under/)).toBeInTheDocument();
   });
 });
 

@@ -14,32 +14,62 @@ import {
   type InvoiceSettingsInfo,
   type SettingsResult,
 } from "@/api/invoices";
+import { useAdminInstances } from "@/api/paperless";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900";
 
-/** Admins choose the invoice document types and fields of one instance (FR-57, ADR-0013). */
-export function InvoiceSettingsPanel({ instanceId }: { instanceId: string }) {
+/** Admins choose the invoice document types and fields per instance (FR-57, ADR-0013). */
+export function AdminInvoices() {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const settings = useInvoiceSettings(instanceId, open);
+  const instances = useAdminInstances(true);
+  const [chosen, setChosen] = useState("");
+  const list = instances.data ?? [];
+  const instanceId = chosen || list[0]?.id || "";
+  const settings = useInvoiceSettings(instanceId, instanceId !== "");
   return (
-    <details
-      className="mt-2 text-sm"
-      onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-      }}
-    >
-      <summary className="cursor-pointer text-slate-700">{t("invoices.settings.title")}</summary>
+    <Card aria-labelledby="admin-invoices">
+      <h2 id="admin-invoices" className="text-lg font-semibold text-slate-900">
+        {t("invoices.settings.title")}
+      </h2>
+      <p className="mt-2 text-sm text-slate-700">{t("invoices.settings.intro")}</p>
+      {instances.data && list.length === 0 && (
+        <p className="mt-3 text-sm text-slate-700">{t("invoices.settings.noInstances")}</p>
+      )}
+      {list.length > 1 && (
+        <div className="mt-3 max-w-sm space-y-1">
+          <Label htmlFor="invoice-instance">{t("invoices.filter.instance")}</Label>
+          <select
+            id="invoice-instance"
+            className={SELECT_CLASS}
+            value={instanceId}
+            onChange={(event) => {
+              setChosen(event.target.value);
+            }}
+          >
+            {list.map((instance) => (
+              <option key={instance.id} value={instance.id}>
+                {instance.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {settings.isError && (
-        <p role="alert" className="mt-2 text-red-800">
+        <p role="alert" className="mt-3 text-sm text-red-800">
           {t("invoices.settings.loadError")}
         </p>
       )}
-      {settings.data && <SettingsForm key={settings.data.updated_at ?? ""} data={settings.data} />}
-    </details>
+      {settings.data && (
+        <SettingsForm
+          key={`${instanceId}-${settings.data.updated_at ?? ""}`}
+          data={settings.data}
+        />
+      )}
+    </Card>
   );
 }
 

@@ -162,6 +162,18 @@ async def test_server_page_size_smaller_than_requested() -> None:
     assert len(result.items) == 60
 
 
+async def test_ignored_page_parameters_are_reported() -> None:
+    """A proxy that drops the query string makes every page the first one."""
+    tags = [{"id": i, "name": f"t{i}"} for i in range(1, 26)]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return _page(tags, count=60)
+
+    with pytest.raises(PaperlessError) as caught:
+        await fetch_kind(_client(handler), "http://paperless", "t", K.TAG)
+    assert caught.value.code == "pagination_ignored"
+
+
 async def test_duplicates_and_invalid_entries() -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         return _page([{"id": 1, "name": "a"}, {"id": 1, "name": "again"}, {"id": "x"}])

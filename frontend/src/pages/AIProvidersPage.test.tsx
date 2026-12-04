@@ -60,16 +60,19 @@ describe("AI providers page", () => {
   it("is in the navigation for admins only", async () => {
     api(() => []);
     const { router } = await renderApp("/");
-    await userEvent.setup().click(await screen.findByRole("link", { name: "AI providers" }));
-    expect(router.state.location.pathname).toBe("/ai-providers");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "Administration" }));
+    expect(router.state.location.pathname).toBe("/admin/paperless");
+    await user.click(screen.getByRole("link", { name: "AI providers" }));
+    expect(router.state.location.pathname).toBe("/admin/ai-providers");
     expect(await screen.findByText("No AI provider has been set up yet.")).toBeInTheDocument();
   });
 
   it("tells users that only admins manage providers", async () => {
     api(() => [], {}, ALICE);
     await renderApp("/ai-providers");
-    expect(await screen.findByText("Only administrators manage AI providers.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "AI providers" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Only administrators can open this area.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Administration" })).not.toBeInTheDocument();
   });
 
   it("adds a provider with an API key and shows a reachability hint", async () => {

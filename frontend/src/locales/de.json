@@ -29,7 +29,8 @@
     "logout": "Abmelden",
     "paperless": "Paperless",
     "aiProviders": "KI-Anbieter",
-    "invoices": "Rechnungen"
+    "invoices": "Rechnungen",
+    "admin": "Administration"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -256,7 +257,7 @@
     "loadError": "Die Paperless-ngx-Instanzen konnten nicht geladen werden.",
     "noEncryption": "Der Server hat noch keinen Schlüssel für die Verschlüsselung; Tokens können nicht gespeichert werden. Ein Administrator muss DIGARTA_SECRET_KEY_FILE setzen.",
     "empty": "Es ist noch keine Paperless-ngx-Instanz eingerichtet. Wende dich an einen Administrator.",
-    "emptyAdmin": "Es ist noch keine Paperless-ngx-Instanz eingerichtet. Lege unten eine an.",
+    "emptyAdmin": "Es ist noch keine Paperless-ngx-Instanz eingerichtet. Lege eine unter Administration → Paperless-Instanzen an.",
     "status": {
       "none": "Nicht verbunden.",
       "connected": "Verbunden als {{username}} (Paperless-ngx {{version}}).",
@@ -291,7 +292,8 @@
       "token_unreadable": "Das gespeicherte Token lässt sich nicht mehr entschlüsseln (der Serverschlüssel hat sich geändert). Bitte gib das Token neu ein.",
       "encryption_unavailable": "Der Server hat keinen Schlüssel für die Verschlüsselung; Tokens können nicht gespeichert werden.",
       "unknown": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
-      "refresh_failed": "Die Aktualisierung ist unerwartet fehlgeschlagen. Sie wird später erneut versucht."
+      "refresh_failed": "Die Aktualisierung ist unerwartet fehlgeschlagen. Sie wird später erneut versucht.",
+      "pagination_ignored": "Paperless-ngx liefert bei jeder Seite dieselben Einträge: Die Seitenangabe kommt nicht an (oft ein Reverse Proxy, der die Abfrage-Parameter entfernt). Es werden deshalb nicht alle Einträge geladen."
     },
     "admin": {
       "title": "Instanzen verwalten",
@@ -580,7 +582,9 @@
         "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden; speichere es neu.",
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
-      }
+      },
+      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnungen gelten und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag und Bezahlt am sind. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
+      "noInstances": "Lege zuerst unter „Paperless-Instanzen“ eine Instanz an."
     },
     "sync": "Mit Paperless abgleichen",
     "syncing": "Wird abgeglichen…",
@@ -620,7 +624,8 @@
       "target_blocked": "DIGARTA darf diese Adresse nicht erreichen (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
       "unreachable": "Paperless-ngx ist nicht erreichbar.",
       "timeout": "Paperless-ngx hat nicht rechtzeitig geantwortet.",
-      "sync_failed": "Der Abgleich ist fehlgeschlagen."
+      "sync_failed": "Der Abgleich ist fehlgeschlagen.",
+      "pagination_ignored": "Paperless-ngx liefert bei jeder Seite dieselben Einträge: Die Seitenangabe kommt nicht an (oft ein Reverse Proxy, der die Abfrage-Parameter entfernt). Es werden deshalb nicht alle Einträge geladen."
     },
     "edit": {
       "back": "Zurück zu den Rechnungen",
@@ -642,6 +647,16 @@
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
       }
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "sections": "Bereiche der Administration",
+    "onlyAdmins": "Nur Administratoren haben Zugriff auf diesen Bereich.",
+    "tabs": {
+      "paperless": "Paperless-Instanzen",
+      "invoices": "Rechnungen",
+      "ai-providers": "KI-Anbieter"
     }
   }
 }

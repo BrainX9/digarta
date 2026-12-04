@@ -165,11 +165,13 @@ async def fetch_kind(
         count, results = body.get("count"), body.get("results")
         if isinstance(count, bool) or not isinstance(count, int) or not isinstance(results, list):
             raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+        new_ids = 0
         for raw in results:
             item = parse_item(kind, raw)
             if item is None:
                 result.skipped += 1
             elif item.paperless_id not in seen:
+                new_ids += 1
                 if len(result.items) >= MAX_ITEMS_PER_KIND:
                     result.truncated = True
                     return result
@@ -178,6 +180,8 @@ async def fetch_kind(
         received += len(results)
         if not results or received >= count:
             return result
+        if page > 1 and new_ids == 0 and len(results) > result.skipped:
+            raise PaperlessError(PaperlessErrorCode.PAGINATION_IGNORED)
         if received >= MAX_ITEMS_PER_KIND:
             result.truncated = True
             return result

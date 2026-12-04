@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.2.1`, then `docker compose pull && docker compose up -d`.
+
+### Changed
+
+- New area **Administration** (admins only) with the sections Paperless-ngx instances, Invoices and AI providers. The invoice settings are shown directly, with an instance choice. The Paperless page now only shows the user's own connections, and `/ai-providers` leads to the new place.
+
+### Fixed
+
+- If Paperless-ngx returns the same entries for every page (page parameters dropped on the way, for example by a reverse proxy), DIGARTA no longer silently keeps only the first 25. Metadata refresh and invoice sync stop with the clear error `pagination_ignored`, and the Synology guide explains how to check and fix it.
+
 ## [0.2.0] - 2026-12-04
 
 New: deleting documents and the invoice area (ADR-0013). Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.2.0`, then `docker compose pull && docker compose up -d`; migrations `0019` to `0021` run at start-up. Then configure invoices per instance on the Paperless page (admins), see `docs/operations/synology.md` for updates.

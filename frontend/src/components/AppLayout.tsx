@@ -44,8 +44,8 @@ export function AppLayout() {
                   {t("nav.paperless")}
                 </NavLink>
                 {user.role === "admin" && (
-                  <NavLink to="/ai-providers" className={navLinkClass}>
-                    {t("nav.aiProviders")}
+                  <NavLink to="/admin" className={navLinkClass}>
+                    {t("nav.admin")}
                   </NavLink>
                 )}
                 <NavLink to="/api-keys" className={navLinkClass}>

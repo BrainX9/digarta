@@ -3,7 +3,6 @@ import { useState, type SyntheticEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { InvoiceSettingsPanel } from "@/components/InvoiceSettingsPanel";
 import type { AdminInstanceInfo, ConnectionInfo, UserInstanceInfo } from "@/api/client";
 import {
   adminInstancesQueryKey,
@@ -85,7 +84,6 @@ export function PaperlessPage() {
           canSave={overview.data.encryption_available}
         />
       ))}
-      {isAdmin && <AdminInstances />}
     </div>
   );
 }
@@ -388,7 +386,8 @@ function instanceMessage(result: InstanceResult, t: TFunction): Message {
   return { tone: "ok", text: t("paperless.admin.saved") };
 }
 
-function AdminInstances() {
+/** Admin: manage Paperless-ngx instances (shown under Administration). */
+export function AdminInstances() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const instances = useAdminInstances(true);
@@ -614,7 +613,6 @@ function AdminInstanceRow({
         </div>
       )}
       <MessageLine message={message} />
-      <InvoiceSettingsPanel instanceId={instance.id} />
     </li>
   );
 }
