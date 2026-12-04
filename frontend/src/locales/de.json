@@ -19,7 +19,8 @@
     "invalid": "Benutzername oder Passwort ist falsch.",
     "throttled_one": "Zu viele Fehlversuche. Bitte versuche es in {{count}} Minute erneut.",
     "throttled_other": "Zu viele Fehlversuche. Bitte versuche es in {{count}} Minuten erneut.",
-    "error": "Die Anmeldung ist gerade nicht möglich. Bitte versuche es später erneut."
+    "error": "Die Anmeldung ist gerade nicht möglich. Bitte versuche es später erneut.",
+    "httpsRequired": "Diese Seite wird über HTTP aufgerufen. DIGARTA braucht HTTPS (zum Beispiel über den Reverse Proxy der Synology); sonst bist du nach der Anmeldung sofort wieder abgemeldet."
   },
   "nav": {
     "documents": "Dokumente",

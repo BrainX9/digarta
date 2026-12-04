@@ -24,6 +24,13 @@ function safeTarget(from: unknown): string {
   return typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : "/";
 }
 
+/** Plain HTTP on another host: secure session cookies are not stored, so sign-in cannot stick. */
+export function insecureOrigin(
+  { protocol, hostname }: Pick<Location, "protocol" | "hostname"> = window.location,
+): boolean {
+  return protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
+
 export function LoginPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -71,6 +78,11 @@ export function LoginPage() {
     <Card className="mx-auto max-w-sm">
       <CardTitle>{t("login.title")}</CardTitle>
       <p className="mt-1 text-sm text-slate-600">{t("app.tagline")}</p>
+      {insecureOrigin() && (
+        <p role="alert" className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          {t("login.httpsRequired")}
+        </p>
+      )}
       <form
         className="mt-6 space-y-4"
         noValidate

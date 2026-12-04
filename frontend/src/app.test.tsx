@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { CSRF_HEADER } from "@/api/csrf";
+import { insecureOrigin } from "@/pages/LoginPage";
 import { LANGUAGE_STORAGE_KEY } from "@/i18n";
 import { ALICE, anonymousApi, json, META, mockApi, renderApp } from "@/test/render";
 
@@ -142,5 +143,13 @@ describe("layout", () => {
     expect(screen.getByLabelText("Benutzername")).toBeInTheDocument();
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("de");
     expect(document.documentElement.lang).toBe("de");
+  });
+});
+
+describe("HTTPS hint", () => {
+  it("warns only for plain HTTP on another host", () => {
+    expect(insecureOrigin({ protocol: "http:", hostname: "192.168.2.2" })).toBe(true);
+    expect(insecureOrigin({ protocol: "https:", hostname: "digarta.example.org" })).toBe(false);
+    expect(insecureOrigin({ protocol: "http:", hostname: "localhost" })).toBe(false);
   });
 });
