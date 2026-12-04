@@ -51,7 +51,7 @@ Each milestone is delivered in small pull requests. Acceptance criteria (AC) are
 - Synology deployment guide (x86_64), resource measurement, backup and restore with restore test, retention jobs, ZAP baseline, security review, update procedure, v1.0.0.
 
 ## M8 – Advanced Features (not yet planned)
-Rule-based automation, further formats, notifications, RAG (see ADR-0009), invoice overview, Synology SSO / OIDC.
+Rule-based automation, further formats, notifications, RAG (see ADR-0009), Synology SSO / OIDC. The invoice overview moved to 0.2.0 (ADR-0013).
 
 ## Open decisions
 
