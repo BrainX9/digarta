@@ -12,7 +12,8 @@ from digarta.api.v1.paperless import get_outbound_client, get_secret_box
 from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
-from digarta.invoices import listing
+from digarta.documents.metadata import CustomFieldValue
+from digarta.invoices import editing, listing
 from digarta.invoices import settings as invoice_settings
 from digarta.invoices import sync as invoice_sync
 from digarta.invoices.settings import FieldRole, InvoiceSettingsError, SettingsView, field_id
@@ -253,3 +254,154 @@ async def sync_invoices(
     """Sync all own configured connections now (worker job; poll GET for the result)."""
     await invoice_sync.request_user_sync(db, principal.user_id, now=now)
     return _syncs(list(await listing.sync_states(db, principal.user_id)))
+
+
+class SelectOptionRef(BaseModel):
+    id: str
+    label: str
+
+
+class FieldDefinition(BaseModel):
+    id: int
+    name: str
+    data_type: str
+    options: list[SelectOptionRef] = Field(default_factory=list)
+
+
+class FieldValueInfo(BaseModel):
+    field: int
+    value: Any = None
+
+
+class InvoiceDetailInfo(BaseModel):
+    instance_id: uuid.UUID
+    instance_name: str
+    paperless_id: int
+    paperless_url: str
+    title: str
+    modified: str = Field(description="Send it back when saving (conflict check)")
+    correspondent: int | None
+    custom_fields: list[FieldValueInfo]
+    invoice_fields: InvoiceFields
+    field_definitions: list[FieldDefinition]
+    correspondents: list[NamedRef]
+
+    @classmethod
+    def of(cls, d: editing.InvoiceDetail) -> InvoiceDetailInfo:
+        def options(details: dict[str, object]) -> list[SelectOptionRef]:
+            raw = details.get("select_options")
+            if not isinstance(raw, list):
+                return []
+            return [
+                SelectOptionRef(id=str(o["id"]), label=str(o["label"]))
+                for o in raw
+                if isinstance(o, dict) and "id" in o and "label" in o
+            ]
+
+        return cls(
+            instance_id=d.instance.id,
+            instance_name=d.instance.name,
+            paperless_id=d.paperless_id,
+            paperless_url=f"{d.instance.base_url.rstrip('/')}/documents/{d.paperless_id}/details",
+            title=d.title,
+            modified=d.modified,
+            correspondent=d.correspondent,
+            custom_fields=[
+                FieldValueInfo(field=int(str(f["field"])), value=f.get("value"))
+                for f in d.custom_fields
+            ],
+            invoice_fields=InvoiceFields(**{r.value: field_id(d.settings, r) for r in FieldRole}),
+            field_definitions=[
+                FieldDefinition(
+                    id=m.paperless_id,
+                    name=m.name,
+                    data_type=str(m.details.get("data_type")),
+                    options=options(m.details),
+                )
+                for m in d.definitions
+            ],
+            correspondents=[NamedRef(id=m.paperless_id, name=m.name) for m in d.correspondents],
+        )
+
+
+class SaveInvoice(BaseModel):
+    modified: str = Field(max_length=64)
+    correspondent: int | None = None
+    custom_fields: list[CustomFieldValue] = Field(max_length=100)
+
+
+_EDIT_ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Not an invoice of the user (or not synced yet)"},
+    409: {
+        "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with "
+        "errors, not_connected, metadata_unavailable, encryption_unavailable, "
+        "token_unreadable, or a Paperless-ngx code"
+    },
+}
+
+
+def _edit_error(exc: editing.InvoiceEditError) -> HTTPException:
+    detail: Any = exc.reason
+    if exc.errors:
+        detail = {
+            "code": exc.reason,
+            "errors": [{"field": e.field, "code": e.code} for e in exc.errors],
+        }
+    return HTTPException(status.HTTP_409_CONFLICT, detail)
+
+
+@router.get(
+    "/{instance_id}/{paperless_id}", response_model=InvoiceDetailInfo, responses=_EDIT_ERRORS
+)
+async def get_invoice(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> InvoiceDetailInfo:
+    """The invoice as Paperless-ngx has it now, with the field definitions for editing."""
+    try:
+        detail = await editing.load(
+            db, principal, instance_id, paperless_id, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "invoice not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return InvoiceDetailInfo.of(detail)
+
+
+@router.put(
+    "/{instance_id}/{paperless_id}", response_model=InvoiceDetailInfo, responses=_EDIT_ERRORS
+)
+async def save_invoice(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    body: SaveInvoice,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> InvoiceDetailInfo:
+    """Write correspondent and custom fields to Paperless-ngx (only this explicit action)."""
+    try:
+        detail = await editing.save(
+            db,
+            principal,
+            instance_id,
+            paperless_id,
+            modified=body.modified,
+            correspondent=body.correspondent,
+            custom_fields=body.custom_fields,
+            box=box,
+            client=client,
+            now=now,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "invoice not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return InvoiceDetailInfo.of(detail)

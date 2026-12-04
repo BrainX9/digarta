@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import {
   invoicesQueryKey,
@@ -182,7 +183,14 @@ export function InvoicesPage() {
                   key={`${item.instance_id}-${String(item.paperless_id)}`}
                   className="border-b border-slate-100"
                 >
-                  <td className="py-2 pr-4 text-slate-900">{item.title}</td>
+                  <td className="py-2 pr-4 text-slate-900">
+                    <Link
+                      className="text-blue-900 underline"
+                      to={`/invoices/${item.instance_id}/${String(item.paperless_id)}`}
+                    >
+                      {item.title}
+                    </Link>
+                  </td>
                   <td className="py-2 pr-4">{item.correspondent?.name ?? "–"}</td>
                   <td className="py-2 pr-4">{item.document_type?.name ?? "–"}</td>
                   <td className="py-2 pr-4 whitespace-nowrap">

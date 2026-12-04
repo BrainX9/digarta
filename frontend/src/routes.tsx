@@ -6,6 +6,7 @@ import { AIProvidersPage } from "@/pages/AIProvidersPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { DocumentPage } from "@/pages/DocumentPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
+import { InvoiceEditPage } from "@/pages/InvoiceEditPage";
 import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { PaperlessPage } from "@/pages/PaperlessPage";
@@ -36,6 +37,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <InvoicesPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/invoices/:instanceId/:paperlessId",
+        element: (
+          <RequireAuth>
+            <InvoiceEditPage />
           </RequireAuth>
         ),
       },
