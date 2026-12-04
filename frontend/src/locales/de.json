@@ -621,6 +621,27 @@
       "unreachable": "Paperless-ngx ist nicht erreichbar.",
       "timeout": "Paperless-ngx hat nicht rechtzeitig geantwortet.",
       "sync_failed": "Der Abgleich ist fehlgeschlagen."
+    },
+    "edit": {
+      "back": "Zurück zu den Rechnungen",
+      "openInPaperless": "in Paperless-ngx öffnen",
+      "otherFields": "Weitere Felder",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "reload": "Neu laden",
+      "errors": {
+        "not_found": "Diese Rechnung gibt es nicht (mehr) in deinen Rechnungen; gleiche mit Paperless ab.",
+        "conflict": "Die Rechnung wurde inzwischen in Paperless-ngx geändert. Lade sie neu und wiederhole deine Änderung.",
+        "invalid_metadata": "Einige Werte sind nicht gültig:",
+        "metadata_unavailable": "Die Metadaten aus Paperless-ngx fehlen noch; aktualisiere sie auf der Paperless-Seite.",
+        "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+        "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
+        "permission_denied": "Dein Paperless-ngx-Konto darf diese Rechnung nicht ändern.",
+        "rejected": "Paperless-ngx hat die Werte abgelehnt.",
+        "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden.",
+        "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
+        "error": "Das hat nicht geklappt."
+      }
     }
   }
 }

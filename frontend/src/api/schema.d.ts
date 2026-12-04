@@ -620,6 +620,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/{instance_id}/{paperless_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice
+         * @description The invoice as Paperless-ngx has it now, with the field definitions for editing.
+         */
+        get: operations["get_invoice_api_v1_invoices__instance_id___paperless_id__get"];
+        /**
+         * Save Invoice
+         * @description Write correspondent and custom fields to Paperless-ngx (only this explicit action).
+         */
+        put: operations["save_invoice_api_v1_invoices__instance_id___paperless_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -1217,6 +1241,17 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "token_unreadable";
+        /** FieldDefinition */
+        FieldDefinition: {
+            /** Data Type */
+            data_type: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Options */
+            options?: components["schemas"]["SelectOptionRef"][];
+        };
         /** FieldErrorInfo */
         FieldErrorInfo: {
             /** Code */
@@ -1241,6 +1276,13 @@ export interface components {
          * @enum {string}
          */
         FieldRole: "paid" | "payment_method" | "amount" | "paid_on";
+        /** FieldValueInfo */
+        FieldValueInfo: {
+            /** Field */
+            field: number;
+            /** Value */
+            value?: unknown;
+        };
         /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.
@@ -1268,6 +1310,36 @@ export interface components {
             upload_max_bytes: number;
             /** Version */
             version: string;
+        };
+        /** InvoiceDetailInfo */
+        InvoiceDetailInfo: {
+            /** Correspondent */
+            correspondent: number | null;
+            /** Correspondents */
+            correspondents: components["schemas"]["NamedRef"][];
+            /** Custom Fields */
+            custom_fields: components["schemas"]["FieldValueInfo"][];
+            /** Field Definitions */
+            field_definitions: components["schemas"]["FieldDefinition"][];
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Instance Name */
+            instance_name: string;
+            invoice_fields: components["schemas"]["InvoiceFields"];
+            /**
+             * Modified
+             * @description Send it back when saving (conflict check)
+             */
+            modified: string;
+            /** Paperless Id */
+            paperless_id: number;
+            /** Paperless Url */
+            paperless_url: string;
+            /** Title */
+            title: string;
         };
         /** InvoiceFields */
         InvoiceFields: {
@@ -1643,6 +1715,15 @@ export interface components {
              */
             token: string;
         };
+        /** SaveInvoice */
+        SaveInvoice: {
+            /** Correspondent */
+            correspondent?: number | null;
+            /** Custom Fields */
+            custom_fields: components["schemas"]["CustomFieldValue"][];
+            /** Modified */
+            modified: string;
+        };
         /** SaveRevisionRequest */
         SaveRevisionRequest: {
             /**
@@ -1670,6 +1751,13 @@ export interface components {
         Scope: "upload" | "delete";
         /** SelectOption */
         SelectOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** SelectOptionRef */
+        SelectOptionRef: {
             /** Id */
             id: string;
             /** Label */
@@ -3683,6 +3771,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceSyncInfo"][];
+                };
+            };
+        };
+    };
+    get_invoice_api_v1_invoices__instance_id___paperless_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetailInfo"];
+                };
+            };
+            /** @description Not an invoice of the user (or not synced yet) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_invoice_api_v1_invoices__instance_id___paperless_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetailInfo"];
+                };
+            };
+            /** @description Not an invoice of the user (or not synced yet) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

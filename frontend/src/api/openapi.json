@@ -1179,6 +1179,36 @@
         "title": "ErrorCode",
         "type": "string"
       },
+      "FieldDefinition": {
+        "properties": {
+          "data_type": {
+            "title": "Data Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/SelectOptionRef"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "data_type"
+        ],
+        "title": "FieldDefinition",
+        "type": "object"
+      },
       "FieldErrorInfo": {
         "properties": {
           "code": {
@@ -1230,6 +1260,22 @@
         ],
         "title": "FieldRole",
         "type": "string"
+      },
+      "FieldValueInfo": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "FieldValueInfo",
+        "type": "object"
       },
       "FileKind": {
         "description": "Accepted original formats; the value is the file extension.",
@@ -1291,6 +1337,86 @@
           "upload_max_bytes"
         ],
         "title": "InstanceMeta",
+        "type": "object"
+      },
+      "InvoiceDetailInfo": {
+        "properties": {
+          "correspondent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "correspondents": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "title": "Correspondents",
+            "type": "array"
+          },
+          "custom_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldValueInfo"
+            },
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "field_definitions": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinition"
+            },
+            "title": "Field Definitions",
+            "type": "array"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "instance_name": {
+            "title": "Instance Name",
+            "type": "string"
+          },
+          "invoice_fields": {
+            "$ref": "#/components/schemas/InvoiceFields"
+          },
+          "modified": {
+            "description": "Send it back when saving (conflict check)",
+            "title": "Modified",
+            "type": "string"
+          },
+          "paperless_id": {
+            "title": "Paperless Id",
+            "type": "integer"
+          },
+          "paperless_url": {
+            "title": "Paperless Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "instance_name",
+          "paperless_id",
+          "paperless_url",
+          "title",
+          "modified",
+          "correspondent",
+          "custom_fields",
+          "invoice_fields",
+          "field_definitions",
+          "correspondents"
+        ],
+        "title": "InvoiceDetailInfo",
         "type": "object"
       },
       "InvoiceFields": {
@@ -2290,6 +2416,40 @@
         "title": "SaveConnectionRequest",
         "type": "object"
       },
+      "SaveInvoice": {
+        "properties": {
+          "correspondent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "custom_fields": {
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValue"
+            },
+            "maxItems": 100,
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "modified": {
+            "maxLength": 64,
+            "title": "Modified",
+            "type": "string"
+          }
+        },
+        "required": [
+          "modified",
+          "custom_fields"
+        ],
+        "title": "SaveInvoice",
+        "type": "object"
+      },
       "SaveRevisionRequest": {
         "properties": {
           "base_revision": {
@@ -2356,6 +2516,24 @@
           "label"
         ],
         "title": "SelectOption",
+        "type": "object"
+      },
+      "SelectOptionRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "SelectOptionRef",
         "type": "object"
       },
       "Stage": {
@@ -4895,6 +5073,132 @@
           }
         },
         "summary": "Sync Invoices",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoices/{instance_id}/{paperless_id}": {
+      "get": {
+        "description": "The invoice as Paperless-ngx has it now, with the field definitions for editing.",
+        "operationId": "get_invoice_api_v1_invoices__instance_id___paperless_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an invoice of the user (or not synced yet)"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Invoice",
+        "tags": [
+          "invoices"
+        ]
+      },
+      "put": {
+        "description": "Write correspondent and custom fields to Paperless-ngx (only this explicit action).",
+        "operationId": "save_invoice_api_v1_invoices__instance_id___paperless_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an invoice of the user (or not synced yet)"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Invoice",
         "tags": [
           "invoices"
         ]

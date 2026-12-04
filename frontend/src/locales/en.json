@@ -621,6 +621,27 @@
       "unreachable": "Paperless-ngx cannot be reached.",
       "timeout": "Paperless-ngx did not answer in time.",
       "sync_failed": "The sync failed."
+    },
+    "edit": {
+      "back": "Back to invoices",
+      "openInPaperless": "open in Paperless-ngx",
+      "otherFields": "Other fields",
+      "save": "Save",
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "errors": {
+        "not_found": "This invoice is not (or no longer) among your invoices; sync with Paperless.",
+        "conflict": "The invoice was changed in Paperless-ngx meanwhile. Reload it and repeat your change.",
+        "invalid_metadata": "Some values are not valid:",
+        "metadata_unavailable": "The metadata from Paperless-ngx are missing; refresh them on the Paperless page.",
+        "not_connected": "You have no connection to this instance.",
+        "token_rejected": "Paperless-ngx rejected your token.",
+        "permission_denied": "Your Paperless-ngx account may not change this invoice.",
+        "rejected": "Paperless-ngx refused the values.",
+        "token_unreadable": "Your stored token cannot be decrypted.",
+        "encryption_unavailable": "The server has no key for stored tokens.",
+        "error": "That did not work."
+      }
     }
   }
 }

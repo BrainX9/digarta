@@ -105,3 +105,68 @@ export async function syncInvoices(): Promise<boolean> {
     return false;
   }
 }
+
+export type InvoiceDetail = components["schemas"]["InvoiceDetailInfo"];
+export type FieldDefinition = components["schemas"]["FieldDefinition"];
+
+export const invoiceQueryKey = (instanceId: string, paperlessId: string) =>
+  ["invoices", "detail", instanceId, paperlessId] as const;
+
+export function useInvoice(instanceId: string, paperlessId: string) {
+  return useQuery({
+    queryKey: invoiceQueryKey(instanceId, paperlessId),
+    queryFn: async (): Promise<InvoiceDetail | { error: string }> => {
+      const { data, error, response } = await api.GET(
+        "/api/v1/invoices/{instance_id}/{paperless_id}",
+        { params: { path: { instance_id: instanceId, paperless_id: Number(paperlessId) } } },
+      );
+      if (data) return data;
+      if (response.status === 404) return { error: "not_found" };
+      const detail = (error as { detail?: unknown } | undefined)?.detail;
+      return { error: typeof detail === "string" ? detail : "error" };
+    },
+    staleTime: Infinity,
+  });
+}
+
+export type SaveResult =
+  | { kind: "ok"; invoice: InvoiceDetail }
+  | { kind: "invalid"; errors: { field: string; code: string }[] }
+  | { kind: "error"; code: string };
+
+export async function saveInvoice(
+  instanceId: string,
+  paperlessId: number,
+  body: {
+    modified: string;
+    correspondent: number | null;
+    custom_fields: { field: number; value: unknown }[];
+  },
+): Promise<SaveResult> {
+  try {
+    const { data, error } = await api.PUT("/api/v1/invoices/{instance_id}/{paperless_id}", {
+      params: { path: { instance_id: instanceId, paperless_id: paperlessId } },
+      body,
+    });
+    if (data) return { kind: "ok", invoice: data };
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    if (detail && typeof detail === "object" && "errors" in detail) {
+      return {
+        kind: "invalid",
+        errors: (detail as { errors: { field: string; code: string }[] }).errors,
+      };
+    }
+    return { kind: "error", code: typeof detail === "string" ? detail : "error" };
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}
+
+/** "12,50" or "12.5" -> "EUR12.50"; values with a currency code stay as they are. */
+export function toMonetary(input: string, currency = "EUR"): string | null {
+  const text = input.trim().replace(/\s/g, "");
+  if (!text) return null;
+  if (/^[A-Z]{3}-?\d+(\.\d{1,2})?$/.test(text)) return text;
+  const number = Number(text.replace(",", "."));
+  return Number.isFinite(number) ? `${currency}${number.toFixed(2)}` : text;
+}
