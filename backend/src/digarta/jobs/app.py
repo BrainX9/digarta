@@ -40,5 +40,6 @@ app = procrastinate.App(
         "digarta.documents.tasks",
         "digarta.paperless.tasks",
         "digarta.ai.tasks",
+        "digarta.invoices.tasks",
     ],
 )

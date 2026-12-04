@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(paperless_api.router)
     app.include_router(paperless_api.admin_router)
     app.include_router(invoices_api.admin_router)
+    app.include_router(invoices_api.router)
     app.include_router(ai_api.router)
     app.include_router(ai_api.admin_router)
     app.include_router(ai_api.settings_router)

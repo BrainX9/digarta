@@ -1,5 +1,6 @@
-"""Invoices (0.2.0, ADR-0013): admin configuration per Paperless-ngx instance (FR-57)."""
+"""Invoices (0.2.0, ADR-0013): admin configuration (FR-57) and the user's list (FR-58)."""
 
+import datetime as dt
 import uuid
 from datetime import datetime
 from typing import Annotated, Any
@@ -8,14 +9,17 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from digarta.api.v1.paperless import get_outbound_client, get_secret_box
-from digarta.auth.dependencies import AdminPrincipal, DbSession, Now
+from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
+from digarta.invoices import listing
 from digarta.invoices import settings as invoice_settings
+from digarta.invoices import sync as invoice_sync
 from digarta.invoices.settings import FieldRole, InvoiceSettingsError, SettingsView, field_id
 from digarta.outbound.client import OutboundClient
 
 admin_router = APIRouter(prefix="/api/v1/admin/paperless-instances", tags=["admin"])
+router = APIRouter(prefix="/api/v1/invoices", tags=["invoices"])
 
 
 class NamedOption(BaseModel):
@@ -144,3 +148,108 @@ async def create_invoice_field(
     except InvoiceSettingsError as exc:
         raise _conflict(exc) from None
     return InvoiceSettingsInfo.of(data)
+
+
+class NamedRef(BaseModel):
+    id: int
+    name: str
+
+
+class InvoiceItem(BaseModel):
+    instance_id: uuid.UUID
+    instance_name: str
+    paperless_id: int
+    paperless_url: str
+    title: str
+    correspondent: NamedRef | None
+    document_type: NamedRef | None
+    created: dt.date | None
+    paid: bool
+    amount: str | None = Field(description="Paperless-ngx monetary value, e.g. EUR12.50")
+    payment_method: str | None
+    paid_on: str | None
+
+
+class InvoiceSyncInfo(BaseModel):
+    instance_id: uuid.UUID
+    instance_name: str
+    synced_at: datetime | None
+    syncing: bool
+    error_code: str | None
+    truncated: bool
+
+
+class InvoiceList(BaseModel):
+    items: list[InvoiceItem]
+    syncs: list[InvoiceSyncInfo] = Field(
+        description="One entry per own connection whose instance has invoice types configured"
+    )
+
+
+def _syncs(rows: list[listing.SyncRow] | tuple[listing.SyncRow, ...]) -> list[InvoiceSyncInfo]:
+    return [
+        InvoiceSyncInfo(
+            instance_id=r.instance_id,
+            instance_name=r.instance_name,
+            synced_at=r.synced_at,
+            syncing=r.requested_at is not None
+            and (r.synced_at is None or r.requested_at > r.synced_at)
+            and r.error_code is None,
+            error_code=r.error_code,
+            truncated=r.truncated,
+        )
+        for r in rows
+    ]
+
+
+@router.get("", response_model=InvoiceList)
+async def list_invoices(
+    principal: CurrentPrincipal,
+    db: DbSession,
+    correspondent: int | None = None,
+    document_type: int | None = None,
+    instance: uuid.UUID | None = None,
+    paid: listing.PaidFilter = listing.PaidFilter.ALL,
+) -> InvoiceList:
+    """Invoices from the user's own connections (cached; see POST /sync)."""
+    rows = await listing.list_invoices(
+        db,
+        principal.user_id,
+        correspondent_id=correspondent,
+        document_type_id=document_type,
+        instance_id=instance,
+        paid=paid,
+    )
+    items = [
+        InvoiceItem(
+            instance_id=r.instance_id,
+            instance_name=r.instance_name,
+            paperless_id=r.paperless_id,
+            paperless_url=r.paperless_url,
+            title=r.title,
+            correspondent=NamedRef(id=r.correspondent.id, name=r.correspondent.name)
+            if r.correspondent
+            else None,
+            document_type=NamedRef(id=r.document_type.id, name=r.document_type.name)
+            if r.document_type
+            else None,
+            created=r.created,
+            paid=r.paid,
+            amount=r.amount,
+            payment_method=r.payment_method,
+            paid_on=r.paid_on,
+        )
+        for r in rows
+    ]
+    return InvoiceList(
+        items=items, syncs=_syncs(list(await listing.sync_states(db, principal.user_id)))
+    )
+
+
+@router.post("/sync", response_model=list[InvoiceSyncInfo], status_code=status.HTTP_202_ACCEPTED)
+async def sync_invoices(
+    principal: CurrentPrincipal, db: DbSession, now: Now
+) -> list[InvoiceSyncInfo]:
+    """Sync all own configured connections now (worker job; poll GET for the result)."""
+    await invoice_sync.request_user_sync(db, principal.user_id, now=now)
+    return _syncs(list(await listing.sync_states(db, principal.user_id)))

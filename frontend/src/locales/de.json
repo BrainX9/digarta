@@ -28,7 +28,8 @@
     "main": "Hauptnavigation",
     "logout": "Abmelden",
     "paperless": "Paperless",
-    "aiProviders": "KI-Anbieter"
+    "aiProviders": "KI-Anbieter",
+    "invoices": "Rechnungen"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -580,6 +581,46 @@
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
       }
+    },
+    "sync": "Mit Paperless abgleichen",
+    "syncing": "Wird abgeglichen…",
+    "loadError": "Die Rechnungen konnten nicht geladen werden.",
+    "syncFailed": "Der Abgleich konnte nicht gestartet werden.",
+    "notConfigured": "Noch keine Rechnungen verfügbar: Ein Administrator muss für eine Paperless-ngx-Instanz die Rechnungs-Dokumenttypen festlegen, und du brauchst eine eigene Verbindung zu dieser Instanz (Seite „Paperless“).",
+    "syncedAt": "abgeglichen am {{when}}",
+    "neverSynced": "noch nicht abgeglichen",
+    "truncated": "(gekürzt auf 10.000 Einträge)",
+    "empty": "Keine Rechnungen gefunden.",
+    "paid": "bezahlt",
+    "open": "offen",
+    "filter": {
+      "paid": "Status",
+      "all": "Alle",
+      "open": "Offen",
+      "paidOnly": "Bezahlt",
+      "correspondent": "Korrespondent",
+      "document_type": "Dokumenttyp",
+      "instance": "Instanz"
+    },
+    "columns": {
+      "title": "Titel",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttyp",
+      "date": "Datum",
+      "amount": "Betrag",
+      "status": "Status",
+      "method": "Zahlungsart",
+      "instance": "Instanz"
+    },
+    "errors": {
+      "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
+      "permission_denied": "Dein Paperless-ngx-Konto darf diese Dokumente nicht sehen.",
+      "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden.",
+      "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
+      "target_blocked": "DIGARTA darf diese Adresse nicht erreichen (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
+      "unreachable": "Paperless-ngx ist nicht erreichbar.",
+      "timeout": "Paperless-ngx hat nicht rechtzeitig geantwortet.",
+      "sync_failed": "Der Abgleich ist fehlgeschlagen."
     }
   }
 }

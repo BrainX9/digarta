@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - ADR-0013 invoice management and requirements FR-57 to FR-59 (0.2.0).
+- Invoice list (FR-58, #103): page "Rechnungen" with the invoices of the user's own connections. They are cached per connection, synced by button and every 6 hours, with all pages read and open-only queries. Filters: status, correspondent, document type and instance; per-instance sync status. Migration `0021`.
 - Invoice configuration per Paperless-ngx instance (FR-57, #102): admins choose the invoice document types, whether only open invoices are fetched, and the custom fields Paid, Payment method, Amount and Paid on. A field can be chosen from the admin's own cache, or created in Paperless-ngx with the admin's own connection (Payment method with five preset options, Amount in EUR). Panel "Configure invoices" on the Paperless page. Migration `0020`.
 - Delete documents (FR-56): a "Delete" button with confirmation in the document list and on the document page, and `DELETE /api/v1/documents/{id}`.
   - The document and everything belonging to it are removed from DIGARTA; Paperless-ngx stays unchanged.

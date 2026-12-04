@@ -580,6 +580,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoices
+         * @description Invoices from the user's own connections (cached; see POST /sync).
+         */
+        get: operations["list_invoices_api_v1_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Invoices
+         * @description Sync all own configured connections now (worker job; poll GET for the result).
+         */
+        post: operations["sync_invoices_api_v1_invoices_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -1240,6 +1280,47 @@ export interface components {
             /** Payment Method */
             payment_method?: number | null;
         };
+        /** InvoiceItem */
+        InvoiceItem: {
+            /**
+             * Amount
+             * @description Paperless-ngx monetary value, e.g. EUR12.50
+             */
+            amount: string | null;
+            correspondent: components["schemas"]["NamedRef"] | null;
+            /** Created */
+            created: string | null;
+            document_type: components["schemas"]["NamedRef"] | null;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Instance Name */
+            instance_name: string;
+            /** Paid */
+            paid: boolean;
+            /** Paid On */
+            paid_on: string | null;
+            /** Paperless Id */
+            paperless_id: number;
+            /** Paperless Url */
+            paperless_url: string;
+            /** Payment Method */
+            payment_method: string | null;
+            /** Title */
+            title: string;
+        };
+        /** InvoiceList */
+        InvoiceList: {
+            /** Items */
+            items: components["schemas"]["InvoiceItem"][];
+            /**
+             * Syncs
+             * @description One entry per own connection whose instance has invoice types configured
+             */
+            syncs: components["schemas"]["InvoiceSyncInfo"][];
+        };
         /** InvoiceSettingsInfo */
         InvoiceSettingsInfo: {
             /**
@@ -1269,6 +1350,24 @@ export interface components {
             only_open: boolean;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** InvoiceSyncInfo */
+        InvoiceSyncInfo: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Instance Name */
+            instance_name: string;
+            /** Synced At */
+            synced_at: string | null;
+            /** Syncing */
+            syncing: boolean;
+            /** Truncated */
+            truncated: boolean;
         };
         JsonValue: unknown;
         /** LoginRequest */
@@ -1367,6 +1466,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NamedRef */
+        NamedRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** PageText */
         PageText: {
             /** Page */
@@ -1375,6 +1481,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * PaidFilter
+         * @enum {string}
+         */
+        PaidFilter: "all" | "open" | "paid";
         /**
          * PaperlessMetadataView
          * @description What the user's token may see in Paperless-ngx, as of ``status.refreshed_at``.
@@ -3518,6 +3629,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invoices_api_v1_invoices_get: {
+        parameters: {
+            query?: {
+                correspondent?: number | null;
+                document_type?: number | null;
+                instance?: string | null;
+                paid?: components["schemas"]["PaidFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_invoices_api_v1_invoices_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSyncInfo"][];
                 };
             };
         };
