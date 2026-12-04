@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `compose.yaml` no longer sets `cpus:` limits: Docker on Synology DSM refuses them ("NanoCPUs can not be set … CPU CFS scheduler"), so the stack did not start there. Memory and process limits stay.
+
 ## [0.1.0] - 2026-12-04
 
 First public version, released as **DIGARTA 0.1.0 Beta** (pre-release). Installation and updates on a Synology NAS: `docs/operations/synology.md`; backup and restore: `docs/operations/backup.md`. There is nothing to upgrade from.
