@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- ADR-0013 invoice management and requirements FR-57 to FR-59 (0.2.0).
 - Delete documents (FR-56): a "Delete" button with confirmation in the document list and on the document page, and `DELETE /api/v1/documents/{id}`.
   - The document and everything belonging to it are removed from DIGARTA; Paperless-ngx stays unchanged.
   - Not possible while a transfer runs.
