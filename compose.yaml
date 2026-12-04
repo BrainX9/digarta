@@ -2,6 +2,8 @@
 # Configuration comes from .env (see .env.example and docs/operations/docker.md).
 name: digarta
 
+# No `cpus:` limits: the Synology DSM kernel has no CFS bandwidth control, and Docker refuses to
+# start containers with them. CPU use is bounded by OCR concurrency 1 and single-threaded Tesseract.
 x-hardening: &hardening
   read_only: true
   cap_drop: [ALL]
@@ -48,7 +50,6 @@ services:
       start_period: 30s
       retries: 5
     mem_limit: 512m
-    cpus: 1.0
     pids_limit: 200
     shm_size: 128m
 
@@ -76,7 +77,6 @@ services:
       start_period: 30s
       retries: 3
     mem_limit: 384m
-    cpus: 1.0
     pids_limit: 100
 
   worker:
@@ -101,7 +101,6 @@ services:
       retries: 3
     stop_grace_period: 30s
     mem_limit: 1g # reserve for OCR (M3)
-    cpus: 1.5
     pids_limit: 200
 
 volumes:
