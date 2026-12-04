@@ -3,6 +3,7 @@ import { useState, type SyntheticEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
+import { InvoiceSettingsPanel } from "@/components/InvoiceSettingsPanel";
 import type { AdminInstanceInfo, ConnectionInfo, UserInstanceInfo } from "@/api/client";
 import {
   adminInstancesQueryKey,
@@ -613,6 +614,7 @@ function AdminInstanceRow({
         </div>
       )}
       <MessageLine message={message} />
+      <InvoiceSettingsPanel instanceId={instance.id} />
     </li>
   );
 }

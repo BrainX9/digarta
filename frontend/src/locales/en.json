@@ -547,5 +547,39 @@
       "invalid_metadata": "The current metadata no longer match Paperless-ngx; please correct them in the form."
     },
     "model": "AI model for the chat"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "nav": "Invoices",
+    "fields": {
+      "paid": "Paid",
+      "payment_method": "Payment method",
+      "amount": "Amount",
+      "paid_on": "Paid on"
+    },
+    "settings": {
+      "title": "Configure invoices",
+      "loadError": "The invoice settings could not be loaded.",
+      "notConnected": "Connect your own account to this instance first; the choices use your document types and fields.",
+      "types": "Document types that count as invoices",
+      "noTypes": "No document types in Paperless-ngx.",
+      "onlyOpen": "Fetch open invoices only",
+      "none": "– none –",
+      "create": "Create in Paperless",
+      "save": "Save settings",
+      "saved": "Settings saved.",
+      "created": "Field created in Paperless-ngx and selected.",
+      "errors": {
+        "not_connected": "You need your own connection to this instance for this.",
+        "unknown_document_type": "A chosen document type no longer exists in Paperless-ngx.",
+        "wrong_field": "A chosen field is missing or has the wrong type.",
+        "permission_denied": "Your Paperless-ngx account may not create custom fields.",
+        "rejected": "Paperless-ngx refused the field (does the name exist already?).",
+        "token_rejected": "Paperless-ngx rejected your token.",
+        "token_unreadable": "Your stored token cannot be decrypted; save it again.",
+        "encryption_unavailable": "The server has no key for stored tokens.",
+        "error": "That did not work."
+      }
+    }
   }
 }

@@ -1198,6 +1198,39 @@
         "title": "FieldErrorInfo",
         "type": "object"
       },
+      "FieldOption": {
+        "properties": {
+          "data_type": {
+            "title": "Data Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "data_type"
+        ],
+        "title": "FieldOption",
+        "type": "object"
+      },
+      "FieldRole": {
+        "enum": [
+          "paid",
+          "payment_method",
+          "amount",
+          "paid_on"
+        ],
+        "title": "FieldRole",
+        "type": "string"
+      },
       "FileKind": {
         "description": "Accepted original formats; the value is the file extension.",
         "enum": [
@@ -1258,6 +1291,123 @@
           "upload_max_bytes"
         ],
         "title": "InstanceMeta",
+        "type": "object"
+      },
+      "InvoiceFields": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          }
+        },
+        "title": "InvoiceFields",
+        "type": "object"
+      },
+      "InvoiceSettingsInfo": {
+        "properties": {
+          "connected": {
+            "description": "The admin has an own connection (needed to choose)",
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "custom_fields": {
+            "description": "From the admin's own cache",
+            "items": {
+              "$ref": "#/components/schemas/FieldOption"
+            },
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "document_type_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Document Type Ids",
+            "type": "array"
+          },
+          "document_types": {
+            "description": "From the admin's own cache",
+            "items": {
+              "$ref": "#/components/schemas/NamedOption"
+            },
+            "title": "Document Types",
+            "type": "array"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/InvoiceFields"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "only_open": {
+            "title": "Only Open",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "instance_id",
+          "connected",
+          "document_type_ids",
+          "only_open",
+          "fields",
+          "document_types",
+          "custom_fields"
+        ],
+        "title": "InvoiceSettingsInfo",
         "type": "object"
       },
       "JsonValue": {},
@@ -1521,6 +1671,24 @@
           "name"
         ],
         "title": "NamedItem",
+        "type": "object"
+      },
+      "NamedOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedOption",
         "type": "object"
       },
       "PageText": {
@@ -2117,6 +2285,32 @@
           }
         },
         "title": "UpdateInstanceRequest",
+        "type": "object"
+      },
+      "UpdateInvoiceSettings": {
+        "properties": {
+          "document_type_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Document Type Ids",
+            "type": "array"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/InvoiceFields"
+          },
+          "only_open": {
+            "default": true,
+            "title": "Only Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "document_type_ids",
+          "fields"
+        ],
+        "title": "UpdateInvoiceSettings",
         "type": "object"
       },
       "UpdateProviderRequest": {
@@ -2859,6 +3053,170 @@
           }
         },
         "summary": "Update Instance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings": {
+      "get": {
+        "operationId": "get_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSettingsInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "409": {
+            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Invoice Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInvoiceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSettingsInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "409": {
+            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Invoice Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings/fields/{role}": {
+      "post": {
+        "description": "Create the field in Paperless-ngx with the admin's own connection and map it.",
+        "operationId": "create_invoice_field_api_v1_admin_paperless_instances__instance_id__invoice_settings_fields__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FieldRole"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSettingsInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "409": {
+            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Invoice Field",
         "tags": [
           "admin"
         ]

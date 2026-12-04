@@ -131,6 +131,44 @@ export interface paths {
         patch: operations["update_instance_api_v1_admin_paperless_instances__instance_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Invoice Settings */
+        get: operations["get_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_get"];
+        /** Update Invoice Settings */
+        put: operations["update_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings/fields/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Invoice Field
+         * @description Create the field in Paperless-ngx with the admin's own connection and map it.
+         */
+        post: operations["create_invoice_field_api_v1_admin_paperless_instances__instance_id__invoice_settings_fields__role__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings/ai": {
         parameters: {
             query?: never;
@@ -1149,6 +1187,20 @@ export interface components {
              */
             field: string;
         };
+        /** FieldOption */
+        FieldOption: {
+            /** Data Type */
+            data_type: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * FieldRole
+         * @enum {string}
+         */
+        FieldRole: "paid" | "payment_method" | "amount" | "paid_on";
         /**
          * FileKind
          * @description Accepted original formats; the value is the file extension.
@@ -1176,6 +1228,47 @@ export interface components {
             upload_max_bytes: number;
             /** Version */
             version: string;
+        };
+        /** InvoiceFields */
+        InvoiceFields: {
+            /** Amount */
+            amount?: number | null;
+            /** Paid */
+            paid?: number | null;
+            /** Paid On */
+            paid_on?: number | null;
+            /** Payment Method */
+            payment_method?: number | null;
+        };
+        /** InvoiceSettingsInfo */
+        InvoiceSettingsInfo: {
+            /**
+             * Connected
+             * @description The admin has an own connection (needed to choose)
+             */
+            connected: boolean;
+            /**
+             * Custom Fields
+             * @description From the admin's own cache
+             */
+            custom_fields: components["schemas"]["FieldOption"][];
+            /** Document Type Ids */
+            document_type_ids: number[];
+            /**
+             * Document Types
+             * @description From the admin's own cache
+             */
+            document_types: components["schemas"]["NamedOption"][];
+            fields: components["schemas"]["InvoiceFields"];
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Only Open */
+            only_open: boolean;
+            /** Updated At */
+            updated_at?: string | null;
         };
         JsonValue: unknown;
         /** LoginRequest */
@@ -1262,6 +1355,13 @@ export interface components {
         };
         /** NamedItem */
         NamedItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** NamedOption */
+        NamedOption: {
             /** Id */
             id: number;
             /** Name */
@@ -1517,6 +1617,17 @@ export interface components {
             base_url?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** UpdateInvoiceSettings */
+        UpdateInvoiceSettings: {
+            /** Document Type Ids */
+            document_type_ids: number[];
+            fields: components["schemas"]["InvoiceFields"];
+            /**
+             * Only Open
+             * @default true
+             */
+            only_open: boolean;
         };
         /** UpdateProviderRequest */
         UpdateProviderRequest: {
@@ -2131,6 +2242,146 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSettingsInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInvoiceSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSettingsInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invoice_field_api_v1_admin_paperless_instances__instance_id__invoice_settings_fields__role__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                role: components["schemas"]["FieldRole"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSettingsInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

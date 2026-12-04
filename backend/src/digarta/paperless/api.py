@@ -31,6 +31,8 @@ class PaperlessErrorCode(StrEnum):
     UNSUPPORTED_VERSION = "unsupported_version"
     # 403: the token is valid, but its user may not read this endpoint.
     PERMISSION_DENIED = "permission_denied"
+    # 400: Paperless-ngx refused the values (its error text is not passed on).
+    REJECTED = "rejected"
 
 
 class PaperlessError(Exception):
@@ -95,6 +97,46 @@ async def get_json(
     except ValueError:
         raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE) from None
     return body, response.headers.get("x-version", "")
+
+
+async def send_json(
+    client: OutboundClient,
+    base_url: str,
+    method: str,
+    path: str,
+    token: str,
+    body: object,
+) -> object:
+    """POST or PATCH a JSON body; return the parsed answer (200 or 201).
+
+    Raises ``PaperlessError``; a 400 becomes ``rejected`` without Paperless-ngx's message.
+    """
+    try:
+        response = await client.request(
+            method,
+            api_url(base_url, path),
+            headers={"Authorization": f"Token {token}", "Accept": ACCEPT},
+            json_body=body,
+        )
+    except OutboundError as exc:
+        raise PaperlessError(exc.code.value) from None
+    if response.status_code == 400:
+        raise PaperlessError(PaperlessErrorCode.REJECTED)
+    if response.status_code in {401, 403, 406}:
+        raise PaperlessError(
+            {
+                401: PaperlessErrorCode.TOKEN_REJECTED,
+                403: PaperlessErrorCode.PERMISSION_DENIED,
+                406: PaperlessErrorCode.UNSUPPORTED_VERSION,
+            }[response.status_code]
+        )
+    if response.status_code not in {200, 201}:
+        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+    try:
+        answer: object = json.loads(response.body)
+    except ValueError:
+        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE) from None
+    return answer
 
 
 async def check_token(client: OutboundClient, base_url: str, token: str) -> ProfileCheck:

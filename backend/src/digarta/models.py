@@ -12,6 +12,7 @@ from digarta.documents.models import (
     DocumentRevision,
 )
 from digarta.ingestion.models import Document, EmailAttachment, UploadThrottle
+from digarta.invoices.models import InvoiceSettings
 from digarta.paperless.models import (
     PaperlessCheckThrottle,
     PaperlessConnection,
@@ -35,6 +36,7 @@ __all__ = [
     "DocumentRevision",
     "DocumentText",
     "EmailAttachment",
+    "InvoiceSettings",
     "LoginThrottle",
     "PaperlessCheckThrottle",
     "PaperlessConnection",
