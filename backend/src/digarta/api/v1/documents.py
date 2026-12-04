@@ -19,7 +19,7 @@ from digarta.auth.dependencies import (
 )
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
-from digarta.documents import retry
+from digarta.documents import deletion, retry
 from digarta.documents.retry import is_retryable
 from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion import attachments
@@ -35,6 +35,7 @@ router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 log = structlog.get_logger(__name__)
 
 UploadPrincipal = Annotated[Principal, Depends(require_scope(Scope.UPLOAD))]
+DeletePrincipal = Annotated[Principal, Depends(require_scope(Scope.DELETE))]
 
 _STATUS: Final = {
     RejectReason.TOO_LARGE: (status.HTTP_413_CONTENT_TOO_LARGE, "file too large"),
@@ -229,6 +230,27 @@ async def get_own_document(
         return DocumentInfo.of(await get_document(db, principal, document_id))
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+
+
+@router.delete(
+    "/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        403: {"description": "API key without the scope delete"},
+        404: {"description": "Unknown or foreign document"},
+        409: {"description": "export_running: a transfer to Paperless-ngx is in progress"},
+    },
+)
+async def delete_own_document(
+    document_id: uuid.UUID, principal: DeletePrincipal, db: DbSession, settings: AppSettings
+) -> None:
+    """Delete the document in DIGARTA only; Paperless-ngx is never changed."""
+    try:
+        await deletion.delete_document(db, principal, document_id, StorageLayout(settings.data_dir))
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except deletion.DeleteError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, exc.reason) from None
 
 
 class AttachmentInfo(BaseModel):

@@ -306,7 +306,11 @@ export interface paths {
         get: operations["get_own_document_api_v1_documents__document_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Own Document
+         * @description Delete the document in DIGARTA only; Paperless-ngx is never changed.
+         */
+        delete: operations["delete_own_document_api_v1_documents__document_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -905,6 +909,14 @@ export interface components {
             expires_in_days: (30 | 90 | 365) | null;
             /** Name */
             name: string;
+            /**
+             * Scopes
+             * @description upload (send documents) and/or delete (delete own documents)
+             * @default [
+             *       "upload"
+             *     ]
+             */
+            scopes: components["schemas"]["Scope"][];
         };
         /** CreateInstanceRequest */
         CreateInstanceRequest: {
@@ -1444,7 +1456,7 @@ export interface components {
          * @description What an API key may do. Sessions have every scope.
          * @enum {string}
          */
-        Scope: "upload";
+        Scope: "upload" | "delete";
         /** SelectOption */
         SelectOption: {
             /** Id */
@@ -2501,6 +2513,56 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_own_document_api_v1_documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description API key without the scope delete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description export_running: a transfer to Paperless-ngx is in progress */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

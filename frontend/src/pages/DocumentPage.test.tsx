@@ -57,7 +57,11 @@ function loadsPdf(pages = 2) {
   );
 }
 
-function api(document: DocumentInfo | number, texts: unknown = []) {
+function api(
+  document: DocumentInfo | number,
+  texts: unknown = [],
+  extra: Parameters<typeof mockApi>[0] = {},
+) {
   return mockApi({
     "GET /api/v1/auth/me": () => json(ALICE),
     "GET /api/v1/meta": () => json(META),
@@ -65,6 +69,8 @@ function api(document: DocumentInfo | number, texts: unknown = []) {
       typeof document === "number" ? json({ detail: "x" }, document) : json(document),
     [`GET /api/v1/documents/${ID}/texts`]: () => json(texts),
     "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
+    "GET /api/v1/documents": () => json({ items: [], next_before: null }),
+    ...extra,
   });
 }
 
@@ -367,5 +373,58 @@ describe("retry", () => {
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Waiting for text recognition")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
+
+describe("deleting", () => {
+  it("deletes after confirmation and returns to the list", async () => {
+    loadsPdf(1);
+    const requests = api(doc({ state: "COMPLETED", paperless_document_id: 7 }), [], {
+      [`DELETE /api/v1/documents/${ID}`]: () => new Response(null, { status: 204 }),
+    });
+    const { router } = await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete the document in DIGARTA?" });
+    expect(dialog).toHaveTextContent("Paperless-ngx stays unchanged");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
+    expect(requests.some((r) => r.method === "DELETE")).toBe(true);
+  });
+
+  it("reports a refusal and hides the button during a transfer", async () => {
+    loadsPdf(1);
+    api(doc({ state: "REVIEW_REQUIRED" }), [], {
+      [`DELETE /api/v1/documents/${ID}`]: () => json({ detail: "export_running" }, 409),
+    });
+    const view = await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("deleted permanently in DIGARTA.");
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    expect(await screen.findByText(/while it is being transferred/)).toBeInTheDocument();
+    view.unmount();
+
+    api(doc({ state: "EXPORTING" }));
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByRole("heading", { name: "rechnung.pdf" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
+  it("reports other errors", async () => {
+    loadsPdf(1);
+    api(doc({ state: "COMPLETED" }), [], {
+      [`DELETE /api/v1/documents/${ID}`]: () => json({ detail: "x" }, 500),
+    });
+    await renderApp(`/documents/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    expect(await screen.findByText("The document could not be deleted.")).toBeInTheDocument();
   });
 });

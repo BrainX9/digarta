@@ -94,6 +94,7 @@ Key rules:
 - `COMPLETED` only after Paperless-ngx reports successful consumption.
 - Retry from `FAILED` returns to the entry state of the failed stage; export retries always go through `RECONCILING`, never directly to `EXPORTING`.
 - State changes are performed by one pure transition function and persisted with optimistic locking.
+- Deleting a document (FR-56, `documents/deletion.py`) is not a state change: the row is removed with everything that cascades from it, outside a running export. Jobs that find no document stop quietly; the processing job removes derived files written meanwhile.
 
 ## 6. Data model outline
 

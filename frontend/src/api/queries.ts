@@ -91,10 +91,15 @@ export type CreateApiKeyResult =
 export async function createApiKey(
   name: string,
   expiresInDays: ExpiryDays,
+  allowDelete = false,
 ): Promise<CreateApiKeyResult> {
   try {
     const { data, response } = await api.POST("/api/v1/api-keys", {
-      body: { name, expires_in_days: expiresInDays },
+      body: {
+        name,
+        expires_in_days: expiresInDays,
+        scopes: allowDelete ? ["upload", "delete"] : ["upload"],
+      },
     });
     if (data) return { kind: "ok", key: data };
     return response.status === 409 ? { kind: "limit" } : { kind: "error" };
@@ -213,6 +218,22 @@ export async function retryDocument(documentId: string): Promise<RetryResult> {
     if (response.status === 409 && typeof detail === "string" && RETRY_CONFLICTS.has(detail)) {
       return { kind: detail as Exclude<RetryResult["kind"], "ok" | "throttled" | "error"> };
     }
+    return { kind: "error" };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type DeleteResult = { kind: "ok" } | { kind: "export_running" } | { kind: "error" };
+
+/** Deletes the document in DIGARTA only (0.2.0); Paperless-ngx is never changed. */
+export async function deleteDocument(documentId: string): Promise<DeleteResult> {
+  try {
+    const { response } = await api.DELETE("/api/v1/documents/{document_id}", {
+      params: { path: { document_id: documentId } },
+    });
+    if (response.status === 204) return { kind: "ok" };
+    if (response.status === 409) return { kind: "export_running" };
     return { kind: "error" };
   } catch {
     return { kind: "error" };

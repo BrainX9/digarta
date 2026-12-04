@@ -30,6 +30,7 @@ const schema = z.object({
     // eslint-disable-next-line no-control-regex -- control characters are exactly what is rejected
     .regex(/^[^\u0000-\u001f\u007f]*$/, "apiKeys.nameInvalid"),
   expiry: z.enum(EXPIRY_OPTIONS),
+  allowDelete: z.boolean(),
 });
 type CreateForm = z.infer<typeof schema>;
 
@@ -50,12 +51,12 @@ export function ApiKeysPage() {
     formState: { errors, isSubmitting },
   } = useForm<CreateForm>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", expiry: "365" },
+    defaultValues: { name: "", expiry: "365", allowDelete: false },
   });
 
   async function onSubmit(values: CreateForm) {
     setCreateError(null);
-    const result = await createApiKey(values.name, toDays(values.expiry));
+    const result = await createApiKey(values.name, toDays(values.expiry), values.allowDelete);
     if (result.kind === "ok") {
       setCreated(result.key);
       reset();
@@ -105,6 +106,10 @@ export function ApiKeysPage() {
           <Button type="submit" disabled={isSubmitting}>
             {t("apiKeys.create")}
           </Button>
+          <label className="flex items-center gap-2 text-sm text-slate-800 sm:col-span-3">
+            <input type="checkbox" {...register("allowDelete")} />
+            {t("apiKeys.allowDelete")}
+          </label>
           {nameError && (
             <p id="key-name-error" className="text-sm text-red-700 sm:col-span-3">
               {t(nameError as "apiKeys.nameRequired")}

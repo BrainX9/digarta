@@ -228,7 +228,9 @@ class ChatRunner:
 
     async def _run(self, turn: ChatTurn) -> AsyncIterator[ChatEvent]:
         async with self.factory() as db:
-            document = await db.get_one(Document, turn.document_id)
+            document = await db.get(Document, turn.document_id)
+            if document is None:  # deleted after the message was stored
+                return
             row = await model_row(db, turn.model_id)
             # Checked again right before sending (kill switch, FR-32).
             if row is None or await available_model(db, turn.model_id) is None:

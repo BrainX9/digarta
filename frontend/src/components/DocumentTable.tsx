@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { DocumentInfo } from "@/api/client";
 import { useDocuments } from "@/api/queries";
 import { EmailAttachments } from "@/components/EmailAttachments";
+import { DeleteButton } from "@/components/DeleteButton";
 import { RetryButton } from "@/components/RetryButton";
 import { StateBadge } from "@/components/StateBadge";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,7 @@ function DocumentRow({
             </p>
           )}
           {document.state === "FAILED" && <RetryButton document={document} />}
+          <DeleteButton document={document} />
         </td>
       </tr>
       {open && (

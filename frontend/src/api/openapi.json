@@ -542,6 +542,19 @@
             "pattern": "^[^\\x00-\\x1f\\x7f]+$",
             "title": "Name",
             "type": "string"
+          },
+          "scopes": {
+            "default": [
+              "upload"
+            ],
+            "description": "upload (send documents) and/or delete (delete own documents)",
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
           }
         },
         "required": [
@@ -1936,7 +1949,8 @@
       "Scope": {
         "description": "What an API key may do. Sessions have every scope.",
         "enum": [
-          "upload"
+          "upload",
+          "delete"
         ],
         "title": "Scope",
         "type": "string"
@@ -3254,6 +3268,50 @@
       }
     },
     "/api/v1/documents/{document_id}": {
+      "delete": {
+        "description": "Delete the document in DIGARTA only; Paperless-ngx is never changed.",
+        "operationId": "delete_own_document_api_v1_documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "API key without the scope delete"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "description": "export_running: a transfer to Paperless-ngx is in progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Own Document",
+        "tags": [
+          "documents"
+        ]
+      },
       "get": {
         "operationId": "get_own_document_api_v1_documents__document_id__get",
         "parameters": [

@@ -72,6 +72,7 @@ async def create_api_key(
     expires_in_days: int | None,
     now: datetime,
     settings: Settings,
+    scopes: frozenset[Scope] = frozenset({Scope.UPLOAD}),
 ) -> IssuedApiKey:
     active = await db.scalar(
         select(func.count())
@@ -89,7 +90,7 @@ async def create_api_key(
         name=name,
         prefix=prefix,
         key_hash=token_hash(key),
-        scopes=[Scope.UPLOAD.value],
+        scopes=sorted(scope.value for scope in scopes),
         created_at=now,
         expires_at=now + timedelta(days=expires_in_days) if expires_in_days else None,
     )

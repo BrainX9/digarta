@@ -85,7 +85,8 @@
     "revokeConfirm": "„{{name}}“ widerrufen? Automationen mit diesem Schlüssel funktionieren sofort nicht mehr.",
     "revokeYes": "Jetzt widerrufen",
     "cancel": "Abbrechen",
-    "revokeError": "Der Schlüssel konnte nicht widerrufen werden. Bitte versuche es erneut."
+    "revokeError": "Der Schlüssel konnte nicht widerrufen werden. Bitte versuche es erneut.",
+    "allowDelete": "Darf eigene Dokumente löschen"
   },
   "documents": {
     "title": "Dokumente",
@@ -233,6 +234,18 @@
         "throttled_one": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minute erneut.",
         "throttled_other": "Zu viele Uploads und Wiederholungen. Bitte versuche es in {{count}} Minuten erneut.",
         "error": "Das Dokument konnte nicht erneut verarbeitet werden. Bitte versuche es später noch einmal."
+      }
+    },
+    "delete": {
+      "button": "Löschen",
+      "title": "Dokument in DIGARTA löschen?",
+      "hint": "Original, Text, Metadaten und Chat werden in DIGARTA endgültig gelöscht.",
+      "hintTransferred": "Original, Text, Metadaten und Chat werden in DIGARTA endgültig gelöscht. Das bereits übertragene Dokument in Paperless-ngx bleibt unverändert.",
+      "confirm": "Endgültig löschen",
+      "cancel": "Abbrechen",
+      "errors": {
+        "export_running": "Während einer Übertragung zu Paperless-ngx kann das Dokument nicht gelöscht werden.",
+        "error": "Das Dokument konnte nicht gelöscht werden."
       }
     }
   },
