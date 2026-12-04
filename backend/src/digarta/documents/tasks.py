@@ -34,7 +34,12 @@ from digarta.jobs.enqueue import defer_in_transaction
 from digarta.jobs.maintenance import session_factory
 from digarta.processing.models import DocumentText, TextSource
 from digarta.processing.runner import Extraction, ExtractionError, extract_text, limits_for
-from digarta.storage.files import OriginalModifiedError, store_derived, verify_original
+from digarta.storage.files import (
+    OriginalModifiedError,
+    delete_document_files,
+    store_derived,
+    verify_original,
+)
 from digarta.storage.layout import FileKind, StorageLayout
 
 log = structlog.get_logger(__name__)
@@ -112,7 +117,12 @@ async def _process(factory: Factory, document_id: uuid.UUID) -> None:
     await _verify(layout, document_id, kind, sha256)  # the original is still untouched
 
     async with factory() as db:
-        document = await db.get_one(Document, document_id)
+        document = await db.get(Document, document_id)
+        if document is None:
+            # Deleted while the text was extracted: remove derived files written meanwhile.
+            await delete_document_files(layout, document_id)
+            await log.ainfo("document deleted during processing", document_id=str(document_id))
+            return
         if document.state == DocumentState.OCR_PROCESSING:
             # Replace results of an interrupted earlier attempt, in the same transaction.
             await db.execute(delete(DocumentText).where(DocumentText.document_id == document_id))

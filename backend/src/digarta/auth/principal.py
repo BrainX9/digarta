@@ -19,6 +19,7 @@ class Scope(StrEnum):
     """What an API key may do. Sessions have every scope."""
 
     UPLOAD = "upload"
+    DELETE = "delete"  # delete own documents (0.2.0)
 
 
 ALL_SCOPES = frozenset(Scope)

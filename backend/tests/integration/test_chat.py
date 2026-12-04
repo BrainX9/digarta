@@ -476,6 +476,17 @@ async def test_runner_checks_again_and_survives_a_disconnect(
         await db.execute(update(AIProviderRecord).values(enabled=True))
         await db.commit()
 
+    # Deleted after the message was stored: the turn ends without a word.
+    turn = await start()
+    async with session_factory() as db:
+        await db.delete(await db.get_one(Document, uuid.UUID(document_id)))
+        await db.commit()
+    assert [e async for e in runner.run(turn)] == []
+    document_id, instance_id = await _ready(web, session_factory, engine)
+    async with session_factory() as db:
+        user_id = (await db.get_one(Document, uuid.UUID(document_id))).owner_id
+    principal = Principal(user_id=user_id, username="u", role=Role.USER, auth_method="session")
+
     # The browser goes away after the first piece: the lock is released, nothing is stored.
     fake.answers = [dict(ANSWER)]
     turn = await start()

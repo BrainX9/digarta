@@ -85,7 +85,8 @@
     "revokeConfirm": "Revoke \"{{name}}\"? Automations using this key stop working immediately.",
     "revokeYes": "Revoke now",
     "cancel": "Cancel",
-    "revokeError": "The key could not be revoked. Please try again."
+    "revokeError": "The key could not be revoked. Please try again.",
+    "allowDelete": "May delete own documents"
   },
   "documents": {
     "title": "Documents",
@@ -233,6 +234,18 @@
         "throttled_one": "Too many uploads and retries. Please try again in {{count}} minute.",
         "throttled_other": "Too many uploads and retries. Please try again in {{count}} minutes.",
         "error": "The document could not be retried. Please try again later."
+      }
+    },
+    "delete": {
+      "button": "Delete",
+      "title": "Delete the document in DIGARTA?",
+      "hint": "The original, text, metadata and chat are deleted permanently in DIGARTA.",
+      "hintTransferred": "The original, text, metadata and chat are deleted permanently in DIGARTA. The document already transferred to Paperless-ngx stays unchanged.",
+      "confirm": "Delete permanently",
+      "cancel": "Cancel",
+      "errors": {
+        "export_running": "The document cannot be deleted while it is being transferred to Paperless-ngx.",
+        "error": "The document could not be deleted."
       }
     }
   },

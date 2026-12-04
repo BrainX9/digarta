@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Delete documents (FR-56): a "Delete" button with confirmation in the document list and on the document page, and `DELETE /api/v1/documents/{id}`.
+  - The document and everything belonging to it are removed from DIGARTA; Paperless-ngx stays unchanged.
+  - Not possible while a transfer runs.
+  - API keys can get the new scope `delete` ("May delete own documents"). Migration `0019`.
+
 ## [0.1.2] - 2026-12-04
 
 Fixes from the first installation on a Synology DS723+. Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.1.2`, then `docker compose pull && docker compose up -d`. Check that `.env` contains `DIGARTA_OUTBOUND_ALLOWED_PRIVATE` at most once.

@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { api, type DocumentInfo } from "@/api/client";
 import { DOCUMENT_POLL_MS, IN_PROGRESS_STATES } from "@/api/queries";
 import { EmailAttachments } from "@/components/EmailAttachments";
 import { EDITABLE_STATES, MetadataEditor } from "@/components/MetadataEditor";
 import { PdfPreview } from "@/components/PdfPreview";
+import { DeleteButton } from "@/components/DeleteButton";
 import { RetryButton } from "@/components/RetryButton";
 import { StateBadge } from "@/components/StateBadge";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -51,6 +52,7 @@ export function DocumentPage() {
 }
 
 function DocumentView({ document }: { document: DocumentInfo }) {
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const processing = IN_PROGRESS_STATES.has(document.state) || document.state === "RECEIVED";
   // PDFs can always be previewed; e-mails only once their body PDF exists.
@@ -68,6 +70,12 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           <span>{formatBytes(document.size_bytes, i18n.language)}</span>
           <span>{t(`documents.list.sources.${document.source}`)}</span>
         </p>
+        <DeleteButton
+          document={document}
+          onDeleted={() => {
+            void navigate("/");
+          }}
+        />
         {document.state === "FAILED" && document.error_code && (
           <div className="mt-3 text-sm">
             <p role="alert" className="text-red-800">

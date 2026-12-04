@@ -34,6 +34,12 @@ class CreateApiKeyRequest(BaseModel):
     name: KeyName
     # null: the key does not expire.
     expires_in_days: Literal[30, 90, 365] | None = 365
+    scopes: list[Scope] = Field(
+        default=[Scope.UPLOAD],
+        min_length=1,
+        max_length=len(Scope),
+        description="upload (send documents) and/or delete (delete own documents)",
+    )
 
 
 class ApiKeyInfo(BaseModel):
@@ -99,6 +105,7 @@ async def create_key(
             expires_in_days=body.expires_in_days,
             now=now,
             settings=settings,
+            scopes=frozenset(body.scopes),
         )
     except api_keys.ApiKeyLimitError:
         raise HTTPException(status.HTTP_409_CONFLICT, "too many active API keys") from None

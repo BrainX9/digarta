@@ -93,13 +93,18 @@ describe("API keys page", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
     await user.type(await screen.findByLabelText("Name"), "  Mac ");
     await user.selectOptions(screen.getByLabelText("Expires"), "never");
+    await user.click(screen.getByLabelText("May delete own documents"));
     await user.click(screen.getByRole("button", { name: "Create key" }));
 
     const field = await screen.findByLabelText("New API key");
     expect(field).toHaveValue(CREATED.key);
     const post = requests.find((r) => r.method === "POST");
     expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
-    expect(await post?.json()).toEqual({ name: "Mac", expires_in_days: null });
+    expect(await post?.json()).toEqual({
+      name: "Mac",
+      expires_in_days: null,
+      scopes: ["upload", "delete"],
+    });
     expect(await screen.findByText("dgk_zyxwvuts7654_…")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("");
 

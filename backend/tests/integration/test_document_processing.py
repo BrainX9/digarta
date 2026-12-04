@@ -401,6 +401,27 @@ async def test_concurrent_change_during_processing_wins(
     assert (await _document(session_factory, document_id)).error_code == "processing_interrupted"
 
 
+async def test_document_deleted_during_processing(
+    web: TestClient, session_factory: Factory, monkeypatch: pytest.MonkeyPatch, data_dir: Path
+) -> None:
+    document_id = await _upload(web, session_factory)
+    calls = 0
+
+    async def meanwhile(*_: Any) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 2:  # after extraction: the user deletes the document
+            async with session_factory() as db:
+                await db.delete(await db.get_one(Document, document_id))
+                await db.commit()
+
+    monkeypatch.setattr(tasks, "verify_original", meanwhile)
+    await tasks.process_document.func(_context(session_factory), document_id=str(document_id))
+    async with session_factory() as db:
+        assert await db.get(Document, document_id) is None
+    assert not (data_dir / "derived" / document_id.hex[-2:] / str(document_id)).exists()
+
+
 async def _texts(engine: AsyncEngine, document_id: uuid.UUID) -> list[tuple[int, str, Any, str]]:
     async with engine.connect() as connection:
         rows = await connection.execute(

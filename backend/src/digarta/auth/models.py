@@ -47,7 +47,7 @@ class ApiKey(UUIDPrimaryKey, Base):
     __tablename__ = "api_keys"
     __table_args__ = (
         CheckConstraint(
-            "cardinality(scopes) >= 1 AND scopes <@ ARRAY['upload']::varchar[]",
+            "cardinality(scopes) >= 1 AND scopes <@ ARRAY['upload', 'delete']::varchar[]",
             name="scopes_valid",
         ),
         CheckConstraint("char_length(name) BETWEEN 1 AND 64", name="name_length"),
