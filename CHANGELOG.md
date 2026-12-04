@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+First public version, released as **DIGARTA 0.1.0 Beta** (pre-release). Installation and updates on a Synology NAS: `docs/operations/synology.md`; backup and restore: `docs/operations/backup.md`. There is nothing to upgrade from.
+
 ### Added
 
 - Security review (#41): OWASP ZAP baseline as `scripts/checks.sh zap` and CI job "ZAP baseline" (no High or Medium findings); the threat model in SECURITY.md covers AI providers, chat, retention and key handling.
