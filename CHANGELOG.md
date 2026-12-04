@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+Fixes the start on Synology DSM. Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.1.1`, then `docker compose pull && docker compose up -d` (`docs/operations/synology.md`).
+
 ### Fixed
 
 - `compose.yaml` no longer sets `cpus:` limits: Docker on Synology DSM refuses them ("NanoCPUs can not be set … CPU CFS scheduler"), so the stack did not start there. Memory and process limits stay.
