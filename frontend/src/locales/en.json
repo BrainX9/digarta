@@ -19,7 +19,8 @@
     "invalid": "Username or password is incorrect.",
     "throttled_one": "Too many failed attempts. Please try again in {{count}} minute.",
     "throttled_other": "Too many failed attempts. Please try again in {{count}} minutes.",
-    "error": "Sign-in is currently not possible. Please try again later."
+    "error": "Sign-in is currently not possible. Please try again later.",
+    "httpsRequired": "This page is opened over HTTP. DIGARTA needs HTTPS (for example through the Synology reverse proxy); otherwise you are signed out right after signing in."
   },
   "nav": {
     "documents": "Documents",

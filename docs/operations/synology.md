@@ -9,6 +9,7 @@ All paths are examples: the DIGARTA folder is `/volume1/docker/digarta`. Command
 - An **x86_64** Synology (the images are built for amd64 and arm64).
 - **Container Manager** installed (Package Center); it brings Docker and `docker compose`.
 - **SSH** enabled (Control Panel → Terminal & SNMP), for the setup only.
+- DSM's kernel supports neither CPU nor process-count limits for containers; `compose.yaml` therefore sets only memory limits.
 - A volume with ext4 or btrfs for the DIGARTA folder. Network shares (SMB/NFS) are not supported for `db/` and `data/`.
 - Memory: DIGARTA needs about 250 MB idle and well under 1 GB during OCR (see [resources.md](resources.md)). Paperless-ngx and AI models are separate.
 
@@ -115,7 +116,10 @@ Set up the three scheduled steps (stop, Hyper Backup, start) as described in [ba
 | `app` or `worker` restarts with "data directory /data is not writable" | `data/` must belong to 10001:10001 and be on a local volume |
 | `db` does not start | `db/` must belong to 999:999; `sudo docker compose logs db` |
 | Compose refuses to start because of the secret | `secrets/digarta.key` missing or not readable (`chmod 444`) |
-| Paperless-ngx or Ollama "target blocked" | Add its LAN address to `DIGARTA_OUTBOUND_ALLOWED_PRIVATE` and recreate with `sudo docker compose up -d` |
+| Paperless-ngx or Ollama "target blocked" | Add its host name or LAN address to `DIGARTA_OUTBOUND_ALLOWED_PRIVATE` (exactly one such line in `.env`), run `sudo docker compose up -d`, and check with `sudo docker compose exec app printenv DIGARTA_OUTBOUND_ALLOWED_PRIVATE` |
+| "data directory /data is not writable" with the named volume | `sudo docker run --rm --user 0 --entrypoint chown -v digarta_data:/data ghcr.io/brainx9/digarta:<version> -R 10001:10001 /data` |
+| Signed out right after signing in; every page "could not be loaded" | DIGARTA is opened over plain HTTP. Session cookies are `Secure`; use the HTTPS address of the reverse proxy |
+| `bind source path does not exist: …/secrets/digarta.key` | Create the key (installation step 3) |
 | Login works over HTTP but not through the proxy | Use HTTPS; check `DIGARTA_TRUSTED_PROXIES` |
 
 Logs: `sudo docker compose logs --tail 100 app worker`. Health: `sudo docker compose ps`.

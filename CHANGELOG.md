@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-04
+
+Fixes from the first installation on a Synology DS723+. Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.1.2`, then `docker compose pull && docker compose up -d`. Check that `.env` contains `DIGARTA_OUTBOUND_ALLOWED_PRIVATE` at most once.
+
+### Fixed
+
+- `compose.yaml` no longer sets `pids_limit` either (DSM has no PIDs cgroup and Docker warned on every start).
+- `.env.example` no longer contains an empty `DIGARTA_OUTBOUND_ALLOWED_PRIVATE=` line, which silently overrode a value added earlier in `.env`.
+- The login page warns when DIGARTA is opened over plain HTTP: secure session cookies are not stored there, so every request after signing in failed with 401.
+- The Synology guide covers the first-run problems (key file, data permissions, HTTPS, allowlist).
+
 ## [0.1.1] - 2026-12-04
 
 Fixes the start on Synology DSM. Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.1.1`, then `docker compose pull && docker compose up -d` (`docs/operations/synology.md`).
