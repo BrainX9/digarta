@@ -206,7 +206,8 @@ async def test_sync_and_list(
     await _run(session_factory, settings, paperless)
 
     listing = web.get("/api/v1/invoices").json()
-    assert len(listing["items"]) == 30  # all pages, although the server sends 25 per page
+    assert listing["total"] == 30  # all pages, although the server sends 25 per page
+    assert (len(listing["items"]), listing["page"], listing["page_size"]) == (25, 1, 25)
     assert listing["syncs"][0]["syncing"] is False
     assert listing["syncs"][0]["synced_at"] is not None
     first = listing["items"][0]
@@ -219,12 +220,12 @@ async def test_sync_and_list(
     assert "custom_field_query" not in params
     assert {r.url.host for r in paperless.requests} == {"172.18.0.5"}  # no next links followed
 
-    assert len(web.get("/api/v1/invoices?paid=open").json()["items"]) == 15
+    assert web.get("/api/v1/invoices?paid=open").json()["total"] == 15
     assert all(i["paid"] for i in web.get("/api/v1/invoices?paid=paid").json()["items"])
     assert web.get("/api/v1/invoices?correspondent=99").json()["items"] == []
-    assert len(web.get("/api/v1/invoices?document_type=2").json()["items"]) == 30
+    assert web.get("/api/v1/invoices?document_type=2").json()["total"] == 30
     assert web.get(f"/api/v1/invoices?instance={uuid.uuid4()}").json()["items"] == []
-    assert len(web.get(f"/api/v1/invoices?instance={instance_id}").json()["items"]) == 30
+    assert web.get(f"/api/v1/invoices?instance={instance_id}").json()["total"] == 30
 
 
 async def test_only_open_and_errors(
@@ -258,7 +259,13 @@ async def test_other_users_see_nothing(
     for role in (Role.USER, Role.ADMIN):
         with _client(settings, paperless) as other:
             await _signed_in(other, session_factory, role=role)
-            assert other.get("/api/v1/invoices").json() == {"items": [], "syncs": []}
+            seen = other.get("/api/v1/invoices").json()
+            assert (seen["items"], seen["syncs"], seen["total"], seen["open_totals"]) == (
+                [],
+                [],
+                0,
+                [],
+            )
     assert web.post("/api/v1/invoices/sync").status_code == 403  # CSRF
 
 
@@ -346,7 +353,7 @@ async def test_jobs(
         == 0
     )
     await tasks.sync_invoices.func(_context(session_factory), connection_id=str(connection_id))
-    assert len(web.get("/api/v1/invoices").json()["items"]) == 30
+    assert web.get("/api/v1/invoices").json()["total"] == 30
 
 
 async def test_unconfigured_removed_and_repeated(
@@ -390,4 +397,83 @@ async def test_unconfigured_removed_and_repeated(
         box=_box(settings),
         client=_outbound(settings, paperless),
     )
-    assert web.get(f"/api/v1/invoices?instance={instance_id}").json() == {"items": [], "syncs": []}
+    gone = web.get(f"/api/v1/invoices?instance={instance_id}").json()
+    assert (gone["items"], gone["syncs"], gone["total"]) == ([], [], 0)
+
+
+def _fields(paid: bool, amount: str | None, due: str | None) -> list[dict[str, Any]]:
+    return [
+        {"field": 7, "value": paid},
+        {"field": 9, "value": amount},
+        {"field": 11, "value": due},
+    ]
+
+
+async def test_pages_sums_and_due_dates(
+    web: TestClient, settings: Settings, paperless: Paperless, session_factory: Factory
+) -> None:
+    await _setup(web, settings, paperless, session_factory)
+    async with session_factory() as db:
+        await db.execute(update(InvoiceSettings).values(due_on_field_id=11))
+        connection = await db.scalar(select(PaperlessConnection))
+        assert connection is not None
+        db.add(
+            PaperlessMetadata(
+                connection_id=connection.id,
+                kind="custom_field",
+                paperless_id=9,
+                name="Betrag",
+                details={"data_type": "monetary", "default_currency": "CHF"},
+            )
+        )
+        await db.commit()
+    paperless.documents = [
+        _doc(1, custom_fields=_fields(False, "EUR10.10", "2026-12-03")),  # overdue
+        _doc(2, custom_fields=_fields(False, "EUR0.20", "2026-12-05")),  # due today
+        _doc(3, custom_fields=_fields(False, "-5.00", "2026-12-20")),  # credit, default CHF
+        _doc(4, custom_fields=_fields(False, None, None)),  # no amount, no due date
+        _doc(5, custom_fields=_fields(True, "EUR99.00", "2026-11-01")),  # paid: never overdue
+        _doc(6, custom_fields=_fields(False, "USD7.00", "2026-12-31-x")),  # invalid due date
+        *(_doc(i, custom_fields=_fields(False, "EUR1.00", None)) for i in range(7, 61)),
+    ]
+    await _run(session_factory, settings, paperless)
+    base = "/api/v1/invoices?today=2026-12-05"
+
+    first = web.get(base).json()
+    assert (first["total"], len(first["items"])) == (60, 25)
+    assert first["open_totals"] == [
+        {"currency": "CHF", "amount": "-5.00", "count": 1},
+        {"currency": "EUR", "amount": "64.30", "count": 56},
+        {"currency": "USD", "amount": "7.00", "count": 1},
+    ]
+    assert first["open_without_amount"] == 1
+    assert [c["name"] for c in first["correspondents"]] == ["Musterbank AG"]
+    seen = [i["paperless_id"] for i in first["items"]]
+    for page in (2, 3):
+        seen += [i["paperless_id"] for i in web.get(f"{base}&page={page}").json()["items"]]
+    assert sorted(seen) == list(range(1, 61))  # nothing twice, nothing missing
+    beyond = web.get(f"{base}&page=99&page_size=50").json()
+    assert (beyond["page"], len(beyond["items"])) == (2, 10)
+    assert len(web.get(f"{base}&page_size=100").json()["items"]) == 60
+    for bad in ("page_size=30", "page=0", "page=x", "sort=title", "due=soon", "today=05.12.2026"):
+        assert web.get(f"{base}&{bad}").status_code == 422
+
+    by_due = web.get(f"{base}&sort=due&page_size=100").json()["items"]
+    assert [i["paperless_id"] for i in by_due[:4]] == [5, 1, 2, 3]
+    states = {i["paperless_id"]: (i["due_on"], i["due_state"]) for i in by_due}
+    assert states[1] == ("2026-12-03", "overdue")
+    assert states[2] == ("2026-12-05", "today")
+    assert states[3] == ("2026-12-20", "upcoming")
+    assert states[4] == (None, "none")
+    assert states[5] == ("2026-11-01", "paid")
+    assert states[6] == (None, "none")
+    assert web.get(f"{base}&due=overdue").json()["total"] == 1
+    assert web.get(f"{base}&due=today").json()["total"] == 1
+    assert web.get(f"{base}&due=upcoming").json()["total"] == 1
+    none = web.get(f"{base}&due=none").json()
+    assert none["total"] == 56
+    assert none["open_without_amount"] == 1
+    paid = web.get(f"{base}&paid=paid").json()
+    assert (paid["total"], paid["open_totals"]) == (1, [])
+    later = web.get("/api/v1/invoices?today=2026-12-21&due=overdue").json()
+    assert later["total"] == 3

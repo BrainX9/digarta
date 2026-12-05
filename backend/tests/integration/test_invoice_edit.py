@@ -123,7 +123,14 @@ async def test_load_and_save(
     instance_id = await _ready(web, settings, paperless, session_factory)
     detail = web.get(_url(instance_id)).json()
     assert (detail["title"], detail["correspondent"]) == ("Rechnung 1", 1)
-    assert detail["invoice_fields"] == {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10}
+    assert detail["single_instance"] is True
+    assert detail["invoice_fields"] == {
+        "paid": 7,
+        "payment_method": 8,
+        "amount": 9,
+        "paid_on": 10,
+        "due_on": None,
+    }
     assert {d["id"]: d["data_type"] for d in detail["field_definitions"]}[9] == "monetary"
     method = next(d for d in detail["field_definitions"] if d["id"] == 8)
     assert method["options"] == [{"id": "o1", "label": "Bar"}]

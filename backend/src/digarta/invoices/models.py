@@ -24,6 +24,7 @@ class InvoiceSettings(Base):
     payment_method_field_id: Mapped[int | None]
     amount_field_id: Mapped[int | None]
     paid_on_field_id: Mapped[int | None]
+    due_on_field_id: Mapped[int | None]
     updated_at: Mapped[datetime | None]
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

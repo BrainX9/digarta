@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Invoices: **due date**. Admins map or create a date field "Zahlungsziel" under Administration → Invoices. The list shows it with a status text (overdue, due today), can sort by it and filter by due state. A paid invoice is never overdue.
+- Invoices: **sum of the open invoices** above the list. It covers all filtered invoices, not only the page, with one line per currency (no conversion) and the number of open invoices without an amount. Credits are subtracted.
+- Invoices: **pages** with 25, 50 or 100 entries (remembered in the browser), page number and total.
+
+### Changed
+
+- Invoices: the instance column and filter (and the instance name on the edit page) only appear when you have more than one Paperless-ngx instance with invoices.
+- The invoice list API returns one page with `total`, `page`, `page_size`, `open_totals`, `open_without_amount` and the filter choices. It accepts `due`, `sort`, `page`, `page_size` and `today`.
+- Migration 0022 adds the due date field mapping (empty by default; nothing to do on upgrade).
+
 ## [0.2.1] - 2026-12-05
 
 Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.2.1`, then `docker compose pull && docker compose up -d`.

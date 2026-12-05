@@ -138,7 +138,7 @@ def _path(instance_id: str) -> str:
     return f"{ADMIN}/{instance_id}/invoice-settings"
 
 
-FIELDS = {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10}
+FIELDS = {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10, "due_on": 10}
 
 
 async def test_configure(admin: TestClient, session_factory: Factory) -> None:

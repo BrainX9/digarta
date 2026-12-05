@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "./client";
 import type { components } from "./schema";
@@ -6,12 +6,13 @@ import type { components } from "./schema";
 export type InvoiceSettingsInfo = components["schemas"]["InvoiceSettingsInfo"];
 export type InvoiceFields = components["schemas"]["InvoiceFields"];
 export type FieldRole = keyof InvoiceFields;
-export const FIELD_ROLES: FieldRole[] = ["paid", "payment_method", "amount", "paid_on"];
+export const FIELD_ROLES: FieldRole[] = ["paid", "payment_method", "amount", "paid_on", "due_on"];
 export const FIELD_TYPES: Record<FieldRole, string> = {
   paid: "boolean",
   payment_method: "select",
   amount: "monetary",
   paid_on: "date",
+  due_on: "date",
 };
 
 export const invoiceSettingsQueryKey = (instanceId: string) =>
@@ -72,23 +73,48 @@ export async function createInvoiceField(
 
 export type InvoiceList = components["schemas"]["InvoiceList"];
 export type InvoiceItem = components["schemas"]["InvoiceItem"];
+export type DueFilter = "all" | "overdue" | "today" | "upcoming" | "none";
+export const DUE_FILTERS: DueFilter[] = ["all", "overdue", "today", "upcoming", "none"];
+export const PAGE_SIZES = [25, 50, 100] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
 export type InvoiceFilter = {
   paid: "all" | "open" | "paid";
+  due?: DueFilter | undefined;
   correspondent?: number | undefined;
   document_type?: number | undefined;
   instance?: string | undefined;
 };
+export type InvoiceQuery = InvoiceFilter & {
+  sort: "created" | "due";
+  page: number;
+  page_size: PageSize;
+};
+
+/** The user's calendar day (YYYY-MM-DD in local time) for the due states. */
+export function localToday(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 export const invoicesQueryKey = ["invoices"] as const;
 
-export function useInvoices(filter: InvoiceFilter) {
+export function useInvoices(filter: InvoiceQuery) {
+  const today = localToday();
   return useQuery({
-    queryKey: [...invoicesQueryKey, filter],
+    queryKey: [...invoicesQueryKey, filter, today],
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<InvoiceList> => {
-      const query: Record<string, string | number> = { paid: filter.paid };
-      if (filter.correspondent !== undefined) query.correspondent = filter.correspondent;
-      if (filter.document_type !== undefined) query.document_type = filter.document_type;
-      if (filter.instance !== undefined) query.instance = filter.instance;
+      const query = {
+        paid: filter.paid,
+        due: filter.due ?? "all",
+        sort: filter.sort,
+        page: filter.page,
+        page_size: filter.page_size,
+        today,
+        ...(filter.correspondent !== undefined && { correspondent: filter.correspondent }),
+        ...(filter.document_type !== undefined && { document_type: filter.document_type }),
+        ...(filter.instance !== undefined && { instance: filter.instance }),
+      };
       const { data, response } = await api.GET("/api/v1/invoices", { params: { query } });
       if (!data) throw new Error(`unexpected status ${String(response.status)}`);
       return data;

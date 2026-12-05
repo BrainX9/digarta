@@ -39,6 +39,7 @@ const DETAIL: InvoiceDetail = {
     { id: 11, name: "Notiz", data_type: "string", options: [] },
     { id: 12, name: "Anzahl", data_type: "integer", options: [] },
   ],
+  single_instance: false,
   correspondents: [
     { id: 1, name: "Musterbank AG" },
     { id: 5, name: "Stadtwerke" },

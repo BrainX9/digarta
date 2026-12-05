@@ -558,7 +558,8 @@
       "paid": "Paid",
       "payment_method": "Payment method",
       "amount": "Amount",
-      "paid_on": "Paid on"
+      "paid_on": "Paid on",
+      "due_on": "Due date"
     },
     "settings": {
       "title": "Configure invoices",
@@ -583,7 +584,7 @@
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
       },
-      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount and Paid on. The choices use your own connection to the instance.",
+      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount, Paid on and Due date. The choices use your own connection to the instance.",
       "noInstances": "Add an instance under “Paperless-ngx instances” first."
     },
     "sync": "Sync with Paperless",
@@ -604,7 +605,13 @@
       "paidOnly": "Paid",
       "correspondent": "Correspondent",
       "document_type": "Document type",
-      "instance": "Instance"
+      "instance": "Instance",
+      "due": "Due",
+      "dueAll": "All",
+      "overdue": "Overdue",
+      "today": "Due today",
+      "upcoming": "Not yet due",
+      "none": "No due date"
     },
     "columns": {
       "title": "Title",
@@ -614,7 +621,8 @@
       "amount": "Amount",
       "status": "Status",
       "method": "Payment method",
-      "instance": "Instance"
+      "instance": "Instance",
+      "due": "Due on"
     },
     "errors": {
       "token_rejected": "Paperless-ngx rejected your token.",
@@ -647,6 +655,28 @@
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
       }
+    },
+    "due": {
+      "overdue": "Overdue",
+      "today": "Due today"
+    },
+    "sort": {
+      "byDue": "Sort by due date",
+      "byCreated": "Sort by date (newest first)"
+    },
+    "totals": {
+      "label": "Open:",
+      "count": "{{count}} invoices",
+      "withoutAmount_one": "{{count}} open invoice without an amount",
+      "withoutAmount_other": "{{count}} open invoices without an amount",
+      "none": "No open amounts."
+    },
+    "pages": {
+      "summary": "Page {{page}} of {{pages}} · {{total}} invoices",
+      "previous": "Previous",
+      "next": "Next",
+      "size": "Per page",
+      "label": "Pages"
     }
   },
   "admin": {

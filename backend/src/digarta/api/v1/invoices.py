@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from digarta.api.v1.paperless import get_outbound_client, get_secret_box
@@ -39,6 +39,7 @@ class InvoiceFields(BaseModel):
     payment_method: int | None = None
     amount: int | None = None
     paid_on: int | None = None
+    due_on: int | None = None
 
 
 class InvoiceSettingsInfo(BaseModel):
@@ -169,6 +170,16 @@ class InvoiceItem(BaseModel):
     amount: str | None = Field(description="Paperless-ngx monetary value, e.g. EUR12.50")
     payment_method: str | None
     paid_on: str | None
+    due_on: dt.date | None = None
+    due_state: listing.DueState = Field(
+        default=listing.DueState.NONE, description="none, upcoming, today, overdue or paid"
+    )
+
+
+class OpenTotal(BaseModel):
+    currency: str
+    amount: str = Field(description="Exact decimal sum, e.g. 1234.50 (never a float)")
+    count: int
 
 
 class InvoiceSyncInfo(BaseModel):
@@ -181,7 +192,16 @@ class InvoiceSyncInfo(BaseModel):
 
 
 class InvoiceList(BaseModel):
-    items: list[InvoiceItem]
+    items: list[InvoiceItem] = Field(description="Only the requested page")
+    total: int = Field(description="Invoices matching the filters, over all pages")
+    page: int = Field(description="The page returned (the last one if the request was beyond)")
+    page_size: int
+    open_totals: list[OpenTotal] = Field(
+        description="Sum of the open invoices among the filtered ones, one entry per currency"
+    )
+    open_without_amount: int = Field(description="Open filtered invoices without an amount")
+    correspondents: list[NamedRef] = Field(description="Filter choices over all own invoices")
+    document_types: list[NamedRef] = Field(description="Filter choices over all own invoices")
     syncs: list[InvoiceSyncInfo] = Field(
         description="One entry per own connection whose instance has invoice types configured"
     )
@@ -211,15 +231,31 @@ async def list_invoices(
     document_type: int | None = None,
     instance: uuid.UUID | None = None,
     paid: listing.PaidFilter = listing.PaidFilter.ALL,
+    due: listing.DueFilter = listing.DueFilter.ALL,
+    sort: listing.SortOrder = listing.SortOrder.CREATED,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    page_size: Annotated[int, Query(description="25, 50 or 100")] = 25,
+    today: Annotated[
+        dt.date | None, Query(description="The user's calendar day (for due states); default UTC")
+    ] = None,
 ) -> InvoiceList:
-    """Invoices from the user's own connections (cached; see POST /sync)."""
-    rows = await listing.list_invoices(
+    """One page of the invoices from the user's own connections (cached; see POST /sync)."""
+    if page_size not in listing.PAGE_SIZES:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "page_size must be 25, 50 or 100"
+        )
+    result = await listing.list_invoices(
         db,
         principal.user_id,
         correspondent_id=correspondent,
         document_type_id=document_type,
         instance_id=instance,
         paid=paid,
+        due=due,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+        today=today,
     )
     items = [
         InvoiceItem(
@@ -239,11 +275,24 @@ async def list_invoices(
             amount=r.amount,
             payment_method=r.payment_method,
             paid_on=r.paid_on,
+            due_on=r.due_on,
+            due_state=r.due_state,
         )
-        for r in rows
+        for r in result.items
     ]
     return InvoiceList(
-        items=items, syncs=_syncs(list(await listing.sync_states(db, principal.user_id)))
+        items=items,
+        total=result.total,
+        page=result.page,
+        page_size=result.page_size,
+        open_totals=[
+            OpenTotal(currency=t.currency, amount=f"{t.amount:.2f}", count=t.count)
+            for t in result.open_totals
+        ],
+        open_without_amount=result.open_without_amount,
+        correspondents=[NamedRef(id=n.id, name=n.name) for n in result.correspondents],
+        document_types=[NamedRef(id=n.id, name=n.name) for n in result.document_types],
+        syncs=_syncs(list(await listing.sync_states(db, principal.user_id))),
     )
 
 
@@ -285,9 +334,12 @@ class InvoiceDetailInfo(BaseModel):
     invoice_fields: InvoiceFields
     field_definitions: list[FieldDefinition]
     correspondents: list[NamedRef]
+    single_instance: bool = Field(
+        default=False, description="The user has only one instance with invoices (hide its name)"
+    )
 
     @classmethod
-    def of(cls, d: editing.InvoiceDetail) -> InvoiceDetailInfo:
+    def of(cls, d: editing.InvoiceDetail, *, single_instance: bool = False) -> InvoiceDetailInfo:
         def options(details: dict[str, object]) -> list[SelectOptionRef]:
             raw = details.get("select_options")
             if not isinstance(raw, list):
@@ -321,7 +373,15 @@ class InvoiceDetailInfo(BaseModel):
                 for m in d.definitions
             ],
             correspondents=[NamedRef(id=m.paperless_id, name=m.name) for m in d.correspondents],
+            single_instance=single_instance,
         )
+
+
+async def _detail_info(
+    db: DbSession, principal: CurrentPrincipal, detail: editing.InvoiceDetail
+) -> InvoiceDetailInfo:
+    count = len(await invoice_sync.configured_connections(db, principal.user_id))
+    return InvoiceDetailInfo.of(detail, single_instance=count <= 1)
 
 
 class SaveInvoice(BaseModel):
@@ -370,7 +430,7 @@ async def get_invoice(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "invoice not found") from None
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
-    return InvoiceDetailInfo.of(detail)
+    return await _detail_info(db, principal, detail)
 
 
 @router.put(
@@ -404,4 +464,4 @@ async def save_invoice(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "invoice not found") from None
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
-    return InvoiceDetailInfo.of(detail)
+    return await _detail_info(db, principal, detail)
