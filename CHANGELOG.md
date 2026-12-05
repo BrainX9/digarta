@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+First release after the beta. The image now also gets the tag `latest`.
+
+Update: back up as usual, replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.3.0`, then `docker compose pull && docker compose up -d`. Migration 0022 runs automatically. To use the due date, map or create the field under Administration → Invoices.
+
 ### Added
 
 - Invoices: **due date**. Admins map or create a date field "Zahlungsziel" under Administration → Invoices. The list shows it with a status text (overdue, due today), can sort by it and filter by due state. A paid invoice is never overdue.
