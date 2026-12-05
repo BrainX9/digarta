@@ -64,3 +64,32 @@ class InvoiceSync(Base):
     synced_at: Mapped[datetime | None]
     error_code: Mapped[str | None] = mapped_column(String(64))
     truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class InvoiceBulkOperation(Base):
+    """A confirmed bulk status change (0.4.0): the frozen list lives in ``InvoiceBulkItem``."""
+
+    __tablename__ = "invoice_bulk_operations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(16))  # paid | open
+    created_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+
+
+class InvoiceBulkItem(Base):
+    """One invoice of an operation; ``outcome`` is pending, updated, unchanged or failed."""
+
+    __tablename__ = "invoice_bulk_items"
+
+    operation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("invoice_bulk_operations.id", ondelete="CASCADE"), primary_key=True
+    )
+    instance_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    paperless_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(String(255), default="")
+    outcome: Mapped[str] = mapped_column(String(16), default="pending")
+    error_code: Mapped[str | None] = mapped_column(String(64))

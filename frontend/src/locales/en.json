@@ -678,6 +678,50 @@
       "next": "Next",
       "size": "Per page",
       "label": "Pages"
+    },
+    "bulk": {
+      "label": "Selection",
+      "selectPage": "Select this page",
+      "selectOne": "Select {{title}}",
+      "selected_one": "{{count}} invoice selected",
+      "selected_other": "{{count}} invoices selected",
+      "allSelected_one": "All filtered invoices selected ({{count}})",
+      "allSelected_other": "All filtered invoices selected ({{count}})",
+      "selectAll": "Select all {{count}} filtered invoices",
+      "clear": "Clear selection",
+      "mark": {
+        "paid": "Mark as paid",
+        "open": "Mark as open"
+      },
+      "confirm": {
+        "paid_one": "Mark the selected invoice as paid?",
+        "paid_other": "Mark the {{count}} selected invoices as paid?",
+        "open_one": "Mark the selected invoice as open?",
+        "open_other": "Mark the {{count}} selected invoices as open?",
+        "sync": "The changes are written to the Paperless-ngx instances concerned. Only \"Paid\" changes; \"Paid on\" and all other fields stay as they are."
+      },
+      "scopeAll": "Scope: all invoices matching the current filters (without the deselected ones).",
+      "scopeItems": "Scope: the invoices you ticked (also on other pages).",
+      "cancel": "Cancel",
+      "progress": "Updating in Paperless-ngx… {{done}} of {{total}}",
+      "done": "Done.",
+      "partial": "Not everything worked.",
+      "summary": "Updated: {{updated}} · already in that state: {{unchanged}} · failed: {{failed}}",
+      "retry": "Retry the failed ones",
+      "errors": {
+        "error": "That did not work.",
+        "selection_changed": "The selection changed meanwhile: it now has {{count}} invoices. Check it and confirm again.",
+        "operation_running": "A bulk change is still running; wait until it has finished.",
+        "empty": "None of the selected invoices is available any more.",
+        "too_many": "Too many invoices at once (at most 1,000). Narrow the filters.",
+        "nothing_to_retry": "Nothing to retry.",
+        "not_finished": "The change is still running.",
+        "not_available": "No longer among your invoices (deleted, or no access).",
+        "field_missing": "No \"Paid\" field is configured for this instance.",
+        "not_found": "The document no longer exists in Paperless-ngx.",
+        "rejected": "Paperless-ngx refused the change.",
+        "invalid_response": "Paperless-ngx gave an unexpected answer; check the invoice there."
+      }
     }
   },
   "admin": {

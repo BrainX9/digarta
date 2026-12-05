@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Invoices: **mark several invoices as paid or open at once.**
+  - Tick invoices (the choice stays when you change pages), the whole page, or "all N filtered invoices"; single ones can be deselected again.
+  - After you confirm, DIGARTA changes only the field "Paid" in Paperless-ngx. "Paid on" and all other fields stay as they are.
+  - The result shows how many were updated, already had that status or failed (with the reason), and failed ones can be retried.
+  - At most 1,000 invoices per run.
+  - Migration 0023 adds the tables for these runs.
+
 ## [0.3.0] - 2026-12-05
 
 First release after the beta. The image now also gets the tag `latest`.

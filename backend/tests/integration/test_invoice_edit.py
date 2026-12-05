@@ -51,7 +51,8 @@ class EditablePaperless(Paperless):
                 return httpx2.Response(self.patch_status)
             body = json.loads(request.content)
             doc["custom_fields"] = body["custom_fields"]
-            doc["correspondent"] = body["correspondent"]
+            if "correspondent" in body:
+                doc["correspondent"] = body["correspondent"]
             self.modified = "2026-12-04T09:30:00.000001Z"
         doc["modified"] = self.modified
         return httpx2.Response(200, content=json.dumps(doc))

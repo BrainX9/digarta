@@ -678,6 +678,50 @@
       "next": "Weiter",
       "size": "Pro Seite",
       "label": "Seiten"
+    },
+    "bulk": {
+      "label": "Auswahl",
+      "selectPage": "Diese Seite auswählen",
+      "selectOne": "{{title}} auswählen",
+      "selected_one": "{{count}} Rechnung ausgewählt",
+      "selected_other": "{{count}} Rechnungen ausgewählt",
+      "allSelected_one": "Alle gefilterten Rechnungen ausgewählt ({{count}})",
+      "allSelected_other": "Alle gefilterten Rechnungen ausgewählt ({{count}})",
+      "selectAll": "Alle {{count}} gefilterten Rechnungen auswählen",
+      "clear": "Auswahl aufheben",
+      "mark": {
+        "paid": "Als bezahlt markieren",
+        "open": "Als offen markieren"
+      },
+      "confirm": {
+        "paid_one": "Die ausgewählte Rechnung als bezahlt markieren?",
+        "paid_other": "Die {{count}} ausgewählten Rechnungen als bezahlt markieren?",
+        "open_one": "Die ausgewählte Rechnung als offen markieren?",
+        "open_other": "Die {{count}} ausgewählten Rechnungen als offen markieren?",
+        "sync": "Die Änderungen werden in die zugehörigen Paperless-ngx-Instanzen geschrieben. Nur „Bezahlt“ ändert sich; „Bezahlt am“ und alle anderen Felder bleiben unverändert."
+      },
+      "scopeAll": "Umfang: alle Rechnungen, die den aktuellen Filtern entsprechen (ohne die abgewählten).",
+      "scopeItems": "Umfang: die angehakten Rechnungen (auch auf anderen Seiten).",
+      "cancel": "Abbrechen",
+      "progress": "Wird in Paperless-ngx geändert … {{done}} von {{total}}",
+      "done": "Fertig.",
+      "partial": "Nicht alles hat geklappt.",
+      "summary": "Geändert: {{updated}} · hatten den Status schon: {{unchanged}} · fehlgeschlagen: {{failed}}",
+      "retry": "Fehlgeschlagene erneut versuchen",
+      "errors": {
+        "error": "Das hat nicht geklappt.",
+        "selection_changed": "Die Auswahl hat sich inzwischen geändert: Sie umfasst jetzt {{count}} Rechnungen. Bitte prüfen und erneut bestätigen.",
+        "operation_running": "Es läuft noch eine Massenänderung; warte, bis sie fertig ist.",
+        "empty": "Keine der ausgewählten Rechnungen ist mehr verfügbar.",
+        "too_many": "Zu viele Rechnungen auf einmal (höchstens 1.000). Bitte die Filter einschränken.",
+        "nothing_to_retry": "Nichts zu wiederholen.",
+        "not_finished": "Die Änderung läuft noch.",
+        "not_available": "Nicht mehr unter deinen Rechnungen (gelöscht oder kein Zugriff).",
+        "field_missing": "Für diese Instanz ist kein Feld „Bezahlt“ eingerichtet.",
+        "not_found": "Das Dokument gibt es in Paperless-ngx nicht mehr.",
+        "rejected": "Paperless-ngx hat die Änderung abgelehnt.",
+        "invalid_response": "Paperless-ngx hat unerwartet geantwortet; bitte die Rechnung dort prüfen."
+      }
     }
   },
   "admin": {
