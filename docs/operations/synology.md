@@ -120,7 +120,8 @@ Set up the three scheduled steps (stop, Hyper Backup, start) as described in [ba
 | "data directory /data is not writable" with the named volume | `sudo docker run --rm --user 0 --entrypoint chown -v digarta_data:/data ghcr.io/brainx9/digarta:<version> -R 10001:10001 /data` |
 | Signed out right after signing in; every page "could not be loaded" | DIGARTA is opened over plain HTTP. Session cookies are `Secure`; use the HTTPS address of the reverse proxy |
 | `bind source path does not exist: …/secrets/digarta.key` | Create the key (installation step 3) |
-| Only 25 correspondents, types or tags; "page parameters do not arrive" | A proxy in front of Paperless-ngx drops the query string. Check with `curl "https://<paperless>/api/correspondents/?page=1&page_size=100"` (count vs. number of results) and fix the proxy rule, or connect DIGARTA to Paperless-ngx directly (LAN address and port, allowed in `DIGARTA_OUTBOUND_ALLOWED_PRIVATE`) |
+| Only 25 (or fewer) correspondents, types or tags | Paperless-ngx shows each user only the objects they own or may view. Connect with the token of the user who sees everything, or grant the token's user view permissions in Paperless-ngx, then press "Refresh". Check with `curl -H "Authorization: Token …" "https://<paperless>/api/correspondents/?page_size=100"`: `count` is what this token can see |
+| Error "page parameters do not arrive" | A proxy in front of Paperless-ngx drops the query string: fix the proxy rule, or connect DIGARTA to Paperless-ngx directly (LAN address and port, allowed in `DIGARTA_OUTBOUND_ALLOWED_PRIVATE`) |
 | Login works over HTTP but not through the proxy | Use HTTPS; check `DIGARTA_TRUSTED_PROXIES` |
 
 Logs: `sudo docker compose logs --tail 100 app worker`. Health: `sudo docker compose ps`.
