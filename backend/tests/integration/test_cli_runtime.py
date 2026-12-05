@@ -1,12 +1,14 @@
-"""`digarta serve` migrations and `digarta healthcheck worker` against PostgreSQL."""
+"""`digarta serve` migrations and the worker heartbeat against PostgreSQL."""
 
+import os
+import time
 from pathlib import Path
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from digarta import cli
+from digarta.jobs import worker
 
 pytestmark = pytest.mark.integration
 
@@ -19,16 +21,21 @@ def test_migrate_is_idempotent(database_url: str, monkeypatch: pytest.MonkeyPatc
     cli._migrate()
 
 
-async def test_healthcheck_worker_needs_recent_heartbeat(
-    database_url: str, engine: AsyncEngine
+async def test_worker_heartbeat_file(
+    engine: AsyncEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with engine.begin() as connection:
-        await connection.execute(
-            text("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '1 hour'")
-        )
-    assert not cli._check_worker()
-    async with engine.begin() as connection:
-        await connection.execute(text("INSERT INTO procrastinate_workers DEFAULT VALUES"))
+    beat = tmp_path / "beat"
+    assert await worker.beat(engine, beat)
+    assert beat.read_text().isdigit()
+    broken = create_async_engine("postgresql+psycopg://x:y@127.0.0.1:1/none")
+    assert not await worker.beat(broken, tmp_path / "missing")
+    assert not (tmp_path / "missing").exists()
+    await broken.dispose()
+
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    assert not cli._check_worker()  # no file yet
+    (tmp_path / "digarta-worker-heartbeat").write_text("1")
     assert cli._check_worker()
-    async with engine.begin() as connection:
-        await connection.execute(text("DELETE FROM procrastinate_workers"))
+    old = time.time() - 600
+    os.utime(tmp_path / "digarta-worker-heartbeat", (old, old))
+    assert not cli._check_worker()
