@@ -73,8 +73,9 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "digarta", "healthcheck", "app"]
-      interval: 30s
+      # Plain Python without site packages or DIGARTA imports: the cheapest HTTP check (0.4.0).
+      test: ["CMD", "python", "-I", "-S", "-c", "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status != 200)"]
+      interval: 60s
       timeout: 5s
       start_period: 30s
       retries: 3
@@ -95,8 +96,10 @@ services:
       app:
         condition: service_healthy # app applies the migrations first
     healthcheck:
-      test: ["CMD", "digarta", "healthcheck", "worker"]
-      interval: 30s
+      # No Python, no database connection: the worker refreshes this file every 15 s while the
+      # database answers; older than 90 s means unhealthy (0.4.0).
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/digarta-worker-heartbeat) )) -lt 90"]
+      interval: 60s
       timeout: 5s
       start_period: 30s
       retries: 3

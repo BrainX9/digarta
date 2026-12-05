@@ -2,6 +2,27 @@
 
 Target: all three containers together ≤ 500 MB RAM when idle and ≤ 1.5 GB during OCR; no idle polling that keeps the CPU awake.
 
+## 2026-12-05: lighter health checks (0.4.0)
+
+Before, every health check started `digarta healthcheck` (a Python process). The worker check also opened a new database connection, password check included. These were the idle CPU peaks below (app up to 15.7 %, worker up to 22.6 %).
+
+Now:
+- the checks run every **60 s** instead of 30 s;
+- the **app** check is plain Python without site packages or DIGARTA imports;
+- the **worker** check is a shell test of a heartbeat file, with no Python and no new database connection. The worker refreshes the file every 15 s on a pooled connection while the database answers.
+
+Measured with `scripts/checks.sh measure` on the arm64 development VM (local build, production limits; idle: 60 s, a sample every 2 s):
+
+| Container | CPU avg (before → now) | CPU peak (before → now) | RAM |
+|---|---|---|---|
+| `db` | 0.3 → 0.3 % | 3.7 → 3.2 % | 50 MiB |
+| `app` | 1.2 → **0.1 %** | 15.7 → **0.3 %** | 102 MiB |
+| `worker` | 1.9 → **0.3 %** | 22.6 → **0.9 %** | 83 MiB |
+
+The "before" values come from the x86_64 runner below (another machine), so they are only roughly comparable. Sampling every 2 s can miss a short peak, and a 60-second window contains at most one check per container. OCR is unchanged: one core, 267 MiB peak.
+
+A side effect: the worker starts up to a minute after the app, because it waits for the first successful app check.
+
 ## 2026-12-03: x86_64 measurement (#38)
 
 Environment: GitHub-hosted runner `ubuntu-24.04`, x86_64, 4 vCPU, 16 GB RAM. The image was built from this repository and run with `compose.yaml` (`db`, `app`, `worker` with their production limits). The run used `scripts/checks.sh measure` → `scripts/measure-resources.sh`, started from the workflow "Resource measurement".
