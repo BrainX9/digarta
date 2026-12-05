@@ -3,7 +3,7 @@
 import datetime as dt
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -16,11 +16,14 @@ from digarta.documents.metadata import CustomFieldValue
 from digarta.invoices import bulk, editing, listing
 from digarta.invoices import settings as invoice_settings
 from digarta.invoices import sync as invoice_sync
+from digarta.invoices import view as invoice_view
 from digarta.invoices.settings import FieldRole, InvoiceSettingsError, SettingsView, field_id
 from digarta.outbound.client import OutboundClient
 
 admin_router = APIRouter(prefix="/api/v1/admin/paperless-instances", tags=["admin"])
 router = APIRouter(prefix="/api/v1/invoices", tags=["invoices"])
+# Registered before ``router``: "/view" must not be taken for an instance ID.
+view_router = APIRouter(prefix="/api/v1/invoices", tags=["invoices"])
 
 
 class NamedOption(BaseModel):
@@ -653,3 +656,64 @@ async def retry_bulk_operation(
     except bulk.BulkError as exc:
         raise _bulk_error(exc) from None
     return BulkOperationInfo.of(await bulk.view(db, principal.user_id, new_id))
+
+
+# --- Personal list columns (0.4.0) -----------------------------------------------------------
+
+InvoiceColumn = Literal[
+    "title",
+    "correspondent",
+    "type",
+    "date",
+    "amount",
+    "due",
+    "status",
+    "method",
+    "paid_on",
+    "instance",
+]
+
+
+class InvoiceViewInfo(BaseModel):
+    columns: list[InvoiceColumn] = Field(description="The user's columns, in order")
+    is_default: bool
+    default_columns: list[InvoiceColumn]
+    available: list[InvoiceColumn] = Field(description="Every column that can be chosen")
+
+
+class SaveInvoiceView(BaseModel):
+    columns: list[InvoiceColumn] | None = Field(
+        max_length=len(invoice_view.COLUMNS), description="null restores the default"
+    )
+
+
+async def _view_info(db: DbSession, user_id: uuid.UUID) -> InvoiceViewInfo:
+    chosen, is_default = await invoice_view.columns(db, user_id)
+    return InvoiceViewInfo(
+        columns=cast("list[InvoiceColumn]", chosen),
+        is_default=is_default,
+        default_columns=cast("list[InvoiceColumn]", list(invoice_view.DEFAULT_COLUMNS)),
+        available=cast("list[InvoiceColumn]", list(invoice_view.COLUMNS)),
+    )
+
+
+@view_router.get("/view", response_model=InvoiceViewInfo)
+async def get_invoice_view(principal: CurrentPrincipal, db: DbSession) -> InvoiceViewInfo:
+    """The columns of the invoice list chosen by the current user (default if none)."""
+    return await _view_info(db, principal.user_id)
+
+
+@view_router.put(
+    "/view",
+    response_model=InvoiceViewInfo,
+    responses={422: {"description": "unknown_column, duplicate_column or title_required"}},
+)
+async def save_invoice_view(
+    body: SaveInvoiceView, principal: CurrentPrincipal, db: DbSession
+) -> InvoiceViewInfo:
+    """Store the current user's own columns (only theirs); ``null`` restores the default."""
+    try:
+        await invoice_view.save(db, principal.user_id, body.columns)
+    except invoice_view.ViewError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.reason) from None
+    return await _view_info(db, principal.user_id)

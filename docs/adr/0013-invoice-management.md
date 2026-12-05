@@ -56,6 +56,13 @@ Decided by the Product Owner on 2026-12-04:
     - **Result:** shows updated / unchanged / failed counts and a reason per failed invoice. Failures are never reported as success. "Retry the failed ones" starts a new operation with those that are still accessible. One audit event per operation records the counts.
     - **Limits:** sequential processing (about two Paperless-ngx requests per invoice) is easy on Paperless-ngx but takes a while for hundreds of invoices; the UI shows the progress. Paperless-ngx `bulk_edit` was not used because it reports no result per document.
 
+11. **Personal list columns:** "Adjust view" shows, hides and reorders the columns.
+    - **Choice:** only the fixed invoice columns (title, correspondent, document type, date, amount, due date, status, payment method, paid on, instance). They mean the same on every instance, so no instance-specific custom field ID or name is stored. Other custom fields are not offered (decided by the PO).
+    - **Mandatory:** the title must stay (it opens the invoice). The selection checkbox is not a column and is always shown.
+    - **Storage:** per user on the server, in `users.preferences` (migration 0024), so the choice survives a reload and a new sign-in. Users change only their own (`/api/v1/invoices/view`). Values are validated against the fixed list, and unknown stored entries are dropped when read. "Restore default" removes the entry.
+    - **Instance column:** offered and shown only with more than one instance (rule from 0.3.0).
+    - **Interaction with sorting:** hiding "Due on" also switches the sorting back to date. Filters and the open sum work for hidden columns too.
+
 DIGARTA reads the user's cached invoices in one query and filters, sums and pages them in the application, because the configured field IDs differ per instance. The cache is bounded (10,000 per connection), and only one page goes to the browser.
 
 ## Paperless-ngx API behaviour (verified against Paperless-ngx 3.5.1, API version 10)

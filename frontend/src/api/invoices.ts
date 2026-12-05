@@ -260,3 +260,32 @@ export function useBulkOperation(id: string | null) {
     refetchInterval: (query) => (query.state.data?.finished === false ? 1500 : false),
   });
 }
+
+export type InvoiceView = components["schemas"]["InvoiceViewInfo"];
+export type InvoiceColumn = InvoiceView["columns"][number];
+export const invoiceViewQueryKey = ["invoices", "view"] as const;
+
+/** The current user's columns of the invoice list (0.4.0). */
+export function useInvoiceView() {
+  return useQuery({
+    queryKey: invoiceViewQueryKey,
+    queryFn: async (): Promise<InvoiceView> => {
+      const { data, response } = await api.GET("/api/v1/invoices/view");
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+    staleTime: Infinity,
+  });
+}
+
+/** Save the columns (``null`` restores the default); the new view or ``null`` on failure. */
+export async function saveInvoiceView(
+  columns: InvoiceColumn[] | null,
+): Promise<InvoiceView | null> {
+  try {
+    const { data } = await api.PUT("/api/v1/invoices/view", { body: { columns } });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}

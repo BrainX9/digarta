@@ -2016,6 +2016,81 @@
         "title": "InvoiceSyncInfo",
         "type": "object"
       },
+      "InvoiceViewInfo": {
+        "properties": {
+          "available": {
+            "description": "Every column that can be chosen",
+            "items": {
+              "enum": [
+                "title",
+                "correspondent",
+                "type",
+                "date",
+                "amount",
+                "due",
+                "status",
+                "method",
+                "paid_on",
+                "instance"
+              ],
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "columns": {
+            "description": "The user's columns, in order",
+            "items": {
+              "enum": [
+                "title",
+                "correspondent",
+                "type",
+                "date",
+                "amount",
+                "due",
+                "status",
+                "method",
+                "paid_on",
+                "instance"
+              ],
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "default_columns": {
+            "items": {
+              "enum": [
+                "title",
+                "correspondent",
+                "type",
+                "date",
+                "amount",
+                "due",
+                "status",
+                "method",
+                "paid_on",
+                "instance"
+              ],
+              "type": "string"
+            },
+            "title": "Default Columns",
+            "type": "array"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "is_default",
+          "default_columns",
+          "available"
+        ],
+        "title": "InvoiceViewInfo",
+        "type": "object"
+      },
       "JsonValue": {},
       "LoginRequest": {
         "properties": {
@@ -2762,6 +2837,43 @@
           "custom_fields"
         ],
         "title": "SaveInvoice",
+        "type": "object"
+      },
+      "SaveInvoiceView": {
+        "properties": {
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "title",
+                    "correspondent",
+                    "type",
+                    "date",
+                    "amount",
+                    "due",
+                    "status",
+                    "method",
+                    "paid_on",
+                    "instance"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null restores the default",
+            "title": "Columns"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "SaveInvoiceView",
         "type": "object"
       },
       "SaveRevisionRequest": {
@@ -5724,6 +5836,61 @@
           }
         },
         "summary": "Sync Invoices",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoices/view": {
+      "get": {
+        "description": "The columns of the invoice list chosen by the current user (default if none).",
+        "operationId": "get_invoice_view_api_v1_invoices_view_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceViewInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Invoice View",
+        "tags": [
+          "invoices"
+        ]
+      },
+      "put": {
+        "description": "Store the current user's own columns (only theirs); ``null`` restores the default.",
+        "operationId": "save_invoice_view_api_v1_invoices_view_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInvoiceView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceViewInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "unknown_column, duplicate_column or title_required"
+          }
+        },
+        "summary": "Save Invoice View",
         "tags": [
           "invoices"
         ]

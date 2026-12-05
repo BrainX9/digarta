@@ -9,9 +9,11 @@ import {
   PAGE_SIZES,
   syncInvoices,
   useInvoices,
+  useInvoiceView,
   type DueFilter,
   type InvoiceFilter,
   type InvoiceItem,
+  type InvoiceColumn,
   type InvoiceList,
   type PageSize,
 } from "@/api/invoices";
@@ -23,6 +25,7 @@ import {
   toggle,
   type Selection,
 } from "@/components/InvoiceBulk";
+import { InvoiceColumns } from "@/components/InvoiceColumns";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -32,6 +35,18 @@ const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900";
 
 const PAGE_SIZE_KEY = "digarta.invoices.pageSize";
+const NOWRAP = new Set<InvoiceColumn>(["date", "amount", "due", "paid_on"]);
+const DEFAULT_COLUMNS: InvoiceColumn[] = [
+  "title",
+  "correspondent",
+  "type",
+  "date",
+  "amount",
+  "due",
+  "status",
+  "method",
+  "instance",
+];
 
 function storedPageSize(): PageSize {
   const value = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
@@ -99,9 +114,13 @@ export function InvoicesPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [filter, setFilterState] = useState<InvoiceFilter>({ paid: "all", due: "all" });
-  const [sort, setSort] = useState<"created" | "due">("created");
+  const [sortChoice, setSort] = useState<"created" | "due">("created");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
+  const view = useInvoiceView();
+  const columns = view.data?.columns ?? DEFAULT_COLUMNS;
+  // No sorting by a column that is not shown: without "due" the list is sorted by date.
+  const sort = columns.includes("due") ? sortChoice : "created";
   const invoices = useInvoices({ ...filter, sort, page, page_size: pageSize });
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   function setFilter(next: InvoiceFilter) {
@@ -130,14 +149,60 @@ export function InvoicesPage() {
   const shownPage = data?.page ?? page;
   const formatDate = (value: string) => date.format(new Date(value));
 
+  // Columns the user chose (0.4.0); the instance only appears with more than one instance.
+  const visible = columns.filter((column) => column !== "instance" || multiple);
+  const showPaidOn = visible.includes("paid_on");
+
+  function cell(column: InvoiceColumn, item: InvoiceItem) {
+    switch (column) {
+      case "title":
+        return (
+          <Link
+            className="text-blue-900 underline"
+            to={`/invoices/${item.instance_id}/${String(item.paperless_id)}`}
+          >
+            {item.title}
+          </Link>
+        );
+      case "correspondent":
+        return item.correspondent?.name ?? "–";
+      case "type":
+        return item.document_type?.name ?? "–";
+      case "date":
+        return item.created ? formatDate(item.created) : "–";
+      case "amount":
+        return formatMoney(item.amount, i18n.language);
+      case "due":
+        return <DueCell item={item} format={formatDate} />;
+      case "status":
+        return item.paid ? (
+          <span className="text-green-800">
+            {t("invoices.paid")}
+            {!showPaidOn && item.paid_on && ` (${formatDate(item.paid_on)})`}
+          </span>
+        ) : (
+          <span className="text-amber-900">{t("invoices.open")}</span>
+        );
+      case "method":
+        return item.payment_method ?? "–";
+      case "paid_on":
+        return item.paid_on ? formatDate(item.paid_on) : "–";
+      case "instance":
+        return item.instance_name;
+    }
+  }
+
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <CardTitle>{t("invoices.title")}</CardTitle>
         {syncs.length > 0 && (
-          <Button type="button" size="sm" disabled={syncing} onClick={() => void onSync()}>
-            {syncing ? t("invoices.syncing") : t("invoices.sync")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {view.data && <InvoiceColumns view={view.data} multiple={multiple} />}
+            <Button type="button" size="sm" disabled={syncing} onClick={() => void onSync()}>
+              {syncing ? t("invoices.syncing") : t("invoices.sync")}
+            </Button>
+          </div>
         )}
       </div>
       {invoices.isError && (
@@ -265,38 +330,34 @@ export function InvoicesPage() {
                 <th scope="col" className="py-2 pr-3">
                   <PageCheckbox selection={selection} items={items} onChange={setSelection} />
                 </th>
-                {(["title", "correspondent", "type", "date", "amount"] as const).map((column) => (
-                  <th key={column} scope="col" className="py-2 pr-4 font-medium">
-                    {t(`invoices.columns.${column}`)}
-                  </th>
-                ))}
-                <th
-                  scope="col"
-                  className="py-2 pr-4 font-medium"
-                  aria-sort={sort === "due" ? "ascending" : "none"}
-                >
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 underline decoration-dotted"
-                    title={t(sort === "due" ? "invoices.sort.byCreated" : "invoices.sort.byDue")}
-                    onClick={() => {
-                      setSort(sort === "due" ? "created" : "due");
-                      setPage(1);
-                    }}
-                  >
-                    {t("invoices.columns.due")}
-                    <span aria-hidden="true">{sort === "due" ? "▲" : "↕"}</span>
-                  </button>
-                </th>
-                {(["status", "method"] as const).map((column) => (
-                  <th key={column} scope="col" className="py-2 pr-4 font-medium">
-                    {t(`invoices.columns.${column}`)}
-                  </th>
-                ))}
-                {multiple && (
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    {t("invoices.columns.instance")}
-                  </th>
+                {visible.map((column) =>
+                  column === "due" ? (
+                    <th
+                      key={column}
+                      scope="col"
+                      className="py-2 pr-4 font-medium"
+                      aria-sort={sort === "due" ? "ascending" : "none"}
+                    >
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 underline decoration-dotted"
+                        title={t(
+                          sort === "due" ? "invoices.sort.byCreated" : "invoices.sort.byDue",
+                        )}
+                        onClick={() => {
+                          setSort(sort === "due" ? "created" : "due");
+                          setPage(1);
+                        }}
+                      >
+                        {t("invoices.columns.due")}
+                        <span aria-hidden="true">{sort === "due" ? "▲" : "↕"}</span>
+                      </button>
+                    </th>
+                  ) : (
+                    <th key={column} scope="col" className="py-2 pr-4 font-medium">
+                      {t(`invoices.columns.${column}`)}
+                    </th>
+                  ),
                 )}
               </tr>
             </thead>
@@ -317,37 +378,14 @@ export function InvoicesPage() {
                       }}
                     />
                   </td>
-                  <td className="py-2 pr-4 text-slate-900">
-                    <Link
-                      className="text-blue-900 underline"
-                      to={`/invoices/${item.instance_id}/${String(item.paperless_id)}`}
+                  {visible.map((column) => (
+                    <td
+                      key={column}
+                      className={`py-2 pr-4 ${NOWRAP.has(column) ? "whitespace-nowrap" : ""}`}
                     >
-                      {item.title}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4">{item.correspondent?.name ?? "–"}</td>
-                  <td className="py-2 pr-4">{item.document_type?.name ?? "–"}</td>
-                  <td className="py-2 pr-4 whitespace-nowrap">
-                    {item.created ? date.format(new Date(item.created)) : "–"}
-                  </td>
-                  <td className="py-2 pr-4 whitespace-nowrap">
-                    {formatMoney(item.amount, i18n.language)}
-                  </td>
-                  <td className="py-2 pr-4 whitespace-nowrap">
-                    <DueCell item={item} format={formatDate} />
-                  </td>
-                  <td className="py-2 pr-4">
-                    {item.paid ? (
-                      <span className="text-green-800">
-                        {t("invoices.paid")}
-                        {item.paid_on && ` (${date.format(new Date(item.paid_on))})`}
-                      </span>
-                    ) : (
-                      <span className="text-amber-900">{t("invoices.open")}</span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-4">{item.payment_method ?? "–"}</td>
-                  {multiple && <td className="py-2 pr-4">{item.instance_name}</td>}
+                      {cell(column, item)}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
