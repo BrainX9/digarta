@@ -33,6 +33,15 @@ Decided by the Product Owner on 2026-12-04:
    - no AI takes part: only the explicit Save writes.
 5. **Not exported yet:** documents only in DIGARTA do not appear; their invoice fields are set during review with the normal custom-field editing (#28).
 
+### Additions in 0.3.0 (decided by the Product Owner on 2026-12-05)
+
+6. **Due date:** a fifth field role **Due date** (date; created as "Zahlungsziel"), mapped or created like the others. The list shows it in a column "Due on" with a status text (Overdue, Due today), not by colour alone. Due states: none, upcoming, today, overdue, paid. A paid invoice is never overdue; an unpaid one is overdue from the day after the due date. "Today" is the user's calendar day, sent by the browser (default: UTC). Filter: All, Overdue, Due today, Not yet due, No due date. Sorting by due date (earliest first, without one last).
+7. **Paging:** server-side, 25, 50 or 100 per page (default 25, remembered in the browser). Filters and sorting apply to all of the user's invoices before paging, with a stable order (date, instance, Paperless ID). A page beyond the end returns the last page.
+8. **Sum of open invoices:** computed on the server with `Decimal` over all filtered invoices (not only the page), one line per currency, never converted. Credits (negative amounts) are subtracted. An amount without a currency counts in the default currency of the Amount field (else EUR). An empty Paid field counts as open. Open invoices without an amount are counted and shown, never taken as zero. Reminders and duplicate claims are not recognised: a reminder with its own amount counts as a separate invoice (choose the invoice document types accordingly).
+9. **Instance shown only when needed:** the instance column and filter appear only when the user has more than one connection with invoices configured; the edit page then also hides the instance name.
+
+DIGARTA reads the user's cached invoices in one query and filters, sums and pages them in the application, because the configured field IDs differ per instance. The cache is bounded (10,000 per connection), and only one page goes to the browser.
+
 ## Paperless-ngx API behaviour (verified against Paperless-ngx 3.5.1, API version 10)
 
 - `POST /api/custom_fields/` creates fields:

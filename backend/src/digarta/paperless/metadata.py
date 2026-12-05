@@ -25,6 +25,7 @@ MAX_SELECT_OPTIONS: Final = 500
 MAX_OPTION_ID_LENGTH: Final = 64
 _MAX_ID: Final = 2**63 - 1
 _COLOR: Final = re.compile(r"^#[0-9a-fA-F]{6}$")
+_CURRENCY: Final = re.compile(r"^[A-Z]{3}$")
 
 
 class MetadataKind(StrEnum):
@@ -116,6 +117,11 @@ def _custom_field_details(raw: dict[str, object]) -> Details | None:
     details: Details = {"data_type": data_type}
     if data_type == "select":
         details["select_options"] = _select_options(raw.get("extra_data"))
+    if data_type == "monetary":
+        extra = raw.get("extra_data")
+        currency = extra.get("default_currency") if isinstance(extra, dict) else None
+        if isinstance(currency, str) and _CURRENCY.fullmatch(currency):
+            details["default_currency"] = currency
     return details
 
 

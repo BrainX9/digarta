@@ -8,10 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Invoices: **due date**. Admins map or create a date field "Zahlungsziel" under Administration → Invoices. The list shows it with a status text (overdue, due today), can sort by it and filter by due state. A paid invoice is never overdue.
+- Invoices: **sum of the open invoices** above the list. It covers all filtered invoices, not only the page, with one line per currency (no conversion) and the number of open invoices without an amount. Credits are subtracted.
+- Invoices: **pages** with 25, 50 or 100 entries (remembered in the browser), page number and total.
 - **Update hint for admins:** "Update available: X.Y.Z" with a link to the release notes appears in the footer when a newer stable release exists. GitHub is asked at most once a day, with a 5 s timeout and no personal or configuration data. Nothing is installed automatically. Switch it off with `DIGARTA_UPDATE_CHECK=false`.
 
 ### Changed
 
+- Invoices: the instance column and filter (and the instance name on the edit page) only appear when you have more than one Paperless-ngx instance with invoices.
+- The invoice list API returns one page with `total`, `page`, `page_size`, `open_totals`, `open_without_amount` and the filter choices. It accepts `due`, `sort`, `page`, `page_size` and `today`.
+- Migration 0022 adds the due date field mapping (empty by default; nothing to do on upgrade).
 - **End of the beta:** releases from 0.3.0 on are normal GitHub releases, and the image gets the tag `latest` (only for the highest stable version). Pre-releases are tagged `vX.Y.Z-rc.N` and never get `latest`.
 - `compose.yaml`: `DIGARTA_VERSION` is optional; unset means `latest`. A fixed version is still recommended.
 

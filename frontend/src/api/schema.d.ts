@@ -609,7 +609,7 @@ export interface paths {
         };
         /**
          * List Invoices
-         * @description Invoices from the user's own connections (cached; see POST /sync).
+         * @description One page of the invoices from the user's own connections (cached; see POST /sync).
          */
         get: operations["list_invoices_api_v1_invoices_get"];
         put?: never;
@@ -1242,6 +1242,16 @@ export interface components {
          * @enum {string}
          */
         DocumentState: "RECEIVED" | "OCR_PENDING" | "OCR_PROCESSING" | "READY_FOR_ANALYSIS" | "AI_PROCESSING" | "REVIEW_REQUIRED" | "APPROVED" | "EXPORTING" | "EXPORT_VERIFYING" | "COMPLETED" | "FAILED" | "RECONCILING" | "DISCARDED";
+        /**
+         * DueFilter
+         * @enum {string}
+         */
+        DueFilter: "all" | "overdue" | "today" | "upcoming" | "none";
+        /**
+         * DueState
+         * @enum {string}
+         */
+        DueState: "none" | "upcoming" | "today" | "overdue" | "paid";
         /** DuplicateDocument */
         DuplicateDocument: {
             /**
@@ -1295,7 +1305,7 @@ export interface components {
          * FieldRole
          * @enum {string}
          */
-        FieldRole: "paid" | "payment_method" | "amount" | "paid_on";
+        FieldRole: "paid" | "payment_method" | "amount" | "paid_on" | "due_on";
         /** FieldValueInfo */
         FieldValueInfo: {
             /** Field */
@@ -1358,6 +1368,12 @@ export interface components {
             paperless_id: number;
             /** Paperless Url */
             paperless_url: string;
+            /**
+             * Single Instance
+             * @description The user has only one instance with invoices (hide its name)
+             * @default false
+             */
+            single_instance: boolean;
             /** Title */
             title: string;
         };
@@ -1365,6 +1381,8 @@ export interface components {
         InvoiceFields: {
             /** Amount */
             amount?: number | null;
+            /** Due On */
+            due_on?: number | null;
             /** Paid */
             paid?: number | null;
             /** Paid On */
@@ -1383,6 +1401,13 @@ export interface components {
             /** Created */
             created: string | null;
             document_type: components["schemas"]["NamedRef"] | null;
+            /** Due On */
+            due_on?: string | null;
+            /**
+             * @description none, upcoming, today, overdue or paid
+             * @default none
+             */
+            due_state: components["schemas"]["DueState"];
             /**
              * Instance Id
              * Format: uuid
@@ -1405,13 +1430,48 @@ export interface components {
         };
         /** InvoiceList */
         InvoiceList: {
-            /** Items */
+            /**
+             * Correspondents
+             * @description Filter choices over all own invoices
+             */
+            correspondents: components["schemas"]["NamedRef"][];
+            /**
+             * Document Types
+             * @description Filter choices over all own invoices
+             */
+            document_types: components["schemas"]["NamedRef"][];
+            /**
+             * Items
+             * @description Only the requested page
+             */
             items: components["schemas"]["InvoiceItem"][];
+            /**
+             * Open Totals
+             * @description Sum of the open invoices among the filtered ones, one entry per currency
+             */
+            open_totals: components["schemas"]["OpenTotal"][];
+            /**
+             * Open Without Amount
+             * @description Open filtered invoices without an amount
+             */
+            open_without_amount: number;
+            /**
+             * Page
+             * @description The page returned (the last one if the request was beyond)
+             */
+            page: number;
+            /** Page Size */
+            page_size: number;
             /**
              * Syncs
              * @description One entry per own connection whose instance has invoice types configured
              */
             syncs: components["schemas"]["InvoiceSyncInfo"][];
+            /**
+             * Total
+             * @description Invoices matching the filters, over all pages
+             */
+            total: number;
         };
         /** InvoiceSettingsInfo */
         InvoiceSettingsInfo: {
@@ -1564,6 +1624,18 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** OpenTotal */
+        OpenTotal: {
+            /**
+             * Amount
+             * @description Exact decimal sum, e.g. 1234.50 (never a float)
+             */
+            amount: string;
+            /** Count */
+            count: number;
+            /** Currency */
+            currency: string;
         };
         /** PageText */
         PageText: {
@@ -1783,6 +1855,11 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * SortOrder
+         * @enum {string}
+         */
+        SortOrder: "created" | "due";
         /**
          * Stage
          * @description Processing stage a failure belongs to; a retry re-enters this stage.
@@ -3792,6 +3869,13 @@ export interface operations {
                 document_type?: number | null;
                 instance?: string | null;
                 paid?: components["schemas"]["PaidFilter"];
+                due?: components["schemas"]["DueFilter"];
+                sort?: components["schemas"]["SortOrder"];
+                page?: number;
+                /** @description 25, 50 or 100 */
+                page_size?: number;
+                /** @description The user's calendar day (for due states); default UTC */
+                today?: string | null;
             };
             header?: never;
             path?: never;

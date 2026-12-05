@@ -56,6 +56,26 @@ def _page(results: Sequence[object], count: int | None = None, **extra: object) 
         (
             K.CUSTOM_FIELD,
             {
+                "id": 4,
+                "name": "A",
+                "data_type": "monetary",
+                "extra_data": {"default_currency": "CHF"},
+            },
+            (4, "A", {"data_type": "monetary", "default_currency": "CHF"}),
+        ),
+        (
+            K.CUSTOM_FIELD,
+            {
+                "id": 4,
+                "name": "A",
+                "data_type": "monetary",
+                "extra_data": {"default_currency": "€"},
+            },
+            (4, "A", {"data_type": "monetary"}),
+        ),
+        (
+            K.CUSTOM_FIELD,
+            {
                 "id": 5,
                 "name": "Status",
                 "data_type": "select",

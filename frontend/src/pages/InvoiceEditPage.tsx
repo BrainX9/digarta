@@ -119,7 +119,7 @@ function InvoiceForm({ invoice, onReload }: { invoice: InvoiceDetail; onReload: 
       </Link>
       <CardTitle className="mt-2">{invoice.title}</CardTitle>
       <p className="mt-1 text-sm text-slate-600">
-        {invoice.instance_name} ·{" "}
+        {!invoice.single_instance && `${invoice.instance_name} · `}
         <a className="underline" href={invoice.paperless_url} target="_blank" rel="noreferrer">
           {t("invoices.edit.openInPaperless")}
         </a>
