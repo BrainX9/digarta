@@ -1,24 +1,27 @@
 # Releasing
 
-Releases are tagged by the Product Owner (AGENTS.md §4). The release workflow that builds and publishes the images follows in #12.
+Releases are tagged by the Product Owner (AGENTS.md §4).
+
+## Update hint
+
+Admins see "Update available: X.Y.Z" in the footer when a newer **stable** release exists. The server asks `https://api.github.com/repos/BrainX9/digarta/releases/latest` at most once a day (after a failure, once an hour), with a 5-second timeout and no user, instance or configuration data. The result is kept in memory only. Without internet nothing is shown and nothing fails, and nothing is installed automatically. Switch it off with `DIGARTA_UPDATE_CHECK=false`.
 
 ## Version scheme
 
 - [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version lives in `backend/pyproject.toml` and `backend/src/digarta/__init__.py`; both must match the tag.
-- Git tags are `vX.Y.Z`.
+- Git tags are `vX.Y.Z` for stable releases and `vX.Y.Z-rc.N` (or `-beta.N`, `-alpha.N`) for pre-releases. A pre-release keeps `X.Y.Z` in `pyproject.toml`, `__init__.py` and the CHANGELOG section.
 - While the major version is `0`, the public API, database schema and configuration may still change between minor versions. Upgrade notes in `CHANGELOG.md` say what to do.
 
-## Beta phase
+## Stable releases and pre-releases
 
-The first public version is **0.1.0**, released as **"DIGARTA 0.1.0 Beta"**:
+0.1.0 to 0.2.1 were published as "Beta" pre-releases without `latest`. The Product Owner ended the beta with **0.3.0** (2026-12-05):
 
-| Item | Value |
-|---|---|
-| Git tag | `v0.1.0` |
-| GitHub release title | `DIGARTA 0.1.0 Beta`, marked as *pre-release* |
-| Image tags (`ghcr.io/brainx9/digarta`) | `0.1.0` and `0.1`; no `latest` during the beta |
+| Tag | GitHub release | Image tags (`ghcr.io/brainx9/digarta`) |
+|---|---|---|
+| `vX.Y.Z` | `DIGARTA X.Y.Z`, a normal release | `X.Y.Z`, `X.Y`, and `latest` if `X.Y.Z` is the highest stable version (a later fix of an older line never moves `latest` back) |
+| `vX.Y.Z-rc.N` | `DIGARTA X.Y.Z-rc.N`, marked as *pre-release*, never "latest" | only `X.Y.Z-rc.N` |
 
-Later beta versions follow the same pattern (`v0.1.1`, `v0.2.0`, … as pre-releases). The Product Owner decides when the beta ends; from then on releases are no longer marked as pre-release and `latest` is published.
+Tags are never moved or reused. `scripts/release.sh plan` decides tags and flags; it reads all Git tags.
 
 ## Steps
 
@@ -39,7 +42,7 @@ Later beta versions follow the same pattern (`v0.1.1`, `v0.2.0`, … as pre-rele
    | Verify version | tag = `pyproject.toml` = `__init__.py`, and `CHANGELOG.md` has a non-empty `## [X.Y.Z]` section (`scripts/release.sh plan`) |
    | Build (amd64), Build (arm64) | native runners; BuildKit SBOM (SPDX) and provenance (`mode=max`); push by digest **without a tag**; Trivy scan of exactly that digest (fixable HIGH/CRITICAL block) |
    | Publish multi-arch image | multi-arch index with the tags; checks platforms, SBOM and provenance; GitHub-signed build provenance attestation, verified with `gh attestation verify` |
-   | GitHub release | notes from the CHANGELOG section, pull command with digest, SBOM files; pre-release during the beta |
+   | GitHub release | notes from the CHANGELOG section, pull command with digest, SBOM files; pre-release for `-rc.N` tags; marked "latest" together with the image tag |
 
 If a job fails before *Publish*, no tag is visible in the registry; fix the cause in a new pull request and release the next patch version (tags are never moved or reused).
 

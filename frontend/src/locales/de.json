@@ -37,7 +37,8 @@
   },
   "footer": {
     "version": "Version {{version}}",
-    "source": "Quellcode (AGPL-3.0)"
+    "source": "Quellcode (AGPL-3.0)",
+    "update": "Update verfügbar: {{version}} (Versionshinweise)"
   },
   "apiKeys": {
     "title": "API-Schlüssel",

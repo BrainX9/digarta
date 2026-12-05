@@ -46,7 +46,7 @@ All paths are examples: the DIGARTA folder is `/volume1/docker/digarta`. Command
 
    | Setting | Example | Note |
    |---|---|---|
-   | `DIGARTA_VERSION` | `0.1.0` | the release; there is no `latest` |
+   | `DIGARTA_VERSION` | `0.3.0` | the release (recommended); unset or `latest` = newest stable release |
    | `DIGARTA_DB_PASSWORD` | output of `openssl rand -hex 24` | |
    | `DIGARTA_PORT` | `8030` | choose a free port on the NAS |
    | `DIGARTA_DB_DIR` | `./db` | bind mount from step 2 |
