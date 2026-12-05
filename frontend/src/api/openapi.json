@@ -1133,6 +1133,28 @@
         "title": "DocumentState",
         "type": "string"
       },
+      "DueFilter": {
+        "enum": [
+          "all",
+          "overdue",
+          "today",
+          "upcoming",
+          "none"
+        ],
+        "title": "DueFilter",
+        "type": "string"
+      },
+      "DueState": {
+        "enum": [
+          "none",
+          "upcoming",
+          "today",
+          "overdue",
+          "paid"
+        ],
+        "title": "DueState",
+        "type": "string"
+      },
       "DuplicateDocument": {
         "properties": {
           "detail": {
@@ -1256,7 +1278,8 @@
           "paid",
           "payment_method",
           "amount",
-          "paid_on"
+          "paid_on",
+          "due_on"
         ],
         "title": "FieldRole",
         "type": "string"
@@ -1398,6 +1421,12 @@
             "title": "Paperless Url",
             "type": "string"
           },
+          "single_instance": {
+            "default": false,
+            "description": "The user has only one instance with invoices (hide its name)",
+            "title": "Single Instance",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1431,6 +1460,17 @@
               }
             ],
             "title": "Amount"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
           },
           "paid": {
             "anyOf": [
@@ -1515,6 +1555,23 @@
               }
             ]
           },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "due_state": {
+            "$ref": "#/components/schemas/DueState",
+            "default": "none",
+            "description": "none, upcoming, today, overdue or paid"
+          },
           "instance_id": {
             "format": "uuid",
             "title": "Instance Id",
@@ -1582,12 +1639,51 @@
       },
       "InvoiceList": {
         "properties": {
+          "correspondents": {
+            "description": "Filter choices over all own invoices",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "title": "Correspondents",
+            "type": "array"
+          },
+          "document_types": {
+            "description": "Filter choices over all own invoices",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "title": "Document Types",
+            "type": "array"
+          },
           "items": {
+            "description": "Only the requested page",
             "items": {
               "$ref": "#/components/schemas/InvoiceItem"
             },
             "title": "Items",
             "type": "array"
+          },
+          "open_totals": {
+            "description": "Sum of the open invoices among the filtered ones, one entry per currency",
+            "items": {
+              "$ref": "#/components/schemas/OpenTotal"
+            },
+            "title": "Open Totals",
+            "type": "array"
+          },
+          "open_without_amount": {
+            "description": "Open filtered invoices without an amount",
+            "title": "Open Without Amount",
+            "type": "integer"
+          },
+          "page": {
+            "description": "The page returned (the last one if the request was beyond)",
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
           },
           "syncs": {
             "description": "One entry per own connection whose instance has invoice types configured",
@@ -1596,10 +1692,22 @@
             },
             "title": "Syncs",
             "type": "array"
+          },
+          "total": {
+            "description": "Invoices matching the filters, over all pages",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
           "items",
+          "total",
+          "page",
+          "page_size",
+          "open_totals",
+          "open_without_amount",
+          "correspondents",
+          "document_types",
           "syncs"
         ],
         "title": "InvoiceList",
@@ -2023,6 +2131,30 @@
           "name"
         ],
         "title": "NamedRef",
+        "type": "object"
+      },
+      "OpenTotal": {
+        "properties": {
+          "amount": {
+            "description": "Exact decimal sum, e.g. 1234.50 (never a float)",
+            "title": "Amount",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount",
+          "count"
+        ],
+        "title": "OpenTotal",
         "type": "object"
       },
       "PageText": {
@@ -2535,6 +2667,14 @@
         ],
         "title": "SelectOptionRef",
         "type": "object"
+      },
+      "SortOrder": {
+        "enum": [
+          "created",
+          "due"
+        ],
+        "title": "SortOrder",
+        "type": "string"
       },
       "Stage": {
         "description": "Processing stage a failure belongs to; a retry re-enters this stage.",
@@ -4962,7 +5102,7 @@
     },
     "/api/v1/invoices": {
       "get": {
-        "description": "Invoices from the user's own connections (cached; see POST /sync).",
+        "description": "One page of the invoices from the user's own connections (cached; see POST /sync).",
         "operationId": "list_invoices_api_v1_invoices_get",
         "parameters": [
           {
@@ -5021,6 +5161,67 @@
             "schema": {
               "$ref": "#/components/schemas/PaidFilter",
               "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DueFilter",
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "created"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "25, 50 or 100",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "25, 50 or 100",
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The user's calendar day (for due states); default UTC",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The user's calendar day (for due states); default UTC",
+              "title": "Today"
             }
           }
         ],

@@ -4,11 +4,16 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import {
+  DUE_FILTERS,
   invoicesQueryKey,
+  PAGE_SIZES,
   syncInvoices,
   useInvoices,
+  type DueFilter,
   type InvoiceFilter,
   type InvoiceItem,
+  type InvoiceList,
+  type PageSize,
 } from "@/api/invoices";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -18,33 +23,82 @@ import { formatMoney } from "@/lib/format";
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900";
 
-const COLUMNS = [
-  "title",
-  "correspondent",
-  "type",
-  "date",
-  "amount",
-  "status",
-  "method",
-  "instance",
-] as const;
+const PAGE_SIZE_KEY = "digarta.invoices.pageSize";
 
-function unique(items: InvoiceItem[], key: "correspondent" | "document_type") {
-  const seen = new Map<number, string>();
-  for (const item of items) {
-    const value = item[key];
-    if (value) seen.set(value.id, value.name);
-  }
-  return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+function storedPageSize(): PageSize {
+  const value = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
+  return PAGE_SIZES.find((size) => size === value) ?? PAGE_SIZES[0];
+}
+
+/** "1.234,56 €" for an exact decimal string, without going through a float sum. */
+function formatTotal(amount: string, currency: string, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
+    amount as unknown as number,
+  );
+}
+
+function OpenTotals({ data }: { data: InvoiceList }) {
+  const { t, i18n } = useTranslation();
+  if (data.open_totals.length === 0 && data.open_without_amount === 0) return null;
+  return (
+    <div
+      aria-live="polite"
+      className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md bg-slate-50 px-3 py-2 text-sm"
+    >
+      <span className="font-medium text-slate-900">{t("invoices.totals.label")}</span>
+      {data.open_totals.map((total) => (
+        <span key={total.currency} className="text-slate-900">
+          <strong>{formatTotal(total.amount, total.currency, i18n.language)}</strong>{" "}
+          <span className="text-slate-600">
+            ({t("invoices.totals.count", { count: total.count })})
+          </span>
+        </span>
+      ))}
+      {data.open_totals.length === 0 && (
+        <span className="text-slate-700">{t("invoices.totals.none")}</span>
+      )}
+      {data.open_without_amount > 0 && (
+        <span className="text-amber-900">
+          {t("invoices.totals.withoutAmount", { count: data.open_without_amount })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function DueCell({ item, format }: { item: InvoiceItem; format: (date: string) => string }) {
+  const { t } = useTranslation();
+  if (!item.due_on) return <>–</>;
+  return (
+    <>
+      {format(item.due_on)}
+      {item.due_state === "overdue" && (
+        <span className="block text-xs font-medium text-red-800">
+          ⚠ {t("invoices.due.overdue")}
+        </span>
+      )}
+      {item.due_state === "today" && (
+        <span className="block text-xs font-medium text-amber-900">
+          ● {t("invoices.due.today")}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** Invoices from the user's own Paperless-ngx connections (FR-58, ADR-0013). */
 export function InvoicesPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<InvoiceFilter>({ paid: "all" });
-  const all = useInvoices({ paid: "all" });
-  const invoices = useInvoices(filter);
+  const [filter, setFilterState] = useState<InvoiceFilter>({ paid: "all", due: "all" });
+  const [sort, setSort] = useState<"created" | "due">("created");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
+  const invoices = useInvoices({ ...filter, sort, page, page_size: pageSize });
+  function setFilter(next: InvoiceFilter) {
+    setFilterState(next);
+    setPage(1); // a new filter starts on the first page
+  }
   const [syncFailed, setSyncFailed] = useState(false);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
   const dateTime = new Intl.DateTimeFormat(i18n.language, {
@@ -57,10 +111,14 @@ export function InvoicesPage() {
     await queryClient.invalidateQueries({ queryKey: invoicesQueryKey });
   }
 
-  const syncs = all.data?.syncs ?? [];
-  const items = invoices.data?.items ?? [];
-  const options = all.data?.items ?? [];
+  const data = invoices.data;
+  const syncs = data?.syncs ?? [];
+  const items = data?.items ?? [];
   const syncing = syncs.some((s) => s.syncing);
+  const multiple = syncs.length > 1; // the instance is shown only with more than one
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  const shownPage = data?.page ?? page;
+  const formatDate = (value: string) => date.format(new Date(value));
 
   return (
     <Card>
@@ -72,7 +130,7 @@ export function InvoicesPage() {
           </Button>
         )}
       </div>
-      {(all.isError || invoices.isError) && (
+      {invoices.isError && (
         <p role="alert" className="mt-3 text-sm text-red-800">
           {t("invoices.loadError")}
         </p>
@@ -82,7 +140,7 @@ export function InvoicesPage() {
           {t("invoices.syncFailed")}
         </p>
       )}
-      {all.data && syncs.length === 0 && (
+      {data && syncs.length === 0 && (
         <p className="mt-3 text-sm text-slate-700">{t("invoices.notConfigured")}</p>
       )}
       <ul className="mt-2 space-y-1 text-xs text-slate-600">
@@ -101,7 +159,7 @@ export function InvoicesPage() {
         ))}
       </ul>
       {syncs.length > 0 && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1">
             <Label htmlFor="filter-paid">{t("invoices.filter.paid")}</Label>
             <select
@@ -115,6 +173,23 @@ export function InvoicesPage() {
               <option value="all">{t("invoices.filter.all")}</option>
               <option value="open">{t("invoices.filter.open")}</option>
               <option value="paid">{t("invoices.filter.paidOnly")}</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="filter-due">{t("invoices.filter.due")}</Label>
+            <select
+              id="filter-due"
+              className={SELECT_CLASS}
+              value={filter.due ?? "all"}
+              onChange={(event) => {
+                setFilter({ ...filter, due: event.target.value as DueFilter });
+              }}
+            >
+              {DUE_FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`invoices.filter.${value === "all" ? "dueAll" : value}`)}
+                </option>
+              ))}
             </select>
           </div>
           {(["correspondent", "document_type"] as const).map((key) => (
@@ -132,7 +207,10 @@ export function InvoicesPage() {
                 }}
               >
                 <option value="">{t("invoices.filter.all")}</option>
-                {unique(options, key).map(([id, name]) => (
+                {(key === "correspondent"
+                  ? (data?.correspondents ?? [])
+                  : (data?.document_types ?? [])
+                ).map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
@@ -140,7 +218,7 @@ export function InvoicesPage() {
               </select>
             </div>
           ))}
-          {syncs.length > 1 && (
+          {multiple && (
             <div className="space-y-1">
               <Label htmlFor="filter-instance">{t("invoices.filter.instance")}</Label>
               <select
@@ -162,7 +240,8 @@ export function InvoicesPage() {
           )}
         </div>
       )}
-      {invoices.data && syncs.length > 0 && items.length === 0 && (
+      {data && syncs.length > 0 && <OpenTotals data={data} />}
+      {data && syncs.length > 0 && items.length === 0 && (
         <p className="mt-4 text-sm text-slate-700">{t("invoices.empty")}</p>
       )}
       {items.length > 0 && (
@@ -170,18 +249,46 @@ export function InvoicesPage() {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-600">
               <tr>
-                {COLUMNS.map((column) => (
+                {(["title", "correspondent", "type", "date", "amount"] as const).map((column) => (
                   <th key={column} scope="col" className="py-2 pr-4 font-medium">
                     {t(`invoices.columns.${column}`)}
                   </th>
                 ))}
+                <th
+                  scope="col"
+                  className="py-2 pr-4 font-medium"
+                  aria-sort={sort === "due" ? "ascending" : "none"}
+                >
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 underline decoration-dotted"
+                    title={t(sort === "due" ? "invoices.sort.byCreated" : "invoices.sort.byDue")}
+                    onClick={() => {
+                      setSort(sort === "due" ? "created" : "due");
+                      setPage(1);
+                    }}
+                  >
+                    {t("invoices.columns.due")}
+                    <span aria-hidden="true">{sort === "due" ? "▲" : "↕"}</span>
+                  </button>
+                </th>
+                {(["status", "method"] as const).map((column) => (
+                  <th key={column} scope="col" className="py-2 pr-4 font-medium">
+                    {t(`invoices.columns.${column}`)}
+                  </th>
+                ))}
+                {multiple && (
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    {t("invoices.columns.instance")}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr
                   key={`${item.instance_id}-${String(item.paperless_id)}`}
-                  className="border-b border-slate-100"
+                  className={`border-b border-slate-100 ${item.due_state === "overdue" ? "bg-red-50" : ""}`}
                 >
                   <td className="py-2 pr-4 text-slate-900">
                     <Link
@@ -199,6 +306,9 @@ export function InvoicesPage() {
                   <td className="py-2 pr-4 whitespace-nowrap">
                     {formatMoney(item.amount, i18n.language)}
                   </td>
+                  <td className="py-2 pr-4 whitespace-nowrap">
+                    <DueCell item={item} format={formatDate} />
+                  </td>
                   <td className="py-2 pr-4">
                     {item.paid ? (
                       <span className="text-green-800">
@@ -210,12 +320,64 @@ export function InvoicesPage() {
                     )}
                   </td>
                   <td className="py-2 pr-4">{item.payment_method ?? "–"}</td>
-                  <td className="py-2 pr-4">{item.instance_name}</td>
+                  {multiple && <td className="py-2 pr-4">{item.instance_name}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {data && data.total > 0 && (
+        <nav
+          aria-label={t("invoices.pages.label")}
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"
+        >
+          <span className="text-slate-700">
+            {t("invoices.pages.summary", { page: shownPage, pages, total: data.total })}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="page-size">{t("invoices.pages.size")}</Label>
+            <select
+              id="page-size"
+              className={`${SELECT_CLASS} w-20`}
+              value={pageSize}
+              onChange={(event) => {
+                const size = Number(event.target.value) as PageSize;
+                window.localStorage.setItem(PAGE_SIZE_KEY, String(size));
+                setPageSize(size);
+                setPage(1);
+              }}
+            >
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={shownPage <= 1}
+              onClick={() => {
+                setPage(shownPage - 1);
+              }}
+            >
+              {t("invoices.pages.previous")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={shownPage >= pages}
+              onClick={() => {
+                setPage(shownPage + 1);
+              }}
+            >
+              {t("invoices.pages.next")}
+            </Button>
+          </div>
+        </nav>
       )}
     </Card>
   );

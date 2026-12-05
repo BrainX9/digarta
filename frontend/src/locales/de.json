@@ -558,7 +558,8 @@
       "paid": "Bezahlt",
       "payment_method": "Zahlungsart",
       "amount": "Betrag",
-      "paid_on": "Bezahlt am"
+      "paid_on": "Bezahlt am",
+      "due_on": "Zahlungsziel"
     },
     "settings": {
       "title": "Rechnungen konfigurieren",
@@ -583,7 +584,7 @@
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
       },
-      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnungen gelten und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag und Bezahlt am sind. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
+      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnung zählen und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag, Bezahlt am und Zahlungsziel sind. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
       "noInstances": "Lege zuerst unter „Paperless-Instanzen“ eine Instanz an."
     },
     "sync": "Mit Paperless abgleichen",
@@ -604,7 +605,13 @@
       "paidOnly": "Bezahlt",
       "correspondent": "Korrespondent",
       "document_type": "Dokumenttyp",
-      "instance": "Instanz"
+      "instance": "Instanz",
+      "due": "Fälligkeit",
+      "dueAll": "Alle",
+      "overdue": "Überfällig",
+      "today": "Heute fällig",
+      "upcoming": "Noch nicht fällig",
+      "none": "Ohne Zahlungsziel"
     },
     "columns": {
       "title": "Titel",
@@ -614,7 +621,8 @@
       "amount": "Betrag",
       "status": "Status",
       "method": "Zahlungsart",
-      "instance": "Instanz"
+      "instance": "Instanz",
+      "due": "Fällig am"
     },
     "errors": {
       "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
@@ -647,6 +655,28 @@
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
       }
+    },
+    "due": {
+      "overdue": "Überfällig",
+      "today": "Heute fällig"
+    },
+    "sort": {
+      "byDue": "Nach Zahlungsziel sortieren",
+      "byCreated": "Nach Datum sortieren (neueste zuerst)"
+    },
+    "totals": {
+      "label": "Offen:",
+      "count": "{{count}} Rechnungen",
+      "withoutAmount_one": "{{count}} offene Rechnung ohne Betrag",
+      "withoutAmount_other": "{{count}} offene Rechnungen ohne Betrag",
+      "none": "Keine offenen Beträge."
+    },
+    "pages": {
+      "summary": "Seite {{page}} von {{pages}} · {{total}} Rechnungen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "size": "Pro Seite",
+      "label": "Seiten"
     }
   },
   "admin": {

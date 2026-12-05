@@ -33,6 +33,7 @@ class FieldRole(StrEnum):
     PAYMENT_METHOD = "payment_method"
     AMOUNT = "amount"
     PAID_ON = "paid_on"
+    DUE_ON = "due_on"
 
 
 DATA_TYPES: Final = {
@@ -40,12 +41,14 @@ DATA_TYPES: Final = {
     FieldRole.PAYMENT_METHOD: "select",
     FieldRole.AMOUNT: "monetary",
     FieldRole.PAID_ON: "date",
+    FieldRole.DUE_ON: "date",
 }
 COLUMNS: Final = {
     FieldRole.PAID: "paid_field_id",
     FieldRole.PAYMENT_METHOD: "payment_method_field_id",
     FieldRole.AMOUNT: "amount_field_id",
     FieldRole.PAID_ON: "paid_on_field_id",
+    FieldRole.DUE_ON: "due_on_field_id",
 }
 # Created fields (decided by the PO): names, select options and the default currency.
 NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
@@ -66,6 +69,7 @@ NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
         "extra_data": {"default_currency": "EUR"},
     },
     FieldRole.PAID_ON: {"name": "Bezahlt am", "data_type": "date"},
+    FieldRole.DUE_ON: {"name": "Zahlungsziel", "data_type": "date"},
 }
 
 
