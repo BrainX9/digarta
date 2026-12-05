@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     paperless_check_rate_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
     # Metadata caches older than this are refreshed by the worker (#27); 6 hours by default.
     paperless_metadata_max_age_minutes: int = Field(default=360, ge=15, le=7 * 24 * 60)
+    # Update hint for admins (0.3.0): at most once a day the latest stable release is read from
+    # the GitHub API (no user or instance data is sent). "false" switches it off.
+    update_check: bool = True
 
     # Server (``digarta serve``)
     # Binding all interfaces is container-internal; Compose decides what is published.

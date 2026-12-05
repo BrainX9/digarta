@@ -134,6 +134,52 @@ describe("layout", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("shows admins a newer release in the footer", async () => {
+    const update = (available: boolean) => ({
+      enabled: true,
+      current: "0.3.0",
+      latest: available ? "0.4.0" : "0.3.0",
+      update_available: available,
+      release_url: available ? "https://github.com/BrainX9/digarta/releases/tag/v0.4.0" : null,
+      checked_at: "2026-12-05T09:00:00Z",
+    });
+    const requests = mockApi({
+      "GET /api/v1/auth/me": () => json({ ...ALICE, role: "admin" }),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/admin/update": () => json(update(true)),
+      "GET /api/v1/documents": () => json({ items: [], next_cursor: null }),
+    });
+    const view = await renderApp("/");
+    const link = await screen.findByRole("link", {
+      name: "Update available: 0.4.0 (release notes)",
+    });
+    expect(link).toHaveAttribute("href", "https://github.com/BrainX9/digarta/releases/tag/v0.4.0");
+    view.unmount();
+
+    mockApi({
+      "GET /api/v1/auth/me": () => json(ALICE),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/admin/update": () => json(update(true)),
+      "GET /api/v1/documents": () => json({ items: [], next_cursor: null }),
+    });
+    await renderApp("/");
+    expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
+    expect(screen.queryByText(/Update available/)).not.toBeInTheDocument();
+    expect(requests.filter((r) => r.url.includes("/admin/update"))).toHaveLength(1);
+  });
+
+  it("shows nothing when the update check fails", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json({ ...ALICE, role: "admin" }),
+      "GET /api/v1/meta": () => json(META),
+      "GET /api/v1/admin/update": () => json({ detail: "x" }, 500),
+      "GET /api/v1/documents": () => json({ items: [], next_cursor: null }),
+    });
+    await renderApp("/");
+    expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
+    expect(screen.queryByText(/Update available/)).not.toBeInTheDocument();
+  });
+
   it("switches the language and remembers the choice", async () => {
     anonymousApi();
     await renderApp("/login");

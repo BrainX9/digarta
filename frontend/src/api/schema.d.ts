@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Update Status
+         * @description Is a newer stable release available? Checked at most once a day; never installs.
+         */
+        get: operations["update_status_api_v1_admin_update_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/models": {
         parameters: {
             query?: never;
@@ -1846,6 +1866,30 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** UpdateStatus */
+        UpdateStatus: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Current */
+            current: string;
+            /**
+             * Enabled
+             * @description False when DIGARTA_UPDATE_CHECK=false
+             */
+            enabled: boolean;
+            /**
+             * Latest
+             * @description Latest stable release, if it could be read
+             */
+            latest: string | null;
+            /**
+             * Release Url
+             * @description Release notes of the newer version
+             */
+            release_url: string | null;
+            /** Update Available */
+            update_available: boolean;
+        };
         /**
          * UploadSource
          * @enum {string}
@@ -2633,6 +2677,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_status_api_v1_admin_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
         };

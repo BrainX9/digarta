@@ -27,6 +27,8 @@ x-app-environment: &app-environment
   DIGARTA_SECRET_KEY_FILE: /run/secrets/digarta_key
   # Private network targets DIGARTA may connect to, e.g. "paperless,192.168.1.0/24" (ADR-0011).
   DIGARTA_OUTBOUND_ALLOWED_PRIVATE: ${DIGARTA_OUTBOUND_ALLOWED_PRIVATE:-}
+  # Update hint for admins: reads the latest release from GitHub once a day; "false" = off.
+  DIGARTA_UPDATE_CHECK: ${DIGARTA_UPDATE_CHECK:-true}
 
 services:
   db:
@@ -55,7 +57,7 @@ services:
 
   app:
     <<: *hardening
-    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:?set DIGARTA_VERSION in .env, e.g. 0.1.0}
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
     command: ["serve"]
     environment:
       <<: *app-environment
@@ -80,7 +82,7 @@ services:
 
   worker:
     <<: *hardening
-    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:?set DIGARTA_VERSION in .env, e.g. 0.1.0}
+    image: ghcr.io/brainx9/digarta:${DIGARTA_VERSION:-latest}
     command: ["worker"]
     environment:
       <<: *app-environment

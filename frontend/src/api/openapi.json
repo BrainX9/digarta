@@ -2783,6 +2783,69 @@
         "title": "UpdateProviderRequest",
         "type": "object"
       },
+      "UpdateStatus": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "False when DIGARTA_UPDATE_CHECK=false",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest stable release, if it could be read",
+            "title": "Latest"
+          },
+          "release_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Release notes of the newer version",
+            "title": "Release Url"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "current",
+          "latest",
+          "update_available",
+          "release_url",
+          "checked_at"
+        ],
+        "title": "UpdateStatus",
+        "type": "object"
+      },
       "UploadSource": {
         "enum": [
           "web",
@@ -3674,6 +3737,29 @@
         },
         "summary": "Update Ai Settings",
         "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/update": {
+      "get": {
+        "description": "Is a newer stable release available? Checked at most once a day; never installs.",
+        "operationId": "update_status_api_v1_admin_update_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Status",
+        "tags": [
+          "meta",
           "admin"
         ]
       }

@@ -14,7 +14,7 @@ TLS is terminated by your reverse proxy (for example the Synology reverse proxy)
 
 1. Put `compose.yaml` and a `.env` file (from `.env.example`) into one directory.
 2. Set `DIGARTA_DB_PASSWORD` to a URL-safe random value: `openssl rand -hex 24`.
-   Set `DIGARTA_VERSION` to the release you want to run, for example `0.1.0` (required; there is no `latest` tag during the beta). Releases: <https://github.com/BrainX9/digarta/releases>. To verify the image, see [docs/releasing.md](../releasing.md#verifying-an-image).
+   Set `DIGARTA_VERSION` to the release you want to run, for example `0.3.0` (recommended), or leave it unset for `latest`, the newest stable release (since 0.3.0). Releases: <https://github.com/BrainX9/digarta/releases>. To verify the image, see [docs/releasing.md](../releasing.md#verifying-an-image).
 3. Create the master key for stored Paperless-ngx tokens (ADR-0005). It is a Docker secret, separate from the database:
 
    ```sh

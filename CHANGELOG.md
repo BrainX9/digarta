@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Update hint for admins:** "Update available: X.Y.Z" with a link to the release notes appears in the footer when a newer stable release exists. GitHub is asked at most once a day, with a 5 s timeout and no personal or configuration data. Nothing is installed automatically. Switch it off with `DIGARTA_UPDATE_CHECK=false`.
+
+### Changed
+
+- **End of the beta:** releases from 0.3.0 on are normal GitHub releases, and the image gets the tag `latest` (only for the highest stable version). Pre-releases are tagged `vX.Y.Z-rc.N` and never get `latest`.
+- `compose.yaml`: `DIGARTA_VERSION` is optional; unset means `latest`. A fixed version is still recommended.
+
 ## [0.2.1] - 2026-12-05
 
 Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSION=0.2.1`, then `docker compose pull && docker compose up -d`.

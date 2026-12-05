@@ -5,7 +5,7 @@ name: Release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
   workflow_dispatch:
 
 permissions: {}
@@ -16,8 +16,6 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/brainx9/digarta
-  # Beta phase: GitHub pre-release, title suffix "Beta", no `latest` tag. Ending it is a PO decision.
-  BETA: "true"
 
 jobs:
   ci:
@@ -37,10 +35,13 @@ jobs:
       tags: ${{ steps.plan.outputs.tags }}
       dry_run: ${{ steps.plan.outputs.dry_run }}
       title: ${{ steps.plan.outputs.title }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      latest: ${{ steps.plan.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # all tags: `latest` only for the highest stable version
       # Tag must match pyproject.toml, __init__.py and a CHANGELOG section.
       - id: plan
         run: scripts/release.sh plan
@@ -198,6 +199,8 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           TITLE: ${{ needs.verify.outputs.title }}
           DIGEST: ${{ needs.publish.outputs.digest }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          LATEST: ${{ needs.verify.outputs.latest }}
         run: |
           {
             scripts/release.sh notes "$VERSION"
@@ -206,7 +209,7 @@ jobs:
             printf 'Verify the build provenance:\n\n```sh\ngh attestation verify oci://%s:%s --repo %s\n```\n' \
               "$IMAGE" "$VERSION" "$GITHUB_REPOSITORY"
           } > notes.md
-          prerelease=()
-          [[ "$BETA" == "true" ]] && prerelease=(--prerelease --latest=false)
+          flags=("--latest=$LATEST")
+          [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE" \
-            --notes-file notes.md "${prerelease[@]}" sbom/*.spdx.json
+            --notes-file notes.md "${flags[@]}" sbom/*.spdx.json

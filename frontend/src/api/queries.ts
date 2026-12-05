@@ -8,6 +8,7 @@ import {
   type DocumentInfo,
   type InstanceMeta,
 } from "./client";
+import type { components } from "./schema";
 
 export const meQueryKey = ["auth", "me"] as const;
 export const metaQueryKey = ["meta"] as const;
@@ -41,6 +42,22 @@ export function useInstanceMeta() {
       return data;
     },
     staleTime: Infinity,
+  });
+}
+
+export type UpdateStatus = components["schemas"]["UpdateStatus"];
+
+/** Newer stable release for admins (checked by the server at most once a day). */
+export function useUpdateStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: ["admin", "update"] as const,
+    enabled,
+    queryFn: async (): Promise<UpdateStatus | null> => {
+      const { data } = await api.GET("/api/v1/admin/update");
+      return data ?? null;
+    },
+    retry: false,
+    staleTime: 60 * 60 * 1000,
   });
 }
 
