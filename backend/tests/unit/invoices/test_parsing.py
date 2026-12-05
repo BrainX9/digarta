@@ -2,6 +2,8 @@
 
 import datetime as dt
 
+import pytest
+
 from digarta.invoices import listing, sync
 from digarta.invoices.models import InvoiceSettings
 from digarta.paperless.metadata import MetadataKind
@@ -67,3 +69,16 @@ def test_list_helpers() -> None:
     assert listing._option(options, "o1") == "Bar"
     assert listing._option(options, "o9") == "o9"
     assert listing._option(None, 5) is None
+
+
+async def test_ignored_page_parameters_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    from digarta.paperless.api import PaperlessError
+
+    async def same_page(*_: object, **__: object) -> tuple[object, str]:
+        return {"count": 60, "results": [{"id": i, "title": "t"} for i in range(1, 26)]}, "3.5.1"
+
+    monkeypatch.setattr(sync, "get_json", same_page)
+    settings = InvoiceSettings(document_type_ids=[2], only_open=False, paid_field_id=None)
+    with pytest.raises(PaperlessError) as caught:
+        await sync.fetch(None, "http://paperless", "t", settings)  # type: ignore[arg-type]
+    assert caught.value.code == "pagination_ignored"

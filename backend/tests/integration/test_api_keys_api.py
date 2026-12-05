@@ -119,7 +119,7 @@ async def test_key_is_shown_once_and_stored_hashed(
         assert record.key_hash == token_hash(key)
         stored = " ".join(str(v) for v in vars(record).values())
         assert key not in stored
-        secret = key.rsplit("_", 1)[1]
+        secret = key.split("_", 2)[2]  # the token itself may contain "_"
         assert secret not in stored
         event = await db.scalar(
             select(AuditEvent).where(

@@ -29,7 +29,8 @@
     "logout": "Sign out",
     "paperless": "Paperless",
     "aiProviders": "AI providers",
-    "invoices": "Invoices"
+    "invoices": "Invoices",
+    "admin": "Administration"
   },
   "status": {
     "loading": "Loading…"
@@ -256,7 +257,7 @@
     "loadError": "The Paperless-ngx instances could not be loaded.",
     "noEncryption": "The server has no encryption key yet, so tokens cannot be stored. An administrator has to set DIGARTA_SECRET_KEY_FILE.",
     "empty": "No Paperless-ngx instance has been set up yet. Ask an administrator.",
-    "emptyAdmin": "No Paperless-ngx instance has been set up yet. Add one below.",
+    "emptyAdmin": "No Paperless-ngx instance has been set up yet. Add one under Administration → Paperless-ngx instances.",
     "status": {
       "none": "Not connected.",
       "connected": "Connected as {{username}} (Paperless-ngx {{version}}).",
@@ -291,7 +292,8 @@
       "token_unreadable": "The stored token can no longer be decrypted (the server key changed). Please enter the token again.",
       "encryption_unavailable": "The server has no encryption key, so tokens cannot be stored.",
       "unknown": "Something went wrong. Please try again.",
-      "refresh_failed": "Updating failed unexpectedly. It will be tried again later."
+      "refresh_failed": "Updating failed unexpectedly. It will be tried again later.",
+      "pagination_ignored": "Paperless-ngx returns the same entries for every page: the page parameters do not arrive (often a reverse proxy that drops the query string). So not all entries are loaded."
     },
     "admin": {
       "title": "Manage instances",
@@ -580,7 +582,9 @@
         "token_unreadable": "Your stored token cannot be decrypted; save it again.",
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
-      }
+      },
+      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount and Paid on. The choices use your own connection to the instance.",
+      "noInstances": "Add an instance under “Paperless-ngx instances” first."
     },
     "sync": "Sync with Paperless",
     "syncing": "Syncing…",
@@ -620,7 +624,8 @@
       "target_blocked": "DIGARTA may not reach this address (DIGARTA_OUTBOUND_ALLOWED_PRIVATE).",
       "unreachable": "Paperless-ngx cannot be reached.",
       "timeout": "Paperless-ngx did not answer in time.",
-      "sync_failed": "The sync failed."
+      "sync_failed": "The sync failed.",
+      "pagination_ignored": "Paperless-ngx returns the same entries for every page: the page parameters do not arrive (often a reverse proxy that drops the query string). So not all entries are loaded."
     },
     "edit": {
       "back": "Back to invoices",
@@ -642,6 +647,16 @@
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
       }
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "sections": "Administration sections",
+    "onlyAdmins": "Only administrators can open this area.",
+    "tabs": {
+      "paperless": "Paperless-ngx instances",
+      "invoices": "Invoices",
+      "ai-providers": "AI providers"
     }
   }
 }

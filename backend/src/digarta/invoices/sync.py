@@ -25,7 +25,7 @@ from digarta.invoices.models import InvoiceDocument, InvoiceSettings, InvoiceSyn
 from digarta.jobs.enqueue import defer_in_transaction
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
-from digarta.paperless.api import PaperlessError, clean_text, get_json
+from digarta.paperless.api import PaperlessError, PaperlessErrorCode, clean_text, get_json
 from digarta.paperless.connections import TOKEN_UNREADABLE, decrypt_token
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
 
@@ -140,10 +140,12 @@ async def fetch(
         count, results = body.get("count"), body.get("results")
         if isinstance(count, bool) or not isinstance(count, int) or not isinstance(results, list):
             raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+        new_ids = 0
         for raw in results:
             item = parse_document(raw)
             if item is None or item["paperless_id"] in seen:
                 continue
+            new_ids += 1
             if len(result.items) >= MAX_INVOICES:
                 result.truncated = True
                 return result
@@ -152,6 +154,8 @@ async def fetch(
         received += len(results)
         if not results or received >= count:
             return result
+        if page > 1 and new_ids == 0:
+            raise PaperlessError(PaperlessErrorCode.PAGINATION_IGNORED)
         page += 1
 
 

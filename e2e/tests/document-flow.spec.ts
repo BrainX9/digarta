@@ -47,14 +47,15 @@ test("a document goes from upload to Paperless-ngx only with explicit approval",
   // The admin sets up the Paperless-ngx instance and the AI provider.
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, ADMIN);
-  await admin.getByRole("link", { name: "Paperless" }).click();
+  await admin.getByRole("link", { name: "Administration" }).click();
+  const sections = admin.getByRole("navigation", { name: "Bereiche der Administration" });
   await admin.getByLabel("Name", { exact: true }).fill("Heim");
   await admin
     .getByLabel("Adresse", { exact: true })
     .fill("http://paperless:8000");
   await admin.getByRole("button", { name: "Instanz hinzufügen" }).click();
   await expect(admin.getByRole("status")).toBeVisible();
-  await admin.getByRole("link", { name: "KI-Anbieter" }).click();
+  await sections.getByRole("link", { name: "KI-Anbieter" }).click();
   await expect(
     admin.getByRole("heading", { name: "KI-Anbieter", exact: true }),
   ).toBeVisible();

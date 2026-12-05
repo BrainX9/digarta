@@ -20,6 +20,7 @@ export const CONNECTION_ERRORS = [
   "token_unreadable",
   "encryption_unavailable",
   "refresh_failed",
+  "pagination_ignored",
 ] as const;
 export type ConnectionError = (typeof CONNECTION_ERRORS)[number];
 
