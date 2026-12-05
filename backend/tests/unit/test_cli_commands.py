@@ -58,9 +58,11 @@ def test_healthcheck_app_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main(["healthcheck", "app"]) == 1
 
 
-@pytest.mark.usefixtures("env")
-def test_healthcheck_worker_without_database() -> None:
-    assert cli.main(["healthcheck", "worker"]) == 1  # nothing listens on port 1
+def test_healthcheck_worker_without_heartbeat(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    assert cli.main(["healthcheck", "worker"]) == 1
 
 
 def test_healthcheck_app_honours_listen_port(monkeypatch: pytest.MonkeyPatch) -> None:

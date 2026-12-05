@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Migration 0023 adds the tables for these runs.
 - Invoices: **"Adjust view"** lets you choose which columns the list shows and in which order, including a new column "Paid on". It is stored per user, so it survives reloads and new sign-ins, and "Restore default" goes back. The title always stays. Migration 0024 adds the personal settings.
 
+### Changed
+
+- **Lower idle CPU:** lighter container health checks, every 60 s instead of 30 s. The app check is plain Python without loading DIGARTA. The worker check only reads a heartbeat file, with no Python and no new database connection. Measured idle averages: app 0.1 %, worker 0.3 % (see docs/operations/resources.md). Replace `compose.yaml` when updating.
+
 ## [0.3.0] - 2026-12-05
 
 First release after the beta. The image now also gets the tag `latest`.
