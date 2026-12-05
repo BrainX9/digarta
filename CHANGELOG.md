@@ -16,7 +16,7 @@ Update: replace `compose.yaml` with the one of this release, set `DIGARTA_VERSIO
 
 ### Fixed
 
-- If Paperless-ngx returns the same entries for every page (page parameters dropped on the way, for example by a reverse proxy), DIGARTA no longer silently keeps only the first 25. Metadata refresh and invoice sync stop with the clear error `pagination_ignored`, and the Synology guide explains how to check and fix it.
+- If Paperless-ngx returns the same entries for every page (page parameters dropped on the way, for example by a reverse proxy), DIGARTA no longer silently keeps only the first 25. Metadata refresh and invoice sync stop with the clear error `pagination_ignored`, and the Synology guide explains how to check and fix it. The guide also explains the most common cause of a short list: the Paperless-ngx token belongs to a user who may not see all objects.
 
 ## [0.2.0] - 2026-12-04
 
