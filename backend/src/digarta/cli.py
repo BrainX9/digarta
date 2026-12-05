@@ -20,15 +20,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-# Heavy imports happen inside the commands: `digarta healthcheck` runs every 30 s and must
-# stay cheap (standard library plus psycopg only).
+# Heavy imports happen inside the commands: `digarta healthcheck` must stay cheap (standard
+# library only). Compose runs even lighter equivalents (see compose.yaml).
 if TYPE_CHECKING:
     from digarta.core.config import Settings
 
 # Relative to the working directory: /app in the image, backend/ during development.
 ALEMBIC_INI: Final = Path("alembic.ini")
 HEALTH_TIMEOUT_SECONDS: Final = 3
-WORKER_HEARTBEAT_MAX_AGE_SECONDS: Final = 60
+WORKER_HEARTBEAT_MAX_AGE_SECONDS: Final = 90
 
 
 def _read_password(from_stdin: bool) -> str:
@@ -235,21 +235,14 @@ def _check_app() -> bool:
 
 
 def _check_worker() -> bool:
-    """The database is reachable and at least one worker sent a recent heartbeat."""
-    import psycopg
+    """The worker wrote its heartbeat file recently (it does so while the database answers)."""
+    import tempfile
+    import time
 
-    url = os.environ.get("DIGARTA_DATABASE_URL", "").replace(
-        "postgresql+psycopg://", "postgresql://", 1
-    )
+    path = Path(tempfile.gettempdir()) / "digarta-worker-heartbeat"
     try:
-        with psycopg.connect(url, connect_timeout=HEALTH_TIMEOUT_SECONDS) as connection:
-            row = connection.execute(
-                "SELECT count(*) FROM procrastinate_workers "
-                "WHERE last_heartbeat > now() - make_interval(secs => %s)",
-                (WORKER_HEARTBEAT_MAX_AGE_SECONDS,),
-            ).fetchone()
-            return bool(row and row[0])
-    except psycopg.Error:
+        return time.time() - path.stat().st_mtime < WORKER_HEARTBEAT_MAX_AGE_SECONDS
+    except OSError:
         return False
 
 
