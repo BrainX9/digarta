@@ -69,7 +69,7 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 
 USER 10001:10001
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD ["digarta", "healthcheck", "app"]
+HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["python", "-I", "-S", "-c", "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status != 200)"]
 ENTRYPOINT ["digarta"]
 CMD ["serve"]
