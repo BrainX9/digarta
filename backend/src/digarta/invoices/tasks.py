@@ -7,7 +7,7 @@ import structlog
 from procrastinate.job_context import JobContext
 
 from digarta.core.config import get_settings
-from digarta.invoices import sync
+from digarta.invoices import bulk, sync
 from digarta.jobs.app import QUEUE_EXPORT, QUEUE_MAINTENANCE, app
 from digarta.jobs.maintenance import session_factory
 from digarta.jobs.timeouts import with_timeout
@@ -44,3 +44,16 @@ async def sync_stale_invoices(context: JobContext, timestamp: int) -> None:
         max_age=timedelta(minutes=settings.paperless_metadata_max_age_minutes),
     )
     await log.ainfo("stale invoice caches requested", connections=requested)
+
+
+@app.task(name="run_bulk_operation", queue=QUEUE_EXPORT, pass_context=True)
+async def run_bulk_operation(context: JobContext, operation_id: str) -> None:
+    """Process a confirmed bulk status change (0.4.0); safe to run again after a restart."""
+    settings = get_settings()
+    await bulk.run(
+        session_factory(context),
+        uuid.UUID(operation_id),
+        box=secret_box(settings),
+        client=outbound_client(settings),
+        now=datetime.now(UTC),
+    )

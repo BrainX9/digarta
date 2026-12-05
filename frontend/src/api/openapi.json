@@ -307,6 +307,138 @@
         "title": "AvailableModel",
         "type": "object"
       },
+      "BulkAction": {
+        "enum": [
+          "paid",
+          "open"
+        ],
+        "title": "BulkAction",
+        "type": "string"
+      },
+      "BulkFilter": {
+        "description": "The filters of the list (GET /api/v1/invoices) for \"all filtered invoices\".",
+        "properties": {
+          "correspondent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "due": {
+            "$ref": "#/components/schemas/DueFilter",
+            "default": "all"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/PaidFilter",
+            "default": "all"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today"
+          }
+        },
+        "title": "BulkFilter",
+        "type": "object"
+      },
+      "BulkOperationInfo": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BulkAction"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failed_items": {
+            "items": {
+              "$ref": "#/components/schemas/FailedInvoice"
+            },
+            "title": "Failed Items",
+            "type": "array"
+          },
+          "finished": {
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unchanged": {
+            "description": "Already in the target state",
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "created_at",
+          "finished",
+          "total",
+          "pending",
+          "updated",
+          "unchanged",
+          "failed",
+          "failed_items"
+        ],
+        "title": "BulkOperationInfo",
+        "type": "object"
+      },
       "ChatMessageInfo": {
         "properties": {
           "ai_external": {
@@ -1201,6 +1333,35 @@
         "title": "ErrorCode",
         "type": "string"
       },
+      "FailedInvoice": {
+        "properties": {
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "paperless_id": {
+            "title": "Paperless Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "paperless_id",
+          "title",
+          "error_code"
+        ],
+        "title": "FailedInvoice",
+        "type": "object"
+      },
       "FieldDefinition": {
         "properties": {
           "data_type": {
@@ -1635,6 +1796,27 @@
           "paid_on"
         ],
         "title": "InvoiceItem",
+        "type": "object"
+      },
+      "InvoiceKey": {
+        "properties": {
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "paperless_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Paperless Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance_id",
+          "paperless_id"
+        ],
+        "title": "InvoiceKey",
         "type": "object"
       },
       "InvoiceList": {
@@ -2685,6 +2867,62 @@
         ],
         "title": "Stage",
         "type": "string"
+      },
+      "StartBulkOperation": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BulkAction"
+          },
+          "exclude": {
+            "description": "Only with filter",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceKey"
+            },
+            "maxItems": 1000,
+            "title": "Exclude",
+            "type": "array"
+          },
+          "expected_count": {
+            "description": "The count the user confirmed",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Expected Count",
+            "type": "integer"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BulkFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "… all filtered invoices"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/InvoiceKey"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chosen invoices, or …",
+            "title": "Items"
+          }
+        },
+        "required": [
+          "action",
+          "expected_count"
+        ],
+        "title": "StartBulkOperation",
+        "type": "object"
       },
       "StructuredOutput": {
         "enum": [
@@ -5183,6 +5421,132 @@
         "summary": "Document Texts",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/invoice-operations": {
+      "post": {
+        "description": "Mark the chosen (or all filtered) own invoices as paid or open in Paperless-ngx.\n\nOnly the user's own cached invoices count; the confirmed ``expected_count`` must match the\nresolved list, so nothing that appeared meanwhile is changed. A worker processes it; poll\nGET for the result.",
+        "operationId": "start_bulk_operation_api_v1_invoice_operations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBulkOperation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown operation (or one of another user)"
+          },
+          "409": {
+            "description": "empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry"
+          },
+          "422": {
+            "description": "Neither or both of items and filter, or exclude without filter"
+          }
+        },
+        "summary": "Start Bulk Operation",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoice-operations/{operation_id}": {
+      "get": {
+        "operationId": "get_bulk_operation_api_v1_invoice_operations__operation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Operation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown operation (or one of another user)"
+          },
+          "409": {
+            "description": "empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry"
+          },
+          "422": {
+            "description": "Neither or both of items and filter, or exclude without filter"
+          }
+        },
+        "summary": "Get Bulk Operation",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoice-operations/{operation_id}/retry": {
+      "post": {
+        "description": "Run the failed invoices of a finished operation again (those still accessible).",
+        "operationId": "retry_bulk_operation_api_v1_invoice_operations__operation_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Operation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown operation (or one of another user)"
+          },
+          "409": {
+            "description": "empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry"
+          },
+          "422": {
+            "description": "Neither or both of items and filter, or exclude without filter"
+          }
+        },
+        "summary": "Retry Bulk Operation",
+        "tags": [
+          "invoices"
         ]
       }
     },

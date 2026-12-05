@@ -600,6 +600,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoice-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Bulk Operation
+         * @description Mark the chosen (or all filtered) own invoices as paid or open in Paperless-ngx.
+         *
+         *     Only the user's own cached invoices count; the confirmed ``expected_count`` must match the
+         *     resolved list, so nothing that appeared meanwhile is changed. A worker processes it; poll
+         *     GET for the result.
+         */
+        post: operations["start_bulk_operation_api_v1_invoice_operations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoice-operations/{operation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bulk Operation */
+        get: operations["get_bulk_operation_api_v1_invoice_operations__operation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoice-operations/{operation_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Bulk Operation
+         * @description Run the failed invoices of a finished operation again (those still accessible).
+         */
+        post: operations["retry_bulk_operation_api_v1_invoice_operations__operation_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices": {
         parameters: {
             query?: never;
@@ -945,6 +1006,60 @@ export interface components {
             /** Provider Name */
             provider_name: string;
         };
+        /**
+         * BulkAction
+         * @enum {string}
+         */
+        BulkAction: "paid" | "open";
+        /**
+         * BulkFilter
+         * @description The filters of the list (GET /api/v1/invoices) for "all filtered invoices".
+         */
+        BulkFilter: {
+            /** Correspondent */
+            correspondent?: number | null;
+            /** Document Type */
+            document_type?: number | null;
+            /** @default all */
+            due: components["schemas"]["DueFilter"];
+            /** Instance */
+            instance?: string | null;
+            /** @default all */
+            paid: components["schemas"]["PaidFilter"];
+            /** Today */
+            today?: string | null;
+        };
+        /** BulkOperationInfo */
+        BulkOperationInfo: {
+            action: components["schemas"]["BulkAction"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failed */
+            failed: number;
+            /** Failed Items */
+            failed_items: components["schemas"]["FailedInvoice"][];
+            /** Finished */
+            finished: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pending */
+            pending: number;
+            /** Total */
+            total: number;
+            /**
+             * Unchanged
+             * @description Already in the target state
+             */
+            unchanged: number;
+            /** Updated */
+            updated: number;
+        };
         /** ChatMessageInfo */
         ChatMessageInfo: {
             /** Ai External */
@@ -1271,6 +1386,20 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "token_unreadable";
+        /** FailedInvoice */
+        FailedInvoice: {
+            /** Error Code */
+            error_code: string;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Paperless Id */
+            paperless_id: number;
+            /** Title */
+            title: string;
+        };
         /** FieldDefinition */
         FieldDefinition: {
             /** Data Type */
@@ -1427,6 +1556,16 @@ export interface components {
             payment_method: string | null;
             /** Title */
             title: string;
+        };
+        /** InvoiceKey */
+        InvoiceKey: {
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Paperless Id */
+            paperless_id: number;
         };
         /** InvoiceList */
         InvoiceList: {
@@ -1866,6 +2005,27 @@ export interface components {
          * @enum {string}
          */
         Stage: "ocr" | "ai" | "export";
+        /** StartBulkOperation */
+        StartBulkOperation: {
+            action: components["schemas"]["BulkAction"];
+            /**
+             * Exclude
+             * @description Only with filter
+             */
+            exclude?: components["schemas"]["InvoiceKey"][];
+            /**
+             * Expected Count
+             * @description The count the user confirmed
+             */
+            expected_count: number;
+            /** @description … all filtered invoices */
+            filter?: components["schemas"]["BulkFilter"] | null;
+            /**
+             * Items
+             * @description Chosen invoices, or …
+             */
+            items?: components["schemas"]["InvoiceKey"][] | null;
+        };
         /**
          * StructuredOutput
          * @enum {string}
@@ -3859,6 +4019,137 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    start_bulk_operation_api_v1_invoice_operations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBulkOperation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationInfo"];
+                };
+            };
+            /** @description Unknown operation (or one of another user) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither or both of items and filter, or exclude without filter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_bulk_operation_api_v1_invoice_operations__operation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationInfo"];
+                };
+            };
+            /** @description Unknown operation (or one of another user) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither or both of items and filter, or exclude without filter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retry_bulk_operation_api_v1_invoice_operations__operation_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationInfo"];
+                };
+            };
+            /** @description Unknown operation (or one of another user) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty, too_many, selection_changed (with count), operation_running, not_finished, nothing_to_retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither or both of items and filter, or exclude without filter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

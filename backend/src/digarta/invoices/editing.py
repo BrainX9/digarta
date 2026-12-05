@@ -56,20 +56,20 @@ class InvoiceDetail:
 
 
 @dataclass(frozen=True)
-class _Context:
+class Context:
     connection: PaperlessConnection
     instance: PaperlessInstance
     settings: InvoiceSettings
     token: str
 
 
-async def _context(
+async def context(
     db: AsyncSession,
-    principal: Principal,
+    user_id: uuid.UUID,
     instance_id: uuid.UUID,
     paperless_id: int,
     box: SecretBox | None,
-) -> _Context:
+) -> Context:
     row = (
         await db.execute(
             select(PaperlessConnection, PaperlessInstance, InvoiceSettings)
@@ -81,7 +81,7 @@ async def _context(
                 & (InvoiceDocument.paperless_id == paperless_id),
             )
             .where(
-                PaperlessConnection.user_id == principal.user_id,
+                PaperlessConnection.user_id == user_id,
                 PaperlessConnection.instance_id == instance_id,
             )
         )
@@ -95,11 +95,11 @@ async def _context(
         token = decrypt_token(box, connection)
     except DecryptionError:
         raise InvoiceEditError(TOKEN_UNREADABLE) from None
-    return _Context(connection, instance, settings, token)
+    return Context(connection, instance, settings, token)
 
 
-async def _fetch(
-    client: OutboundClient, ctx: _Context, paperless_id: int
+async def fetch(
+    client: OutboundClient, ctx: Context, paperless_id: int
 ) -> tuple[dict[str, object], str]:
     try:
         body, _ = await get_json(
@@ -119,7 +119,7 @@ async def _fetch(
 
 
 async def _detail(
-    db: AsyncSession, ctx: _Context, item: dict[str, object], modified: str
+    db: AsyncSession, ctx: Context, item: dict[str, object], modified: str
 ) -> InvoiceDetail:
     metadata = list(
         await db.scalars(
@@ -154,8 +154,8 @@ async def load(
     client: OutboundClient,
 ) -> InvoiceDetail:
     """The document as Paperless-ngx has it now (live, not from the cache)."""
-    ctx = await _context(db, principal, instance_id, paperless_id, box)
-    item, modified = await _fetch(client, ctx, paperless_id)
+    ctx = await context(db, principal.user_id, instance_id, paperless_id, box)
+    item, modified = await fetch(client, ctx, paperless_id)
     return await _detail(db, ctx, item, modified)
 
 
@@ -172,7 +172,7 @@ async def save(
     client: OutboundClient,
     now: datetime,
 ) -> InvoiceDetail:
-    ctx = await _context(db, principal, instance_id, paperless_id, box)
+    ctx = await context(db, principal.user_id, instance_id, paperless_id, box)
     try:
         known = await known_metadata(db, principal.user_id, instance_id)
     except RevisionError as exc:
@@ -188,7 +188,7 @@ async def save(
     )
     if errors:
         raise InvoiceEditError("invalid_metadata", errors)
-    current, current_modified = await _fetch(client, ctx, paperless_id)
+    current, current_modified = await fetch(client, ctx, paperless_id)
     if current_modified != modified:
         raise InvoiceEditError("conflict")
     # Every existing field is sent again (PATCH replaces the list); the edit wins.

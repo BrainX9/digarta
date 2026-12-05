@@ -225,6 +225,147 @@ describe("invoices page", () => {
     expect(screen.getByText("1 open invoice without an amount")).toBeInTheDocument();
   });
 
+  it("changes the paid status of chosen invoices in bulk", async () => {
+    const OP = "0190a000-0000-7000-8000-0000000000f1";
+    const RETRY = "0190a000-0000-7000-8000-0000000000f2";
+    const operation = (id: string, more = {}) => ({
+      id,
+      action: "paid",
+      created_at: "2026-12-05T09:00:00Z",
+      finished: false,
+      total: 2,
+      pending: 2,
+      updated: 0,
+      unchanged: 0,
+      failed: 0,
+      failed_items: [],
+      ...more,
+    });
+    let polls = 0;
+    let starts = 0;
+    const requests = api(
+      (query) =>
+        page([item(1), item(2), item(3)], [SYNCED], {
+          total: 30,
+          page: Number(query.get("page")),
+        }),
+      {
+        "POST /api/v1/invoice-operations": () => {
+          starts += 1;
+          return starts === 1
+            ? json({ detail: { code: "selection_changed", count: 1 } }, 409)
+            : json(operation(OP), 202);
+        },
+        [`GET /api/v1/invoice-operations/${OP}`]: () => {
+          polls += 1;
+          return json(
+            polls < 2
+              ? operation(OP, { pending: 1, updated: 1 })
+              : operation(OP, {
+                  finished: true,
+                  pending: 0,
+                  updated: 1,
+                  failed: 1,
+                  failed_items: [
+                    {
+                      instance_id: HOME,
+                      paperless_id: 2,
+                      title: "Rechnung 2",
+                      error_code: "timeout",
+                    },
+                  ],
+                }),
+          );
+        },
+        [`POST /api/v1/invoice-operations/${OP}/retry`]: () =>
+          json(operation(RETRY, { total: 1, pending: 1 }), 202),
+        [`GET /api/v1/invoice-operations/${RETRY}`]: () =>
+          json(operation(RETRY, { total: 1, pending: 0, updated: 1, finished: true })),
+      },
+    );
+    await renderApp("/invoices");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox", { name: "Select Rechnung 1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Rechnung 2" }));
+    expect(screen.getByText("2 invoices selected")).toBeInTheDocument();
+    const pageBox = screen.getByRole("checkbox", { name: "Select this page" });
+    expect((pageBox as HTMLInputElement).indeterminate).toBe(true);
+    // the choice survives a page change
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 2 of 2 · 30 invoices")).toBeInTheDocument();
+    expect(screen.getByText("2 invoices selected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mark as paid" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Mark the 2 selected invoices as paid?");
+    expect(dialog).toHaveTextContent("Paperless-ngx");
+    await user.click(within(dialog).getByRole("button", { name: "Mark as paid" }));
+    expect(await screen.findByText(/it now has 1 invoices/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark as paid" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark as paid" }),
+    );
+    const post = requests.filter((r) => r.method === "POST").at(-1);
+    const body = (await post?.json()) as { items: unknown[]; expected_count: number };
+    expect(body.expected_count).toBe(2);
+    expect(body.items).toHaveLength(2);
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(await screen.findByText(/Updating in Paperless-ngx/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Not everything worked/, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Rechnung 2: Paperless-ngx did not answer in time/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/invoices selected/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry the failed ones" }));
+    expect(await screen.findByText(/Done\./)).toBeInTheDocument();
+  });
+
+  it("selects all filtered invoices with exclusions and resets on a filter change", async () => {
+    const requests = api(() => page([item(1), item(2)], [SYNCED], { total: 137 }), {
+      "POST /api/v1/invoice-operations": () => json({ detail: "operation_running" }, 409),
+    });
+    await renderApp("/invoices");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox", { name: "Select this page" }));
+    expect(screen.getByText("2 invoices selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Select all 137 filtered invoices" }));
+    expect(screen.getByText("All filtered invoices selected (137)")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select Rechnung 1" }));
+    expect(screen.getByText("All filtered invoices selected (136)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark as open" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Mark the 136 selected invoices as open?");
+    expect(dialog).toHaveTextContent("all invoices matching the current filters");
+    await user.click(within(dialog).getByRole("button", { name: "Mark as open" }));
+    expect(await screen.findByText(/A bulk change is still running/)).toBeInTheDocument();
+    const body = (await requests
+      .filter((r) => r.method === "POST")
+      .at(-1)
+      ?.json()) as {
+      filter: { paid: string };
+      exclude: unknown[];
+      expected_count: number;
+    };
+    expect(body.filter.paid).toBe("all");
+    expect(body.exclude).toHaveLength(1);
+    expect(body.expected_count).toBe(136);
+
+    await user.click(screen.getByRole("checkbox", { name: "Select Rechnung 1" }));
+    await user.click(screen.getByRole("button", { name: "Mark as open" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select this page" }));
+    expect(screen.getByText("All filtered invoices selected (135)")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select this page" }));
+    await user.selectOptions(screen.getByLabelText("Status"), "open");
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select Rechnung 2" }));
+    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
+  });
+
   it("formats Paperless-ngx amounts", () => {
     expect(formatMoney("EUR12.50", "de")).toMatch(/12,50\s€/);
     expect(formatMoney("12.5", "en")).toBe("12.50");
