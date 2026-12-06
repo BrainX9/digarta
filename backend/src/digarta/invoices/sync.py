@@ -124,17 +124,52 @@ def query(settings: InvoiceSettings) -> dict[str, str | int]:
     return params
 
 
+def task_query(settings: InvoiceSettings) -> dict[str, str | int] | None:
+    """Filter parameters for documents marked as tasks (0.6.0), of any document type."""
+    if settings.task_field_id is None:
+        return None
+    return {
+        "custom_field_query": json.dumps([settings.task_field_id, "exact", True]),
+        "fields": FIELDS,
+        "page_size": PAGE_SIZE,
+    }
+
+
+def queries(settings: InvoiceSettings) -> list[dict[str, str | int]]:
+    """Invoices and tasks are fetched separately and kept once per document (ADR-0015)."""
+    result = [query(settings)] if settings.document_type_ids else []
+    tasks = task_query(settings)
+    return result + ([tasks] if tasks else [])
+
+
+def is_configured(settings: InvoiceSettings | None) -> bool:
+    return settings is not None and bool(settings.document_type_ids or settings.task_field_id)
+
+
 async def fetch(
     client: OutboundClient, base_url: str, token: str, settings: InvoiceSettings
 ) -> FetchResult:
     result = FetchResult()
     seen: set[int] = set()
+    for params in queries(settings):
+        if await _fetch_query(client, base_url, token, params, result, seen):
+            break
+    return result
+
+
+async def _fetch_query(
+    client: OutboundClient,
+    base_url: str,
+    token: str,
+    params: dict[str, str | int],
+    result: FetchResult,
+    seen: set[int],
+) -> bool:
+    """Adds the documents of one query; True when the limit was reached."""
     received = 0
     page = 1
     while True:
-        body, _ = await get_json(
-            client, base_url, "documents/", token, {**query(settings), "page": page}
-        )
+        body, _ = await get_json(client, base_url, "documents/", token, {**params, "page": page})
         if not isinstance(body, dict):
             raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
         count, results = body.get("count"), body.get("results")
@@ -143,17 +178,20 @@ async def fetch(
         new_ids = 0
         for raw in results:
             item = parse_document(raw)
-            if item is None or item["paperless_id"] in seen:
+            if item is None:
                 continue
+            paperless_id = int(str(item["paperless_id"]))
+            if paperless_id in seen:
+                continue  # an invoice that is a task too, or a repeated page
             new_ids += 1
             if len(result.items) >= MAX_INVOICES:
                 result.truncated = True
-                return result
-            seen.add(int(str(item["paperless_id"])))
+                return True
+            seen.add(paperless_id)
             result.items.append(item)
         received += len(results)
         if not results or received >= count:
-            return result
+            return False
         if page > 1 and new_ids == 0:
             raise PaperlessError(PaperlessErrorCode.PAGINATION_IGNORED)
         page += 1
@@ -184,7 +222,7 @@ async def sync(
     connection, base_url, settings = row
     error: str | None = None
     result = FetchResult()
-    if settings is not None and settings.document_type_ids:
+    if settings is not None and is_configured(settings):
         token: str | None = None
         if box is None:
             error = ENCRYPTION_UNAVAILABLE
@@ -253,11 +291,13 @@ async def request_sync(db: AsyncSession, connection_id: uuid.UUID, *, now: datet
 async def configured_connections(
     db: AsyncSession, user_id: uuid.UUID | None = None
 ) -> Sequence[PaperlessConnection]:
-    """Connections whose instance has invoice types configured (optionally of one user)."""
+    """Connections whose instance has invoice types or a task field (optionally of one user)."""
     query_ = (
         select(PaperlessConnection)
         .join(InvoiceSettings, InvoiceSettings.instance_id == PaperlessConnection.instance_id)
-        .where(InvoiceSettings.document_type_ids != [])
+        .where(
+            or_(InvoiceSettings.document_type_ids != [], InvoiceSettings.task_field_id.is_not(None))
+        )
     )
     if user_id is not None:
         query_ = query_.where(PaperlessConnection.user_id == user_id)

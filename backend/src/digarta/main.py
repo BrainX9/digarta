@@ -16,6 +16,7 @@ from digarta.api.v1 import invoices as invoices_api
 from digarta.api.v1 import meta as meta_api
 from digarta.api.v1 import paperless as paperless_api
 from digarta.api.v1 import revisions as revisions_api
+from digarta.api.v1 import tasks as tasks_api
 from digarta.core.config import Settings, get_settings
 from digarta.core.db import create_engine, create_session_factory
 from digarta.core.logging import RequestLoggingMiddleware, configure_logging
@@ -62,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invoices_api.view_router)
     app.include_router(invoices_api.router)
     app.include_router(invoices_api.bulk_router)
+    app.include_router(tasks_api.router)
     app.include_router(ai_api.router)
     app.include_router(ai_api.admin_router)
     app.include_router(ai_api.settings_router)

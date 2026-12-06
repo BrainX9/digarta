@@ -608,6 +608,20 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "CompleteResult": {
+        "properties": {
+          "changed": {
+            "description": "false: the task was already done in Paperless-ngx",
+            "title": "Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "CompleteResult",
+        "type": "object"
+      },
       "ConnectionInfo": {
         "properties": {
           "checked_at": {
@@ -1506,7 +1520,8 @@
           "payment_method",
           "amount",
           "paid_on",
-          "due_on"
+          "due_on",
+          "task"
         ],
         "title": "FieldRole",
         "type": "string"
@@ -1731,6 +1746,18 @@
               }
             ],
             "title": "Payment Method"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Boolean field marking tasks (0.6.0)",
+            "title": "Task"
           }
         },
         "title": "InvoiceFields",
@@ -3246,6 +3273,181 @@
         "title": "TagItem",
         "type": "object"
       },
+      "TaskItem": {
+        "properties": {
+          "correspondent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for open invoices",
+            "title": "Due On"
+          },
+          "due_state": {
+            "$ref": "#/components/schemas/DueState",
+            "default": "none"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "instance_name": {
+            "title": "Instance Name",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind",
+            "description": "task (marked), invoice (open invoice only) or both"
+          },
+          "paperless_id": {
+            "title": "Paperless Id",
+            "type": "integer"
+          },
+          "paperless_url": {
+            "title": "Paperless Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "instance_name",
+          "paperless_id",
+          "paperless_url",
+          "title",
+          "correspondent",
+          "document_type",
+          "created",
+          "kind"
+        ],
+        "title": "TaskItem",
+        "type": "object"
+      },
+      "TaskKind": {
+        "enum": [
+          "task",
+          "invoice",
+          "both"
+        ],
+        "title": "TaskKind",
+        "type": "string"
+      },
+      "TaskList": {
+        "properties": {
+          "correspondents": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "title": "Correspondents",
+            "type": "array"
+          },
+          "document_types": {
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "title": "Document Types",
+            "type": "array"
+          },
+          "items": {
+            "description": "Only the requested page",
+            "items": {
+              "$ref": "#/components/schemas/TaskItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "show_invoices": {
+            "description": "Open invoices are included (the user's choice)",
+            "title": "Show Invoices",
+            "type": "boolean"
+          },
+          "syncs": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSyncInfo"
+            },
+            "title": "Syncs",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "show_invoices",
+          "correspondents",
+          "document_types",
+          "syncs"
+        ],
+        "title": "TaskList",
+        "type": "object"
+      },
+      "TaskView": {
+        "properties": {
+          "show_invoices": {
+            "title": "Show Invoices",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "show_invoices"
+        ],
+        "title": "TaskView",
+        "type": "object"
+      },
       "TextSource": {
         "enum": [
           "native",
@@ -4178,7 +4380,7 @@
             "description": "Unknown instance"
           },
           "409": {
-            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+            "description": "not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
           },
           "422": {
             "content": {
@@ -4235,7 +4437,7 @@
             "description": "Unknown instance"
           },
           "409": {
-            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+            "description": "not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
           },
           "422": {
             "content": {
@@ -4293,7 +4495,7 @@
             "description": "Unknown instance"
           },
           "409": {
-            "description": "not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
+            "description": "not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …)"
           },
           "422": {
             "content": {
@@ -6549,6 +6751,260 @@
         "summary": "Refresh Metadata",
         "tags": [
           "paperless"
+        ]
+      }
+    },
+    "/api/v1/tasks": {
+      "get": {
+        "description": "One page of the user's tasks from the own connections (cached; see POST /invoices/sync).",
+        "operationId": "list_tasks_api_v1_tasks_get",
+        "parameters": [
+          {
+            "description": "Omitted: the user's stored choice (default true)",
+            "in": "query",
+            "name": "show_invoices",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omitted: the user's stored choice (default true)",
+              "title": "Show Invoices"
+            }
+          },
+          {
+            "in": "query",
+            "name": "correspondent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Correspondent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instance"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "created"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "25, 50 or 100",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "25, 50 or 100",
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The user's calendar day",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The user's calendar day",
+              "title": "Today"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tasks",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/view": {
+      "put": {
+        "description": "Store whether the current user's task list includes open invoices.",
+        "operationId": "save_task_view_api_v1_tasks_view_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Task View",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{instance_id}/{paperless_id}/complete": {
+      "post": {
+        "description": "Set only the task field to false in Paperless-ngx (with the user's own token).",
+        "operationId": "complete_task_api_v1_tasks__instance_id___paperless_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not a synced document of the user"
+          },
+          "409": {
+            "description": "not_configured, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, unavailable, …): nothing was changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Task",
+        "tags": [
+          "tasks"
         ]
       }
     },

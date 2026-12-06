@@ -34,6 +34,7 @@ class FieldRole(StrEnum):
     AMOUNT = "amount"
     PAID_ON = "paid_on"
     DUE_ON = "due_on"
+    TASK = "task"  # 0.6.0: true = the document needs an action
 
 
 DATA_TYPES: Final = {
@@ -42,6 +43,7 @@ DATA_TYPES: Final = {
     FieldRole.AMOUNT: "monetary",
     FieldRole.PAID_ON: "date",
     FieldRole.DUE_ON: "date",
+    FieldRole.TASK: "boolean",
 }
 COLUMNS: Final = {
     FieldRole.PAID: "paid_field_id",
@@ -49,6 +51,7 @@ COLUMNS: Final = {
     FieldRole.AMOUNT: "amount_field_id",
     FieldRole.PAID_ON: "paid_on_field_id",
     FieldRole.DUE_ON: "due_on_field_id",
+    FieldRole.TASK: "task_field_id",
 }
 # Created fields (decided by the PO): names, select options and the default currency.
 NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
@@ -70,11 +73,13 @@ NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
     },
     FieldRole.PAID_ON: {"name": "Bezahlt am", "data_type": "date"},
     FieldRole.DUE_ON: {"name": "Zahlungsziel", "data_type": "date"},
+    FieldRole.TASK: {"name": "Task", "data_type": "boolean"},
 }
 
 
 class InvoiceSettingsError(Exception):
-    """``reason``: not_connected, unknown_document_type, wrong_field, encryption_unavailable,
+    """``reason``: not_connected, unknown_document_type, wrong_field, field_exists,
+    encryption_unavailable,
     token_unreadable, or a Paperless-ngx error code when creating a field."""
 
     def __init__(self, reason: str) -> None:
@@ -179,6 +184,10 @@ async def create_field(
         token = decrypt_token(box, own.connection)
     except DecryptionError:
         raise InvoiceSettingsError("token_unreadable") from None
+    wanted = str(NEW_FIELDS[role]["name"]).casefold()
+    if any(i.name.casefold() == wanted for i in current.custom_fields):
+        # Never a second field of the same name: the admin maps the existing one instead.
+        raise InvoiceSettingsError("field_exists")
     instance = await db.get_one(PaperlessInstance, instance_id)
     try:
         answer = await send_json(

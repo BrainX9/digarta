@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from digarta.api.v1.paperless import get_outbound_client
@@ -138,7 +138,7 @@ def _path(instance_id: str) -> str:
     return f"{ADMIN}/{instance_id}/invoice-settings"
 
 
-FIELDS = {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10, "due_on": 10}
+FIELDS = {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10, "due_on": 10, "task": 7}
 
 
 async def test_configure(admin: TestClient, session_factory: Factory) -> None:
@@ -167,6 +167,7 @@ async def test_configure(admin: TestClient, session_factory: Factory) -> None:
         ({"document_type_ids": [99], "fields": {}}, "unknown_document_type"),
         ({"document_type_ids": [2], "fields": {"paid": 9}}, "wrong_field"),
         ({"document_type_ids": [2], "fields": {"amount": 99}}, "wrong_field"),
+        ({"document_type_ids": [2], "fields": {"task": 10}}, "wrong_field"),  # a date field
     ):
         refused = admin.put(_path(instance_id), json=body, headers=_csrf(admin))
         assert (refused.status_code, refused.json()["detail"]) == (409, reason)
@@ -189,6 +190,13 @@ async def test_create_field(
     admin: TestClient, session_factory: Factory, paperless: Paperless
 ) -> None:
     instance_id = await _setup(admin, session_factory)
+    # An existing field of the same name is never created again (0.6.0): map it instead.
+    exists = admin.post(f"{_path(instance_id)}/fields/payment_method", headers=_csrf(admin))
+    assert (exists.status_code, exists.json()["detail"]) == (409, "field_exists")
+    assert not any(r.url.path == "/api/custom_fields/" for r in paperless.requests)
+    async with session_factory() as db:
+        await db.execute(delete(PaperlessMetadata).where(PaperlessMetadata.kind == "custom_field"))
+        await db.commit()
     created = admin.post(f"{_path(instance_id)}/fields/payment_method", headers=_csrf(admin))
     assert created.status_code == 200, created.text
     assert created.json()["fields"]["payment_method"] == 42

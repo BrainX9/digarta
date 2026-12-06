@@ -79,6 +79,9 @@ class InvoiceRow:
     due_on: dt.date | None = None
     due_state: DueState = DueState.NONE
     currency: str = DEFAULT_CURRENCY
+    # 0.6.0 (ADR-0015): the cache holds invoices and tasks, each document once.
+    invoice: bool = True  # matches the invoice rules (type and, if set, "open only")
+    task: bool = False  # the task field is true
 
 
 @dataclass(frozen=True)
@@ -229,7 +232,7 @@ async def filtered_rows(
 ) -> list[InvoiceRow]:
     """Every invoice of the user matching the filters (for bulk changes), in list order."""
     rows = _filter(
-        await _rows(db, user_id, today or dt.datetime.now(dt.UTC).date()),
+        await invoice_rows(db, user_id, today or dt.datetime.now(dt.UTC).date()),
         correspondent_id=correspondent_id,
         document_type_id=document_type_id,
         instance_id=instance_id,
@@ -255,7 +258,7 @@ async def list_invoices(
 ) -> InvoicePage:
     """One page of the user's invoices; sums and counts cover every filtered invoice."""
     today = today or dt.datetime.now(dt.UTC).date()
-    everything = await _rows(db, user_id, today)
+    everything = await invoice_rows(db, user_id, today)
     rows = _filter(
         everything,
         correspondent_id=correspondent_id,
@@ -280,7 +283,13 @@ async def list_invoices(
     )
 
 
-async def _rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[InvoiceRow]:
+async def invoice_rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[InvoiceRow]:
+    """The rows of the invoice list: exactly what the invoice rules fetch (unchanged in 0.6.0)."""
+    return [r for r in await all_rows(db, user_id, today) if r.invoice]
+
+
+async def all_rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[InvoiceRow]:
+    """Every cached document of the user, invoices and tasks."""
     query = (
         select(InvoiceDocument, PaperlessConnection, PaperlessInstance, InvoiceSettings)
         .join(PaperlessConnection, PaperlessConnection.id == InvoiceDocument.connection_id)
@@ -304,6 +313,9 @@ async def _rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[In
             _value(fields, settings.paid_on_field_id),
         )
         due_on = due_date(_value(fields, settings.due_on_field_id))
+        invoice = document.document_type_id in settings.document_type_ids and not (
+            settings.only_open and settings.paid_field_id is not None and is_paid
+        )
         result.append(
             InvoiceRow(
                 instance_id=instance.id,
@@ -321,6 +333,9 @@ async def _rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[In
                 due_on=due_on,
                 due_state=due_state(is_paid, due_on, today),
                 currency=currency if isinstance(currency, str) else DEFAULT_CURRENCY,
+                invoice=invoice,
+                task=settings.task_field_id is not None
+                and _value(fields, settings.task_field_id) is True,
             )
         )
     return result
