@@ -1457,7 +1457,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "ai_privacy_blocked" | "token_unreadable";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "ai_output_truncated" | "ai_privacy_blocked" | "token_unreadable";
         /** FailedInvoice */
         FailedInvoice: {
             /** Error Code */

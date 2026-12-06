@@ -131,6 +131,7 @@ async def test_retryable_codes(
         ErrorCode.AI_TIMEOUT,
         ErrorCode.AI_REJECTED,
         ErrorCode.AI_INVALID_OUTPUT,
+        ErrorCode.AI_OUTPUT_TRUNCATED,
     }
     assert (code in RETRYABLE_CODES) is expected
     document_id = await _failed(web, session_factory, engine, code)

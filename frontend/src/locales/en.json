@@ -181,6 +181,7 @@
       "ai_timeout": "The AI model did not answer in time.",
       "ai_rejected": "The AI provider refused the request (key, model or limit).",
       "ai_invalid_output": "The AI model did not give a usable answer.",
+      "ai_output_truncated": "The AI model's answer was cut off at the output limit. Reasoning models often need many more output tokens: an administrator can raise the limits under Administration → AI providers.",
       "ai_privacy_blocked": "The chosen AI model is not allowed for this document's privacy class; nothing was sent."
     },
     "stages": {
@@ -495,6 +496,15 @@
       "privacy": "Privacy class"
     },
     "limits": "{{contextSize}} context, {{output}} output tokens, {{timeout}} s",
+    "change": "Change",
+    "editLimits": "Change the limits of {{name}}",
+    "saveLimits": "Save limits",
+    "limitsHint": "Reasoning models think before they answer and need many more output tokens (for example 8192). The context must be larger than the output and must not exceed what the model server has loaded.",
+    "limitFields": {
+      "context": "Context (tokens)",
+      "output": "Output (tokens)",
+      "timeout": "Timeout (seconds)"
+    },
     "removeModel": "Remove {{name}}",
     "errors": {
       "name_taken": "A provider with this name already exists.",

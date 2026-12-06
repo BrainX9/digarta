@@ -590,6 +590,127 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
   );
 }
 
+/** Shows the limits and lets the admin change them, for example more output tokens for a
+ * reasoning model whose thinking used up the default limit (0.5.1). */
+function ModelLimits({
+  providerId,
+  model,
+  run,
+  busy,
+}: {
+  providerId: string;
+  model: ModelInfo;
+  run: <T>(action: () => Promise<AIResult<T>>, ok?: (value: T) => void) => Promise<void>;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [context, setContext] = useState(String(model.context_tokens));
+  const [output, setOutput] = useState(String(model.max_output_tokens));
+  const [timeout, setTimeoutValue] = useState(String(model.timeout_seconds));
+
+  if (!editing) {
+    return (
+      <div>
+        <span>
+          {t("ai.limits", {
+            contextSize: model.context_tokens,
+            output: model.max_output_tokens,
+            timeout: model.timeout_seconds,
+          })}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-1 h-auto px-1 underline"
+          disabled={busy}
+          aria-label={t("ai.editLimits", { name: model.display_name })}
+          onClick={() => {
+            setContext(String(model.context_tokens));
+            setOutput(String(model.max_output_tokens));
+            setTimeoutValue(String(model.timeout_seconds));
+            setEditing(true);
+          }}
+        >
+          {t("ai.change")}
+        </Button>
+      </div>
+    );
+  }
+
+  const fields = [
+    {
+      key: "context",
+      label: t("ai.limitFields.context"),
+      value: context,
+      set: setContext,
+      min: 512,
+    },
+    { key: "output", label: t("ai.limitFields.output"), value: output, set: setOutput, min: 16 },
+    {
+      key: "timeout",
+      label: t("ai.limitFields.timeout"),
+      value: timeout,
+      set: setTimeoutValue,
+      min: 5,
+    },
+  ];
+  return (
+    <form
+      className="space-y-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(
+          () =>
+            updateModel(providerId, model.id, {
+              context_tokens: Number(context),
+              max_output_tokens: Number(output),
+              timeout_seconds: Number(timeout),
+            }),
+          () => {
+            setEditing(false);
+          },
+        );
+      }}
+    >
+      {fields.map((field) => (
+        <div key={field.key} className="flex items-center gap-2">
+          <Label htmlFor={`limit-${field.key}-${model.id}`} className="w-40 text-xs">
+            {field.label}
+          </Label>
+          <Input
+            id={`limit-${field.key}-${model.id}`}
+            type="number"
+            required
+            min={field.min}
+            className="h-8 w-28"
+            value={field.value}
+            onChange={(event) => {
+              field.set(event.target.value);
+            }}
+          />
+        </div>
+      ))}
+      <p className="text-xs text-slate-600">{t("ai.limitsHint")}</p>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={busy}>
+          {t("ai.saveLimits")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setEditing(false);
+          }}
+        >
+          {t("ai.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function ModelRow({
   providerId,
   model,
@@ -598,7 +719,7 @@ function ModelRow({
 }: {
   providerId: string;
   model: ModelInfo;
-  run: <T>(action: () => Promise<AIResult<T>>) => Promise<void>;
+  run: <T>(action: () => Promise<AIResult<T>>, ok?: (value: T) => void) => Promise<void>;
   busy: boolean;
 }) {
   const { t } = useTranslation();
@@ -612,11 +733,7 @@ function ModelRow({
         )}
       </td>
       <td className="py-2 pr-4 text-slate-700">
-        {t("ai.limits", {
-          contextSize: model.context_tokens,
-          output: model.max_output_tokens,
-          timeout: model.timeout_seconds,
-        })}
+        <ModelLimits providerId={providerId} model={model} run={run} busy={busy} />
       </td>
       <td className="py-2 pr-4">
         <PrivacyBadge value={model.privacy_class} />

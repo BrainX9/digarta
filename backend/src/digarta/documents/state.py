@@ -40,7 +40,8 @@ class ErrorCode(StrEnum):
     AI_UNAVAILABLE = "ai_unavailable"  # provider unreachable, blocked or disabled
     AI_TIMEOUT = "ai_timeout"
     AI_REJECTED = "ai_rejected"  # key, model or request refused by the provider
-    AI_INVALID_OUTPUT = "ai_invalid_output"  # no usable JSON (or cut off)
+    AI_INVALID_OUTPUT = "ai_invalid_output"  # no usable JSON
+    AI_OUTPUT_TRUNCATED = "ai_output_truncated"  # output limit reached (0.5.1)
     AI_PRIVACY_BLOCKED = "ai_privacy_blocked"  # model not allowed for the privacy class (0.5.0)
     TOKEN_UNREADABLE = "token_unreadable"  # noqa: S105  # nosec B105 - an error code
 
@@ -112,6 +113,7 @@ RETRYABLE_CODES: Final = frozenset(
         ErrorCode.AI_TIMEOUT,
         ErrorCode.AI_REJECTED,
         ErrorCode.AI_INVALID_OUTPUT,
+        ErrorCode.AI_OUTPUT_TRUNCATED,
     }
 )
 
