@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Invoices: **mark several invoices as paid or open at once.**
+  - Tick invoices (the choice stays when you change pages), the whole page, or "all N filtered invoices"; single ones can be deselected again.
+  - After you confirm, DIGARTA changes only the field "Paid" in Paperless-ngx. "Paid on" and all other fields stay as they are.
+  - The result shows how many were updated, already had that status or failed (with the reason), and failed ones can be retried.
+  - At most 1,000 invoices per run.
+  - Migration 0023 adds the tables for these runs.
+
 ### Changed
 
 - **Lower idle CPU:** lighter container health checks, every 60 s instead of 30 s. The app check is plain Python without loading DIGARTA. The worker check only reads a heartbeat file, with no Python and no new database connection. Measured idle averages: app 0.1 %, worker 0.3 % (see docs/operations/resources.md). Replace `compose.yaml` when updating.

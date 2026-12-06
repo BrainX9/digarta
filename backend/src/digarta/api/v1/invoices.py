@@ -13,7 +13,7 @@ from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSessio
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
-from digarta.invoices import editing, listing
+from digarta.invoices import bulk, editing, listing
 from digarta.invoices import settings as invoice_settings
 from digarta.invoices import sync as invoice_sync
 from digarta.invoices.settings import FieldRole, InvoiceSettingsError, SettingsView, field_id
@@ -465,3 +465,191 @@ async def save_invoice(
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
     return await _detail_info(db, principal, detail)
+
+
+# --- Bulk status change (0.4.0) --------------------------------------------------------------
+
+bulk_router = APIRouter(prefix="/api/v1/invoice-operations", tags=["invoices"])
+
+
+class InvoiceKey(BaseModel):
+    instance_id: uuid.UUID
+    paperless_id: int = Field(ge=1, le=2**63 - 1)
+
+
+class BulkFilter(BaseModel):
+    """The filters of the list (GET /api/v1/invoices) for "all filtered invoices"."""
+
+    paid: listing.PaidFilter = listing.PaidFilter.ALL
+    due: listing.DueFilter = listing.DueFilter.ALL
+    correspondent: int | None = None
+    document_type: int | None = None
+    instance: uuid.UUID | None = None
+    today: dt.date | None = None
+
+
+class StartBulkOperation(BaseModel):
+    action: bulk.BulkAction
+    items: list[InvoiceKey] | None = Field(
+        default=None, max_length=bulk.MAX_ITEMS, description="Chosen invoices, or …"
+    )
+    filter: BulkFilter | None = Field(default=None, description="… all filtered invoices")
+    exclude: list[InvoiceKey] = Field(
+        default_factory=list, max_length=bulk.MAX_ITEMS, description="Only with filter"
+    )
+    expected_count: int = Field(ge=1, le=bulk.MAX_ITEMS, description="The count the user confirmed")
+
+
+class FailedInvoice(BaseModel):
+    instance_id: uuid.UUID
+    paperless_id: int
+    title: str
+    error_code: str
+
+
+class BulkOperationInfo(BaseModel):
+    id: uuid.UUID
+    action: bulk.BulkAction
+    created_at: datetime
+    finished: bool
+    total: int
+    pending: int
+    updated: int
+    unchanged: int = Field(description="Already in the target state")
+    failed: int
+    failed_items: list[FailedInvoice]
+
+    @classmethod
+    def of(cls, v: bulk.OperationView) -> BulkOperationInfo:
+        c = v.counts
+        return cls(
+            id=v.operation.id,
+            action=bulk.BulkAction(v.operation.action),
+            created_at=v.operation.created_at,
+            finished=v.operation.finished_at is not None,
+            total=v.total,
+            pending=c[bulk.ItemOutcome.PENDING],
+            updated=c[bulk.ItemOutcome.UPDATED],
+            unchanged=c[bulk.ItemOutcome.UNCHANGED],
+            failed=c[bulk.ItemOutcome.FAILED],
+            failed_items=[
+                FailedInvoice(
+                    instance_id=f.instance_id,
+                    paperless_id=f.paperless_id,
+                    title=f.title,
+                    error_code=f.error_code,
+                )
+                for f in v.failed
+            ],
+        )
+
+
+_BULK_ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Unknown operation (or one of another user)"},
+    409: {
+        "description": "empty, too_many, selection_changed (with count), operation_running, "
+        "not_finished, nothing_to_retry"
+    },
+    422: {"description": "Neither or both of items and filter, or exclude without filter"},
+}
+
+
+def _bulk_error(exc: bulk.BulkError) -> HTTPException:
+    detail: Any = exc.reason
+    if exc.count is not None:
+        detail = {"code": exc.reason, "count": exc.count}
+    return HTTPException(status.HTTP_409_CONFLICT, detail)
+
+
+@bulk_router.post(
+    "",
+    response_model=BulkOperationInfo,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_BULK_ERRORS,
+)
+async def start_bulk_operation(
+    body: StartBulkOperation, principal: CurrentPrincipal, db: DbSession, now: Now
+) -> BulkOperationInfo:
+    """Mark the chosen (or all filtered) own invoices as paid or open in Paperless-ngx.
+
+    Only the user's own cached invoices count; the confirmed ``expected_count`` must match the
+    resolved list, so nothing that appeared meanwhile is changed. A worker processes it; poll
+    GET for the result.
+    """
+    if (body.items is None) == (body.filter is None) or (body.exclude and body.filter is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "items_or_filter")
+    exclude = {(k.instance_id, k.paperless_id) for k in body.exclude}
+    if body.filter is not None:
+        f = body.filter
+        rows = await listing.filtered_rows(
+            db,
+            principal.user_id,
+            correspondent_id=f.correspondent,
+            document_type_id=f.document_type,
+            instance_id=f.instance,
+            paid=f.paid,
+            due=f.due,
+            today=f.today,
+        )
+    else:
+        wanted = {(k.instance_id, k.paperless_id) for k in body.items or []}
+        rows = [
+            r
+            for r in await listing.filtered_rows(db, principal.user_id)
+            if (r.instance_id, r.paperless_id) in wanted
+        ]
+    try:
+        operation_id = await bulk.start(
+            db,
+            principal.user_id,
+            body.action,
+            bulk.select_rows(rows, exclude),
+            expected_count=body.expected_count,
+            now=now,
+        )
+    except bulk.BulkError as exc:
+        raise _bulk_error(exc) from None
+    return BulkOperationInfo.of(await bulk.view(db, principal.user_id, operation_id))
+
+
+@bulk_router.get("/{operation_id}", response_model=BulkOperationInfo, responses=_BULK_ERRORS)
+async def get_bulk_operation(
+    operation_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> BulkOperationInfo:
+    try:
+        return BulkOperationInfo.of(await bulk.view(db, principal.user_id, operation_id))
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "operation not found") from None
+
+
+@bulk_router.post(
+    "/{operation_id}/retry",
+    response_model=BulkOperationInfo,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_BULK_ERRORS,
+)
+async def retry_bulk_operation(
+    operation_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, now: Now
+) -> BulkOperationInfo:
+    """Run the failed invoices of a finished operation again (those still accessible)."""
+    try:
+        keys = await bulk.failed_keys(db, principal.user_id, operation_id)
+        previous = await bulk.view(db, principal.user_id, operation_id)
+        rows = [
+            r
+            for r in await listing.filtered_rows(db, principal.user_id)
+            if (r.instance_id, r.paperless_id) in keys
+        ]
+        new_id = await bulk.start(
+            db,
+            principal.user_id,
+            bulk.BulkAction(previous.operation.action),
+            rows,
+            expected_count=None,
+            now=now,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "operation not found") from None
+    except bulk.BulkError as exc:
+        raise _bulk_error(exc) from None
+    return BulkOperationInfo.of(await bulk.view(db, principal.user_id, new_id))

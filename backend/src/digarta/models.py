@@ -12,7 +12,13 @@ from digarta.documents.models import (
     DocumentRevision,
 )
 from digarta.ingestion.models import Document, EmailAttachment, UploadThrottle
-from digarta.invoices.models import InvoiceDocument, InvoiceSettings, InvoiceSync
+from digarta.invoices.models import (
+    InvoiceBulkItem,
+    InvoiceBulkOperation,
+    InvoiceDocument,
+    InvoiceSettings,
+    InvoiceSync,
+)
 from digarta.paperless.models import (
     PaperlessCheckThrottle,
     PaperlessConnection,
@@ -36,6 +42,8 @@ __all__ = [
     "DocumentRevision",
     "DocumentText",
     "EmailAttachment",
+    "InvoiceBulkItem",
+    "InvoiceBulkOperation",
     "InvoiceDocument",
     "InvoiceSettings",
     "InvoiceSync",

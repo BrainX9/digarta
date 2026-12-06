@@ -40,6 +40,22 @@ Decided by the Product Owner on 2026-12-04:
 8. **Sum of open invoices:** computed on the server with `Decimal` over all filtered invoices (not only the page), one line per currency, never converted. Credits (negative amounts) are subtracted. An amount without a currency counts in the default currency of the Amount field (else EUR). An empty Paid field counts as open. Open invoices without an amount are counted and shown, never taken as zero. Reminders and duplicate claims are not recognised: a reminder with its own amount counts as a separate invoice (choose the invoice document types accordingly).
 9. **Instance shown only when needed:** the instance column and filter appear only when the user has more than one connection with invoices configured; the edit page then also hides the instance name.
 
+### Additions in 0.4.0 (decided by the Product Owner on 2026-12-05)
+
+10. **Bulk paid status:** "Mark as paid" / "Mark as open" for several invoices. Only the field **Paid** changes. **Paid on** and all other fields stay as they are, as in single editing.
+    - **Selection:**
+      - checkboxes per row; they are kept across pages, and a filter change clears them;
+      - "Select this page" is the header checkbox, which can show a partial selection;
+      - "Select all N filtered invoices" (N from the server) lets single invoices be deselected again.
+    - **Confirmation:** a dialog states the action, the count, the scope and that Paperless-ngx is written.
+    - **Frozen list:** the server resolves the selection against the user's own invoice cache only (typed-in or foreign IDs never count). The confirmed count must match the resolved list (`selection_changed` otherwise), so nothing that appeared meanwhile is changed. The confirmed list is stored as items of an operation. At most 1,000 invoices per operation, and one running operation per user.
+    - **Processing:** a worker job (no new infrastructure) works through the items one at a time.
+      - For each invoice it checks access again (own connection, invoice still in the own cache), reads the document and writes all custom fields back with only Paid changed.
+      - An invoice already in the target state counts as "unchanged". That makes a repeated run, or a retry after a timeout whose write succeeded, harmless.
+      - Each result is stored at once, so a restarted worker continues with the pending ones.
+    - **Result:** shows updated / unchanged / failed counts and a reason per failed invoice. Failures are never reported as success. "Retry the failed ones" starts a new operation with those that are still accessible. One audit event per operation records the counts.
+    - **Limits:** sequential processing (about two Paperless-ngx requests per invoice) is easy on Paperless-ngx but takes a while for hundreds of invoices; the UI shows the progress. Paperless-ngx `bulk_edit` was not used because it reports no result per document.
+
 DIGARTA reads the user's cached invoices in one query and filters, sums and pages them in the application, because the configured field IDs differ per instance. The cache is bounded (10,000 per connection), and only one page goes to the browser.
 
 ## Paperless-ngx API behaviour (verified against Paperless-ngx 3.5.1, API version 10)

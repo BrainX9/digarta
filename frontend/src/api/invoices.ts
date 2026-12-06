@@ -196,3 +196,67 @@ export function toMonetary(input: string, currency = "EUR"): string | null {
   const number = Number(text.replace(",", "."));
   return Number.isFinite(number) ? `${currency}${number.toFixed(2)}` : text;
 }
+
+export type InvoiceKey = components["schemas"]["InvoiceKey"];
+export type BulkOperation = components["schemas"]["BulkOperationInfo"];
+export type BulkAction = BulkOperation["action"];
+export type BulkFilter = components["schemas"]["BulkFilter"];
+
+export type BulkStart =
+  { kind: "ok"; operation: BulkOperation } | { kind: "error"; code: string; count?: number };
+
+function bulkFailure(error: unknown): BulkStart {
+  const detail = (error as { detail?: unknown } | undefined)?.detail;
+  if (typeof detail === "string") return { kind: "error", code: detail };
+  if (detail && typeof detail === "object" && "code" in detail) {
+    const { code, count } = detail as { code: unknown; count?: unknown };
+    return {
+      kind: "error",
+      code: String(code),
+      ...(typeof count === "number" && { count }),
+    };
+  }
+  return { kind: "error", code: "error" };
+}
+
+/** Start a bulk status change of chosen invoices, or of all filtered ones minus exclusions. */
+export async function startBulkOperation(body: {
+  action: BulkAction;
+  items?: InvoiceKey[];
+  filter?: BulkFilter;
+  exclude?: InvoiceKey[];
+  expected_count: number;
+}): Promise<BulkStart> {
+  try {
+    const { data, error } = await api.POST("/api/v1/invoice-operations", { body });
+    return data ? { kind: "ok", operation: data } : bulkFailure(error);
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}
+
+export async function retryBulkOperation(id: string): Promise<BulkStart> {
+  try {
+    const { data, error } = await api.POST("/api/v1/invoice-operations/{operation_id}/retry", {
+      params: { path: { operation_id: id } },
+    });
+    return data ? { kind: "ok", operation: data } : bulkFailure(error);
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}
+
+export function useBulkOperation(id: string | null) {
+  return useQuery({
+    queryKey: ["invoices", "operation", id],
+    enabled: id !== null,
+    queryFn: async (): Promise<BulkOperation> => {
+      const { data, response } = await api.GET("/api/v1/invoice-operations/{operation_id}", {
+        params: { path: { operation_id: id ?? "" } },
+      });
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+    refetchInterval: (query) => (query.state.data?.finished === false ? 1500 : false),
+  });
+}

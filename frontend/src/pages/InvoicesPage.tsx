@@ -15,6 +15,14 @@ import {
   type InvoiceList,
   type PageSize,
 } from "@/api/invoices";
+import {
+  BulkBar,
+  EMPTY_SELECTION,
+  isSelected,
+  PageCheckbox,
+  toggle,
+  type Selection,
+} from "@/components/InvoiceBulk";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -95,8 +103,10 @@ export function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
   const invoices = useInvoices({ ...filter, sort, page, page_size: pageSize });
+  const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   function setFilter(next: InvoiceFilter) {
     setFilterState(next);
+    setSelection(EMPTY_SELECTION); // a new filter is a new scope
     setPage(1); // a new filter starts on the first page
   }
   const [syncFailed, setSyncFailed] = useState(false);
@@ -241,6 +251,9 @@ export function InvoicesPage() {
         </div>
       )}
       {data && syncs.length > 0 && <OpenTotals data={data} />}
+      {data && syncs.length > 0 && (
+        <BulkBar selection={selection} total={data.total} filter={filter} onChange={setSelection} />
+      )}
       {data && syncs.length > 0 && items.length === 0 && (
         <p className="mt-4 text-sm text-slate-700">{t("invoices.empty")}</p>
       )}
@@ -249,6 +262,9 @@ export function InvoicesPage() {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-600">
               <tr>
+                <th scope="col" className="py-2 pr-3">
+                  <PageCheckbox selection={selection} items={items} onChange={setSelection} />
+                </th>
                 {(["title", "correspondent", "type", "date", "amount"] as const).map((column) => (
                   <th key={column} scope="col" className="py-2 pr-4 font-medium">
                     {t(`invoices.columns.${column}`)}
@@ -290,6 +306,17 @@ export function InvoicesPage() {
                   key={`${item.instance_id}-${String(item.paperless_id)}`}
                   className={`border-b border-slate-100 ${item.due_state === "overdue" ? "bg-red-50" : ""}`}
                 >
+                  <td className="py-2 pr-3">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      aria-label={t("invoices.bulk.selectOne", { title: item.title })}
+                      checked={isSelected(selection, item)}
+                      onChange={(event) => {
+                        setSelection(toggle(selection, [item], event.target.checked));
+                      }}
+                    />
+                  </td>
                   <td className="py-2 pr-4 text-slate-900">
                     <Link
                       className="text-blue-900 underline"

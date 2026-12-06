@@ -192,6 +192,53 @@ def _options(rows: list[InvoiceRow], key: str) -> list[Named]:
     return [Named(i, n) for i, n in sorted(seen.items(), key=lambda e: (e[1].lower(), e[0]))]
 
 
+def _filter(
+    rows: list[InvoiceRow],
+    *,
+    correspondent_id: int | None,
+    document_type_id: int | None,
+    instance_id: uuid.UUID | None,
+    paid: PaidFilter,
+    due: DueFilter,
+) -> list[InvoiceRow]:
+    return [
+        r
+        for r in rows
+        if (instance_id is None or r.instance_id == instance_id)
+        and (
+            correspondent_id is None or (r.correspondent and r.correspondent.id == correspondent_id)
+        )
+        and (
+            document_type_id is None or (r.document_type and r.document_type.id == document_type_id)
+        )
+        and (paid is PaidFilter.ALL or r.paid == (paid is PaidFilter.PAID))
+        and _due_matches(r, due)
+    ]
+
+
+async def filtered_rows(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    correspondent_id: int | None = None,
+    document_type_id: int | None = None,
+    instance_id: uuid.UUID | None = None,
+    paid: PaidFilter = PaidFilter.ALL,
+    due: DueFilter = DueFilter.ALL,
+    today: dt.date | None = None,
+) -> list[InvoiceRow]:
+    """Every invoice of the user matching the filters (for bulk changes), in list order."""
+    rows = _filter(
+        await _rows(db, user_id, today or dt.datetime.now(dt.UTC).date()),
+        correspondent_id=correspondent_id,
+        document_type_id=document_type_id,
+        instance_id=instance_id,
+        paid=paid,
+        due=due,
+    )
+    return sorted(rows, key=_sort_key_created)
+
+
 async def list_invoices(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -209,19 +256,14 @@ async def list_invoices(
     """One page of the user's invoices; sums and counts cover every filtered invoice."""
     today = today or dt.datetime.now(dt.UTC).date()
     everything = await _rows(db, user_id, today)
-    rows = [
-        r
-        for r in everything
-        if (instance_id is None or r.instance_id == instance_id)
-        and (
-            correspondent_id is None or (r.correspondent and r.correspondent.id == correspondent_id)
-        )
-        and (
-            document_type_id is None or (r.document_type and r.document_type.id == document_type_id)
-        )
-        and (paid is PaidFilter.ALL or r.paid == (paid is PaidFilter.PAID))
-        and _due_matches(r, due)
-    ]
+    rows = _filter(
+        everything,
+        correspondent_id=correspondent_id,
+        document_type_id=document_type_id,
+        instance_id=instance_id,
+        paid=paid,
+        due=due,
+    )
     rows.sort(key=_sort_key_due if sort is SortOrder.DUE else _sort_key_created)
     pages = max(1, math.ceil(len(rows) / page_size))
     page = min(max(page, 1), pages)  # past the end: the last page

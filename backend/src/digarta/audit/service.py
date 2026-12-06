@@ -26,6 +26,7 @@ ALLOWED_DETAIL_KEYS: Final = frozenset(
         "count",
         "error_code",
         "external",
+        "failed",
         "field",
         "input_tokens",
         "file_kind",
@@ -39,7 +40,10 @@ ALLOWED_DETAIL_KEYS: Final = frozenset(
         "scope",
         "size_bytes",
         "stage",
+        "target",
         "target_user_id",
+        "unchanged",
+        "updated",
     }
 )
 MAX_DETAIL_VALUE_LENGTH: Final = 200
