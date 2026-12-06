@@ -3,6 +3,7 @@
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, Index, String, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
@@ -27,3 +28,7 @@ class User(UUIDPrimaryKey, Timestamps, Versioned, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16), default=Role.USER.value)
     is_active: Mapped[bool] = mapped_column(default=True)
+    # Personal settings validated by their owners' modules, e.g. {"invoice_columns": [...]}.
+    preferences: Mapped[dict[str, object]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )

@@ -62,8 +62,32 @@ function api(list: (query: URLSearchParams) => InvoiceList, extra = {}) {
     "GET /api/v1/auth/me": () => json(ALICE),
     "GET /api/v1/meta": () => json(META),
     "GET /api/v1/invoices": (request) => json(list(new URL(request.url).searchParams)),
+    "GET /api/v1/invoices/view": () => json(view()),
     ...extra,
   });
+}
+
+const ALL_COLUMNS = [
+  "title",
+  "correspondent",
+  "type",
+  "date",
+  "amount",
+  "due",
+  "status",
+  "method",
+  "paid_on",
+  "instance",
+] as const;
+const DEFAULTS = ALL_COLUMNS.filter((c) => c !== "paid_on");
+
+function view(columns: readonly string[] = DEFAULTS) {
+  return {
+    columns,
+    is_default: columns === DEFAULTS,
+    default_columns: DEFAULTS,
+    available: ALL_COLUMNS,
+  };
 }
 
 beforeEach(() => {
@@ -364,6 +388,72 @@ describe("invoices page", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select Rechnung 2" }));
     await user.click(screen.getByRole("button", { name: "Clear selection" }));
     expect(screen.queryByText(/selected/)).not.toBeInTheDocument();
+  });
+
+  it("lets the user choose, order and reset the columns", async () => {
+    let saved: unknown = "none";
+    let fail = false;
+    const requests = api(() => page([item(1, { paid: true, paid_on: "2026-12-01" })], [SYNCED]), {
+      "PUT /api/v1/invoices/view": async (request: Request) => {
+        saved = ((await request.json()) as { columns: unknown }).columns;
+        if (fail) return json({ detail: "x" }, 500);
+        return json(view((saved as string[] | null) ?? DEFAULTS));
+      },
+    });
+    await renderApp("/invoices");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Adjust view" }));
+    const dialog = screen.getByRole("region", { name: "Columns of the invoice list" });
+    expect(within(dialog).getByRole("checkbox", { name: "Title (always shown)" })).toBeDisabled();
+    // one instance: the instance column is not offered
+    expect(within(dialog).queryByRole("checkbox", { name: "Instance" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Amount" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Paid on" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Due on" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move Status up" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move Title down" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save view" }));
+    expect(saved).toEqual([
+      "correspondent",
+      "title",
+      "type",
+      "date",
+      "status",
+      "method",
+      "paid_on",
+      "instance",
+    ]);
+    expect(screen.queryByRole("columnheader", { name: "Amount" })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Paid on" })).toBeInTheDocument();
+    // the paid date moved to its own column; no sorting by the hidden due date
+    expect(screen.getByRole("cell", { name: "paid" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Due on/ })).not.toBeInTheDocument();
+    const last = new URL(requests.filter((r) => r.method === "GET").at(-1)?.url ?? "http://x");
+    expect(last.searchParams.get("sort")).toBe("created");
+
+    await user.click(screen.getByRole("button", { name: "Adjust view" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.queryByRole("region", { name: "Columns of the invoice list" }),
+    ).not.toBeInTheDocument();
+    fail = true;
+    await user.click(screen.getByRole("button", { name: "Adjust view" }));
+    await user.click(screen.getByRole("button", { name: "Save view" }));
+    expect(await screen.findByText("The view could not be saved.")).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Restore default" }));
+    expect(saved).toBeNull();
+    expect(await screen.findByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
+  });
+
+  it("offers the instance column only with several instances", async () => {
+    api(() => page([item(1)], [SYNCED, { ...SYNCED, instance_id: WORK, instance_name: "Büro" }]));
+    await renderApp("/invoices");
+    expect(await screen.findByRole("columnheader", { name: "Instance" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Adjust view" }));
+    expect(screen.getByRole("checkbox", { name: "Instance" })).toBeInTheDocument();
   });
 
   it("formats Paperless-ngx amounts", () => {

@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - The result shows how many were updated, already had that status or failed (with the reason), and failed ones can be retried.
   - At most 1,000 invoices per run.
   - Migration 0023 adds the tables for these runs.
+- Invoices: **"Adjust view"** lets you choose which columns the list shows and in which order, including a new column "Paid on". It is stored per user, so it survives reloads and new sign-ins, and "Restore default" goes back. The title always stays. Migration 0024 adds the personal settings.
 
 ### Changed
 

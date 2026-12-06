@@ -623,7 +623,8 @@
       "status": "Status",
       "method": "Payment method",
       "instance": "Instance",
-      "due": "Due on"
+      "due": "Due on",
+      "paid_on": "Paid on"
     },
     "errors": {
       "token_rejected": "Paperless-ngx rejected your token.",
@@ -722,6 +723,18 @@
         "rejected": "Paperless-ngx refused the change.",
         "invalid_response": "Paperless-ngx gave an unexpected answer; check the invoice there."
       }
+    },
+    "view": {
+      "open": "Adjust view",
+      "title": "Columns of the invoice list",
+      "intro": "Choose the columns and their order. Filters, sorting and the open sum keep working for hidden columns.",
+      "required": "always shown",
+      "up": "Move {{column}} up",
+      "down": "Move {{column}} down",
+      "save": "Save view",
+      "cancel": "Cancel",
+      "reset": "Restore default",
+      "failed": "The view could not be saved."
     }
   },
   "admin": {

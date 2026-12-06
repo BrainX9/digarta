@@ -701,6 +701,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice View
+         * @description The columns of the invoice list chosen by the current user (default if none).
+         */
+        get: operations["get_invoice_view_api_v1_invoices_view_get"];
+        /**
+         * Save Invoice View
+         * @description Store the current user's own columns (only theirs); ``null`` restores the default.
+         */
+        put: operations["save_invoice_view_api_v1_invoices_view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices/{instance_id}/{paperless_id}": {
         parameters: {
             query?: never;
@@ -1660,6 +1684,23 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** InvoiceViewInfo */
+        InvoiceViewInfo: {
+            /**
+             * Available
+             * @description Every column that can be chosen
+             */
+            available: ("title" | "correspondent" | "type" | "date" | "amount" | "due" | "status" | "method" | "paid_on" | "instance")[];
+            /**
+             * Columns
+             * @description The user's columns, in order
+             */
+            columns: ("title" | "correspondent" | "type" | "date" | "amount" | "due" | "status" | "method" | "paid_on" | "instance")[];
+            /** Default Columns */
+            default_columns: ("title" | "correspondent" | "type" | "date" | "amount" | "due" | "status" | "method" | "paid_on" | "instance")[];
+            /** Is Default */
+            is_default: boolean;
+        };
         JsonValue: unknown;
         /** LoginRequest */
         LoginRequest: {
@@ -1954,6 +1995,14 @@ export interface components {
             custom_fields: components["schemas"]["CustomFieldValue"][];
             /** Modified */
             modified: string;
+        };
+        /** SaveInvoiceView */
+        SaveInvoiceView: {
+            /**
+             * Columns
+             * @description null restores the default
+             */
+            columns: ("title" | "correspondent" | "type" | "date" | "amount" | "due" | "status" | "method" | "paid_on" | "instance")[] | null;
         };
         /** SaveRevisionRequest */
         SaveRevisionRequest: {
@@ -4211,6 +4260,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvoiceSyncInfo"][];
                 };
+            };
+        };
+    };
+    get_invoice_view_api_v1_invoices_view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceViewInfo"];
+                };
+            };
+        };
+    };
+    save_invoice_view_api_v1_invoices_view_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoiceView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceViewInfo"];
+                };
+            };
+            /** @description unknown_column, duplicate_column or title_required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

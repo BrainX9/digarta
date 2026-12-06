@@ -623,7 +623,8 @@
       "status": "Status",
       "method": "Zahlungsart",
       "instance": "Instanz",
-      "due": "Fällig am"
+      "due": "Fällig am",
+      "paid_on": "Bezahlt am"
     },
     "errors": {
       "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
@@ -722,6 +723,18 @@
         "rejected": "Paperless-ngx hat die Änderung abgelehnt.",
         "invalid_response": "Paperless-ngx hat unerwartet geantwortet; bitte die Rechnung dort prüfen."
       }
+    },
+    "view": {
+      "open": "Ansicht anpassen",
+      "title": "Spalten der Rechnungsliste",
+      "intro": "Wähle die Spalten und ihre Reihenfolge. Filter, Sortierung und Summe funktionieren auch für ausgeblendete Spalten.",
+      "required": "immer sichtbar",
+      "up": "{{column}} nach oben",
+      "down": "{{column}} nach unten",
+      "save": "Ansicht speichern",
+      "cancel": "Abbrechen",
+      "reset": "Standard wiederherstellen",
+      "failed": "Die Ansicht konnte nicht gespeichert werden."
     }
   },
   "admin": {
