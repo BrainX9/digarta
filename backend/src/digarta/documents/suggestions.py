@@ -62,7 +62,7 @@ AI_ERRORS: Final = {
     AIErrorCode.RATE_LIMITED: ErrorCode.AI_REJECTED,
     AIErrorCode.CONTEXT_TOO_LONG: ErrorCode.AI_REJECTED,
     AIErrorCode.INVALID_RESPONSE: ErrorCode.AI_INVALID_OUTPUT,
-    AIErrorCode.OUTPUT_TRUNCATED: ErrorCode.AI_INVALID_OUTPUT,
+    AIErrorCode.OUTPUT_TRUNCATED: ErrorCode.AI_OUTPUT_TRUNCATED,
 }
 
 Factory = async_sessionmaker[AsyncSession]

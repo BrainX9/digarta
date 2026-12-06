@@ -262,6 +262,7 @@ async def test_suggestion_builds_on_the_current_revision(
         (AIErrorCode.UNREACHABLE, "ai_unavailable"),
         (AIErrorCode.KEY_REJECTED, "ai_rejected"),
         (AIErrorCode.INVALID_RESPONSE, "ai_invalid_output"),
+        (AIErrorCode.OUTPUT_TRUNCATED, "ai_output_truncated"),
     ],
 )
 async def test_provider_errors_fail_the_ai_stage(

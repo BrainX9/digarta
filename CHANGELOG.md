@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
+Update: back up as usual, set `DIGARTA_VERSION=0.5.1` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migration; `compose.yaml` is unchanged.
+
+### Added
+
+- Admins can change the limits of an AI model (context, output tokens, timeout) under Administration → AI providers. Reasoning models (for example in LM Studio) think before they answer and often need far more output tokens than the default of 1024.
+
+### Fixed
+
+- An answer cut off at the output limit now fails with its own message (`ai_output_truncated`) that names the fix, instead of the general "no usable answer".
+
 ## [0.5.0] - 2026-12-06
 
 Update: back up as usual, set `DIGARTA_VERSION=0.5.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged since 0.4.0. Migration 0025 runs automatically.

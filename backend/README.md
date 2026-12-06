@@ -137,7 +137,7 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 ## AI suggestions
 
-`POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`), and a retry returns to `READY_FOR_ANALYSIS`.
+`POST /api/v1/documents/{id}/suggestions` with `{"model_id": "…", "instance_id": "…"}` (owner, session and CSRF; `instance_id` only with several connections) starts a suggestion (202, state `AI_PROCESSING`); it counts against the upload rate limit (429). 409 `wrong_state`, `model_unavailable`, `instance_required`, `not_connected`, `metadata_unavailable` or `conflict`. The worker job `suggest_metadata` (queue `ai`) stores the valid parts as a revision with `source: ai`, `model_id` and a `report` of dropped parts; the document is then `REVIEW_REQUIRED`. Provider errors set `FAILED` (stage `ai`; `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`, `ai_output_truncated`), and a retry returns to `READY_FOR_ANALYSIS`.
 
 ## Invoices (ADR-0013)
 

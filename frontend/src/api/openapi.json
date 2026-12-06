@@ -1392,6 +1392,7 @@
           "ai_timeout",
           "ai_rejected",
           "ai_invalid_output",
+          "ai_output_truncated",
           "ai_privacy_blocked",
           "token_unreadable"
         ],
@@ -3615,7 +3616,7 @@
   },
   "info": {
     "title": "DIGARTA",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "openapi": "3.1.0",
   "paths": {

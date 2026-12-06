@@ -67,7 +67,7 @@ Decided by the Product Owner:
   - Invalid parts are dropped and reported, for example `tags[1]: unknown_tag`; valid parts stay.
   - Empty answers keep the values of the previous revision.
   - The result is a new immutable revision with source `ai`, the model ID and the report → REVIEW_REQUIRED. **It is never approved or exported.**
-- **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`. A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
+- **Errors:** provider errors fail the `ai` stage: `ai_unavailable`, `ai_timeout`, `ai_rejected`, `ai_invalid_output`, `ai_output_truncated` (the output limit was reached, for example by a reasoning model; since 0.5.1). A retry returns to READY_FOR_ANALYSIS. A lost job is failed as `processing_interrupted` by the reconciler after 20 minutes.
 - **Audit:** `document.suggest` with revision, model, provider and the number of dropped parts; never content.
 
 ## Chat (2026-12-03, #35)

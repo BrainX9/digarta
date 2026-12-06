@@ -181,6 +181,7 @@
       "ai_timeout": "Das KI-Modell hat nicht rechtzeitig geantwortet.",
       "ai_rejected": "Der KI-Anbieter hat die Anfrage abgelehnt (Schlüssel, Modell oder Grenze).",
       "ai_invalid_output": "Das KI-Modell hat keine verwertbare Antwort geliefert.",
+      "ai_output_truncated": "Die Antwort des KI-Modells wurde am Ausgabelimit abgeschnitten. Denkende Modelle brauchen oft deutlich mehr Ausgabe-Token: Ein Administrator kann die Grenzen unter Administration → KI-Anbieter erhöhen.",
       "ai_privacy_blocked": "Das gewählte KI-Modell ist für die Datenschutzklasse dieses Dokuments nicht zugelassen; es wurde nichts gesendet."
     },
     "stages": {
@@ -495,6 +496,15 @@
       "privacy": "Datenschutzklasse"
     },
     "limits": "{{contextSize}} Kontext, {{output}} Ausgabe-Token, {{timeout}} s",
+    "change": "Ändern",
+    "editLimits": "Grenzen von {{name}} ändern",
+    "saveLimits": "Grenzen speichern",
+    "limitsHint": "Denkende Modelle überlegen vor der Antwort und brauchen deutlich mehr Ausgabe-Token (zum Beispiel 8192). Der Kontext muss größer als die Ausgabe sein und darf nicht größer sein als das, was der Modellserver geladen hat.",
+    "limitFields": {
+      "context": "Kontext (Token)",
+      "output": "Ausgabe (Token)",
+      "timeout": "Zeitlimit (Sekunden)"
+    },
     "removeModel": "{{name}} entfernen",
     "errors": {
       "name_taken": "Einen Anbieter mit diesem Namen gibt es schon.",

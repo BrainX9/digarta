@@ -280,6 +280,52 @@ describe("AI providers page", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("changes the limits of a model, for example for a reasoning model", async () => {
+    let models = [MODEL];
+    const bodies: unknown[] = [];
+    api(() => [provider({ models })], {
+      [`PATCH ${URL_BASE}/${ID}/models/${MODEL.id}`]: async (request: Request) => {
+        const body = (await request.json()) as {
+          context_tokens: number;
+          max_output_tokens: number;
+          timeout_seconds: number;
+        };
+        bodies.push(body);
+        if (body.max_output_tokens >= body.context_tokens) {
+          return json({ detail: "invalid_limits" }, 422);
+        }
+        models = [{ ...MODEL, ...body }];
+        return json(models[0]);
+      },
+    });
+    await renderApp("/admin/ai-providers");
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Change the limits of Qwen klein" }),
+    );
+    await user.clear(screen.getByLabelText("Output (tokens)"));
+    await user.type(screen.getByLabelText("Output (tokens)"), "999999");
+    await user.clear(screen.getByLabelText("Context (tokens)"));
+    await user.type(screen.getByLabelText("Context (tokens)"), "1000");
+    await user.click(screen.getByRole("button", { name: "Save limits" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Context (tokens)"));
+    await user.type(screen.getByLabelText("Context (tokens)"), "32768");
+    await user.clear(screen.getByLabelText("Output (tokens)"));
+    await user.type(screen.getByLabelText("Output (tokens)"), "8192");
+    await user.click(screen.getByRole("button", { name: "Save limits" }));
+    expect(bodies.at(-1)).toEqual({
+      context_tokens: 32768,
+      max_output_tokens: 8192,
+      timeout_seconds: MODEL.timeout_seconds,
+    });
+    expect(await screen.findByText(/32768 context, 8192 output tokens/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save limits" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Change the limits of Qwen klein" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Output (tokens)")).not.toBeInTheDocument();
+  });
+
   it("shows load and network errors", async () => {
     api(() => [provider()], {
       [`POST ${URL_BASE}/${ID}/discover`]: () => {
