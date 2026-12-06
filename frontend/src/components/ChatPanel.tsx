@@ -12,6 +12,7 @@ import {
 } from "@/api/chat";
 import type { DocumentInfo, PaperlessMetadataView } from "@/api/client";
 import { useAIModels, usePaperlessMetadata } from "@/api/revisions";
+import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -36,7 +37,7 @@ export function ChatPanel({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const models = useAIModels();
+  const models = useAIModels(document.id);
   const history = useChat(document.id);
   const [modelId, setModelId] = useState("");
   const [instanceId, setInstanceId] = useState(
@@ -53,13 +54,14 @@ export function ChatPanel({
   const messages = history.data ?? [];
   const canChat = CHATTABLE.has(document.state) && (models.data?.length ?? 0) > 0;
   if (!canChat && messages.length === 0) return null;
-  const chosen = modelId || models.data?.[0]?.id || "";
+  const chosen = preselect(models.data ?? [], modelId);
 
   async function onSend(event: SyntheticEvent) {
     event.preventDefault();
     const content = text.trim();
     if (!content) return;
     setBusy(true);
+    rememberModel(chosen);
     setMessage(null);
     setPending(content);
     setStreamed("");
@@ -123,24 +125,13 @@ export function ChatPanel({
       {canChat && (
         <form className="space-y-2" onSubmit={(event) => void onSend(event)}>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="flex-1 space-y-1">
-              <Label htmlFor="chat-model">{t("chat.model")}</Label>
-              <select
-                id="chat-model"
-                className={SELECT_CLASS}
-                value={chosen}
-                onChange={(event) => {
-                  setModelId(event.target.value);
-                }}
-              >
-                {models.data?.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.display_name} – {model.provider_name}
-                    {model.external ? ` (${t("metadata.suggest.external")})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ModelPicker
+              id="chat-model"
+              label={t("chat.model")}
+              document={document}
+              value={chosen}
+              onChange={setModelId}
+            />
             {instances.length > 1 && !currentInstance && (
               <div className="flex-1 space-y-1">
                 <Label htmlFor="chat-instance">{t("metadata.instance")}</Label>
@@ -162,9 +153,6 @@ export function ChatPanel({
               </div>
             )}
           </div>
-          {models.data?.find((m) => m.id === chosen)?.external && (
-            <p className="text-xs text-amber-900">{t("metadata.suggest.externalHint")}</p>
-          )}
           <Label htmlFor="chat-message">{t("chat.message")}</Label>
           <textarea
             id="chat-message"

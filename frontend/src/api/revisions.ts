@@ -143,12 +143,15 @@ export async function startExport(documentId: string): Promise<ChangeResult> {
 
 export const aiModelsQueryKey = ["ai", "models"] as const;
 
-/** Enabled models of enabled providers that every user may choose (#31). */
-export function useAIModels() {
+/** Enabled models of enabled providers that every user may choose (#31); with a document,
+ * each says whether the privacy policy allows it for that document (0.5.0). */
+export function useAIModels(documentId?: string) {
   return useQuery({
-    queryKey: aiModelsQueryKey,
+    queryKey: [...aiModelsQueryKey, documentId ?? null],
     queryFn: async (): Promise<AvailableModel[]> => {
-      const { data, response } = await api.GET("/api/v1/ai/models");
+      const { data, response } = await api.GET("/api/v1/ai/models", {
+        params: { query: documentId ? { document_id: documentId } : {} },
+      });
       if (!data) throw new Error(`unexpected status ${String(response.status)}`);
       return data;
     },
@@ -174,5 +177,24 @@ export async function startSuggestion(
     return failure(response.status, error);
   } catch {
     return { kind: "error" };
+  }
+}
+
+/** Change the privacy class of an own document; lowering needs ``confirm`` (0.5.0). */
+export async function setDocumentPrivacyClass(
+  documentId: string,
+  value: 1 | 2 | 3,
+  confirm: boolean,
+): Promise<string> {
+  try {
+    const { data, error } = await api.PUT("/api/v1/documents/{document_id}/privacy-class", {
+      params: { path: { document_id: documentId } },
+      body: { privacy_class: value, confirm_downgrade: confirm },
+    });
+    if (data) return "ok";
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    return typeof detail === "string" ? detail : "error";
+  } catch {
+    return "error";
   }
 }

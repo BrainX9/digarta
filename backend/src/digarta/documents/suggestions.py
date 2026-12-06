@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
-from digarta.ai import admin
+from digarta.ai import admin, privacy
 from digarta.ai.models import AIModel, AIProviderRecord
 from digarta.ai.provider import (
     AIError,
@@ -95,19 +95,26 @@ async def model_row(
     return model, provider
 
 
-async def available_model(
-    db: AsyncSession, model_id: uuid.UUID
-) -> tuple[AIModel, AIProviderRecord] | None:
-    """The model if it may receive document text now (enabled, kill switch, FR-32)."""
-    row = await model_row(db, model_id)
-    if row is None or not admin.usable(*row, await admin.external_enabled(db)):
-        return None
-    return row
+async def ai_denial(db: AsyncSession, model_id: uuid.UUID, document_id: uuid.UUID) -> str | None:
+    """The central check right before document data goes to a model (FR-32, 0.5.0 ADR-0014).
 
-
-async def blocked_by_kill_switch(db: AsyncSession, model_id: uuid.UUID) -> bool:
+    ``None`` if allowed; otherwise model_unavailable, external_disabled, model_unclassified or
+    privacy_class. Model, provider, kill switch and the document's privacy class are read fresh,
+    so a change made a moment ago counts; nothing is cached between checks.
+    """
     row = await model_row(db, model_id)
-    return row is not None and admin.usable(*row, True) and not await admin.external_enabled(db)
+    if row is None or not admin.usable(*row, True):
+        return "model_unavailable"
+    model, provider = row
+    if not admin.usable(model, provider, await admin.external_enabled(db)):
+        return "external_disabled"
+    document_class = await db.scalar(
+        select(Document.privacy_class)
+        .where(Document.id == document_id)
+        .execution_options(populate_existing=True)
+    )
+    denial = privacy.decide(model.privacy_class, document_class)
+    return denial.value if denial is not None else None
 
 
 async def connected_instance(
@@ -175,6 +182,36 @@ def limits(model: AIModel) -> ModelLimits:
     )
 
 
+PRIVACY_DENIALS: Final = frozenset(d.value for d in privacy.Denial)
+
+
+class PrivacyBlockedError(Exception):
+    """The privacy policy refused the transfer right before sending (ADR-0014)."""
+
+
+async def audit_denial(
+    db: AsyncSession,
+    owner_id: uuid.UUID,
+    document_id: uuid.UUID,
+    model_id: uuid.UUID,
+    reason: str,
+) -> None:
+    """Record a refused transfer for privacy reasons (no content) and commit it."""
+    if reason not in PRIVACY_DENIALS:
+        return
+    model = await db.get(AIModel, model_id)
+    await record_event(
+        db,
+        action="ai.blocked",
+        outcome=Outcome.DENIED,
+        actor_user_id=owner_id,
+        object_type="document",
+        object_id=str(document_id),
+        details={"reason": reason, "model": model.name[:200] if model else None},
+    )
+    await db.commit()
+
+
 async def audit_call(
     factory: Factory,
     owner_id: uuid.UUID,
@@ -234,9 +271,10 @@ async def start_suggestion(
         raise ObjectNotFoundError
     if DocumentState(document.state) not in STARTABLE:
         raise SuggestionError("wrong_state")
-    if await available_model(db, model_id) is None:
-        blocked = await blocked_by_kill_switch(db, model_id)
-        raise SuggestionError("external_disabled" if blocked else "model_unavailable")
+    denial = await ai_denial(db, model_id, document.id)
+    if denial is not None:
+        await audit_denial(db, principal.user_id, document.id, model_id, denial)
+        raise SuggestionError(denial)
     instance = await connected_instance(db, principal.user_id, instance_id)
     try:
         change_state(document, S.AI_PROCESSING, now=now)
@@ -293,6 +331,8 @@ class SuggestionRunner:
                 await self._fail(db, document_id, ErrorCode.AI_UNAVAILABLE)
             except SuggestionError:
                 await self._fail(db, document_id, ErrorCode.NOT_CONNECTED)
+            except PrivacyBlockedError:
+                await self._fail(db, document_id, ErrorCode.AI_PRIVACY_BLOCKED)
 
     async def _fail(self, db: AsyncSession, document_id: uuid.UUID, code: ErrorCode) -> None:
         await db.rollback()
@@ -321,9 +361,14 @@ class SuggestionRunner:
             context_tokens=model.context_tokens,
             max_output_tokens=model.max_output_tokens,
         )
-        # Checked again right before sending: a kill switch or a disabled provider/model takes
-        # effect even for suggestions that were already waiting (FR-32).
-        if await available_model(db, model.id) is None:
+        # Checked again right before sending: a kill switch, a disabled provider/model or a
+        # stricter privacy class takes effect even for suggestions already waiting (FR-32,
+        # ADR-0014).
+        denial = await ai_denial(db, model.id, document.id)
+        if denial in PRIVACY_DENIALS:
+            await audit_denial(db, document.owner_id, document.id, model.id, denial)
+            raise PrivacyBlockedError
+        if denial is not None:
             raise AIError(AIErrorCode.UNREACHABLE)
         provider = admin.provider_for(provider_record, self.box, self.client)
         try:

@@ -40,10 +40,11 @@ from digarta.documents.revisions import SavedRevision, known_metadata, save_revi
 from digarta.documents.state import ErrorCode
 from digarta.documents.suggestions import (
     AI_ERRORS,
+    PRIVACY_DENIALS,
     SuggestionError,
+    ai_denial,
     audit_call,
-    available_model,
-    blocked_by_kill_switch,
+    audit_denial,
     connected_instance,
     filename_title,
     limits,
@@ -154,10 +155,13 @@ async def start_chat(
     document = await _owned(db, principal, document_id)
     if DocumentState(document.state) not in CHATTABLE:
         raise ChatError("wrong_state")
-    available = await available_model(db, model_id)
-    if available is None:
-        blocked = await blocked_by_kill_switch(db, model_id)
-        raise ChatError("external_disabled" if blocked else "model_unavailable")
+    denial = await ai_denial(db, model_id, document.id)
+    if denial is not None:
+        await audit_denial(db, principal.user_id, document.id, model_id, denial)
+        raise ChatError(denial)
+    available = await model_row(db, model_id)
+    if available is None:  # pragma: no cover - ai_denial found it a moment ago
+        raise ChatError("model_unavailable")
     model, _ = available
     current = await _current(db, document)
     try:
@@ -232,9 +236,17 @@ class ChatRunner:
             if document is None:  # deleted after the message was stored
                 return
             row = await model_row(db, turn.model_id)
-            # Checked again right before sending (kill switch, FR-32).
-            if row is None or await available_model(db, turn.model_id) is None:
-                yield await self._failed(db, turn, ErrorCode.AI_UNAVAILABLE)
+            # Checked again right before sending: kill switch (FR-32) and privacy class
+            # (ADR-0014). The whole chat (history included) follows the document's class.
+            denial = await ai_denial(db, turn.model_id, document.id)
+            if row is None or denial is not None:
+                await audit_denial(db, turn.owner_id, document.id, turn.model_id, denial or "")
+                code = (
+                    ErrorCode.AI_PRIVACY_BLOCKED
+                    if denial in PRIVACY_DENIALS
+                    else ErrorCode.AI_UNAVAILABLE
+                )
+                yield await self._failed(db, turn, code)
                 return
             model, provider_record = row
             current = await _current(db, document)

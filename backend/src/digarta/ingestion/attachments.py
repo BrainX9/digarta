@@ -11,6 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from digarta.ai import privacy
+from digarta.ai.admin import default_document_class
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.principal import Principal
 from digarta.core.config import Settings
@@ -129,6 +131,10 @@ async def import_attachment(
             sha256=stored.sha256,
             size_bytes=stored.size,
             source=UploadSource.EMAIL.value,
+            # Derived from the e-mail: at least as strict as the e-mail itself (ADR-0014).
+            privacy_class=int(
+                privacy.effective(email.privacy_class, await default_document_class(db))
+            ),
         )
         db.add(child)
         attachment.child_document_id = child_id

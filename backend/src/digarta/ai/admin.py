@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from digarta.ai import privacy
 from digarta.ai.adapters import OllamaProvider, OpenAICompatibleProvider
 from digarta.ai.models import AIModel, AIProviderRecord, SystemSettings
 from digarta.ai.provider import AIProvider, DiscoveredModel, ProviderKind
@@ -217,6 +218,8 @@ class ModelSettings:
     context_tokens: int | None = None
     max_output_tokens: int | None = None
     timeout_seconds: int | None = None
+    privacy_class: int | None = None  # 1-3; unchanged when None
+    unclassify: bool = False  # back to "not classified" (no document data)
 
 
 def _check_limits(model: AIModel) -> None:
@@ -242,6 +245,7 @@ async def add_model(
         context_tokens=settings.context_tokens or 8192,
         max_output_tokens=settings.max_output_tokens or 1024,
         timeout_seconds=settings.timeout_seconds or 120,
+        privacy_class=settings.privacy_class,  # unclassified unless the admin chose one
     )
     _check_limits(model)
     db.add(model)
@@ -278,6 +282,19 @@ async def update_model(
             setattr(model, field_name, value)
     _check_limits(model)
     await _audit(db, principal, "ai_model.update", "ai_model", model.id)
+    new_class = None if settings.unclassify else settings.privacy_class or model.privacy_class
+    if new_class != model.privacy_class:
+        # Takes effect for the next transfer; every transfer is checked right before (ADR-0014).
+        await record_event(
+            db,
+            action="ai_model.privacy_class",
+            outcome=Outcome.SUCCESS,
+            actor_user_id=principal.user_id,
+            object_type="ai_model",
+            object_id=str(model.id),
+            details={"privacy_class": new_class, "previous_class": model.privacy_class},
+        )
+        model.privacy_class = new_class
     await db.commit()
     await db.refresh(model)
     return model
@@ -296,9 +313,36 @@ async def system_settings(db: AsyncSession) -> SystemSettings:
     return await db.get_one(SystemSettings, 1)
 
 
+async def default_document_class(db: AsyncSession) -> int:
+    """Privacy class of new uploads (0.5.0): the admin's choice, class 1 if unset or invalid."""
+    value = await db.scalar(select(SystemSettings.default_document_class))
+    return int(privacy.parse(value) or privacy.DEFAULT_DOCUMENT_CLASS)
+
+
 async def external_enabled(db: AsyncSession) -> bool:
     """False while the admin's kill switch blocks every external provider (FR-32)."""
     return bool(await db.scalar(select(SystemSettings.external_ai_enabled)))
+
+
+async def set_default_document_class(
+    db: AsyncSession, principal: Principal, value: int, *, now: datetime
+) -> SystemSettings:
+    """Privacy class of new uploads; existing documents keep theirs."""
+    settings = await system_settings(db)
+    if settings.default_document_class != value:
+        await record_event(
+            db,
+            action="ai.default_class.update",
+            outcome=Outcome.SUCCESS,
+            actor_user_id=principal.user_id,
+            object_type="system_settings",
+            object_id="1",
+            details={"privacy_class": value, "previous_class": settings.default_document_class},
+        )
+        settings.default_document_class = value
+        settings.updated_at, settings.updated_by = now, principal.user_id
+        await db.commit()
+    return settings
 
 
 async def set_external_enabled(

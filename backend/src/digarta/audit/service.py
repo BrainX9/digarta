@@ -33,6 +33,8 @@ ALLOWED_DETAIL_KEYS: Final = frozenset(
         "key_prefix",
         "model",
         "output_tokens",
+        "previous_class",
+        "privacy_class",
         "provider",
         "reason",
         "revision",

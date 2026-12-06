@@ -23,6 +23,7 @@ import {
   type ChangeResult,
 } from "@/api/revisions";
 import { ChatPanel } from "@/components/ChatPanel";
+import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -172,7 +173,7 @@ function SuggestionPanel({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const models = useAIModels();
+  const models = useAIModels(document.id);
   const [modelId, setModelId] = useState("");
   const [instanceId, setInstanceId] = useState(
     currentInstance ?? (instances.length === 1 ? (instances[0]?.id ?? "") : ""),
@@ -188,10 +189,11 @@ function SuggestionPanel({
     );
   }
   if (!models.data || models.data.length === 0) return null;
-  const chosen = modelId || models.data[0]?.id || "";
+  const chosen = preselect(models.data, modelId);
 
   async function onStart() {
     setBusy(true);
+    rememberModel(chosen);
     const result = await startSuggestion(document.id, chosen, instanceId || undefined);
     setBusy(false);
     setMessage(conflictMessage(t, result));
@@ -202,24 +204,13 @@ function SuggestionPanel({
     <div className="rounded-md border border-slate-200 p-3">
       <p className="text-sm font-medium text-slate-900">{t("metadata.suggest.title")}</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="flex-1 space-y-1">
-          <Label htmlFor="suggest-model">{t("metadata.suggest.model")}</Label>
-          <select
-            id="suggest-model"
-            className={SELECT_CLASS}
-            value={chosen}
-            onChange={(event) => {
-              setModelId(event.target.value);
-            }}
-          >
-            {models.data.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.display_name} – {model.provider_name}
-                {model.external ? ` (${t("metadata.suggest.external")})` : ""}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ModelPicker
+          id="suggest-model"
+          label={t("metadata.suggest.model")}
+          document={document}
+          value={chosen}
+          onChange={setModelId}
+        />
         {instances.length > 1 && !currentInstance && (
           <div className="flex-1 space-y-1">
             <Label htmlFor="suggest-instance">{t("metadata.instance")}</Label>
@@ -244,9 +235,6 @@ function SuggestionPanel({
           {t("metadata.suggest.start")}
         </Button>
       </div>
-      {models.data.find((m) => m.id === chosen)?.external && (
-        <p className="mt-2 text-xs text-amber-900">{t("metadata.suggest.externalHint")}</p>
-      )}
       {message && (
         <p role="alert" className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
           {message}
@@ -407,8 +395,13 @@ function MetadataForm({
     () => draftOf(current?.content, document.filename),
     [current, document.filename],
   );
+  // A saved instance that is no longer available is never replaced silently (0.5.0).
+  const savedMissing =
+    current?.instance_id !== undefined && !instances.some((i) => i.id === current.instance_id);
   const [instanceId, setInstanceId] = useState(
-    current?.instance_id ?? (instances.length === 1 ? (instances[0]?.id ?? "") : ""),
+    savedMissing
+      ? ""
+      : (current?.instance_id ?? (instances.length === 1 ? (instances[0]?.id ?? "") : "")),
   );
   const [draft, setDraft] = useState<Draft>(initial);
   const [errors, setErrors] = useState<FieldErrorInfo[]>([]);
@@ -466,25 +459,32 @@ function MetadataForm({
 
   return (
     <form className="space-y-4" noValidate onSubmit={(e) => void onSave(e)}>
-      <div className="space-y-2">
-        <Label htmlFor="meta-instance">{t("metadata.instance")}</Label>
-        <select
-          id="meta-instance"
-          className={SELECT_CLASS}
-          value={instanceId}
-          onChange={(event) => {
-            setInstanceId(event.target.value);
-            onSaved(null);
-          }}
-        >
-          {instances.length > 1 && <option value="">{t("metadata.choose")}</option>}
-          {instances.map((instance) => (
-            <option key={instance.id} value={instance.id}>
-              {instance.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {savedMissing && (
+        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          {t("metadata.instanceGone")}
+        </p>
+      )}
+      {(instances.length > 1 || savedMissing) && (
+        <div className="space-y-2">
+          <Label htmlFor="meta-instance">{t("metadata.instance")}</Label>
+          <select
+            id="meta-instance"
+            className={SELECT_CLASS}
+            value={instanceId}
+            onChange={(event) => {
+              setInstanceId(event.target.value);
+              onSaved(null);
+            }}
+          >
+            <option value="">{t("metadata.choose")}</option>
+            {instances.map((instance) => (
+              <option key={instance.id} value={instance.id}>
+                {instance.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {instanceId && metadata.isPending && (
         <p className="text-sm text-slate-600">{t("status.loading")}</p>
       )}

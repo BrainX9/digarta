@@ -42,6 +42,7 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
     retryable: false,
     revision: 1,
     purged: false,
+    privacy_class: 1,
     ...overrides,
   };
 }

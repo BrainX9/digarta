@@ -34,6 +34,17 @@ Since M4 (Paperless-ngx export, AI providers, chat):
 | Loss or theft of the key | Backup stolen together with the key; key exposed | Key never in the data backup, separate manual backup, `digarta rotate-key` (ADR-0005, ADR-0012) |
 | Over-retention | Personal documents kept forever | Content deleted after the retention period, minimal record only (FR-54) |
 
+## Privacy classes (0.5.0, ADR-0014)
+
+Documents and AI model connections have privacy classes 1 (green, strict) to 3 (red). A model receives document data only if its class is at most the document's class. Unclassified models receive nothing.
+
+- The check runs on the server at the start and again right before every transfer, for both AI paths (suggestion and chat). It is never delegated to a model and never reads document content.
+- Only the owner changes a document's class; lowering needs a confirmation and a browser session.
+- Refusals and class changes are audited without content.
+- The classes control future transfers only; data already sent cannot be called back.
+
+The data flows, threat model and limits are in [ADR-0014](docs/adr/0014-privacy-classes.md).
+
 ## Security review 2026-12 (#41)
 
 - **OWASP ZAP baseline:** passive scan of the built app, without signing in. The CI job "ZAP baseline" runs `scripts/checks.sh zap` and fails on any High finding.

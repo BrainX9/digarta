@@ -180,7 +180,8 @@
       "ai_unavailable": "The AI model could not be reached or is no longer enabled.",
       "ai_timeout": "The AI model did not answer in time.",
       "ai_rejected": "The AI provider refused the request (key, model or limit).",
-      "ai_invalid_output": "The AI model did not give a usable answer."
+      "ai_invalid_output": "The AI model did not give a usable answer.",
+      "ai_privacy_blocked": "The chosen AI model is not allowed for this document's privacy class; nothing was sent."
     },
     "stages": {
       "ocr": "processing (text and OCR)",
@@ -383,7 +384,9 @@
       "instance_required": "Please choose the Paperless-ngx instance.",
       "external_disabled": "External AI providers are currently blocked by the administrator.",
       "chat_busy": "The AI is still answering the previous message.",
-      "too_many_messages": "This chat has reached its maximum length."
+      "too_many_messages": "This chat has reached its maximum length.",
+      "privacy_class": "This AI model does not meet the document's privacy class; nothing was sent.",
+      "model_unclassified": "This AI model is not classified yet; nothing was sent."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -434,7 +437,8 @@
       "sinceSuggestion": "Changed since the AI suggestion (revision {{revision}})",
       "unchangedSuggestion": "Taken over from the AI suggestion without changes. Please check the values."
     },
-    "tagsLabel": "Tags"
+    "tagsLabel": "Tags",
+    "instanceGone": "The Paperless-ngx instance of this document is no longer available to you. Choose another one; nothing is reassigned automatically."
   },
   "ai": {
     "title": "AI providers",
@@ -487,7 +491,8 @@
     "columns": {
       "model": "Model",
       "limits": "Limits",
-      "actions": "Actions"
+      "actions": "Actions",
+      "privacy": "Privacy class"
     },
     "limits": "{{contextSize}} context, {{output}} output tokens, {{timeout}} s",
     "removeModel": "Remove {{name}}",
@@ -520,6 +525,16 @@
       "confirm": "Block all external providers now?",
       "blockYes": "Block now",
       "allow": "Allow external providers again"
+    },
+    "privacy": {
+      "label": "Privacy class of {{name}}",
+      "option": "Class {{value}}"
+    },
+    "defaultClass": {
+      "title": "Privacy class of new documents",
+      "intro": "New uploads get this class. Class 1 (high protection) is the safe default; existing documents keep their class. Classify each model connection above: a model that is not classified never receives document data.",
+      "label": "Class of new uploads",
+      "saved": "Saved."
     }
   },
   "chat": {
@@ -745,6 +760,34 @@
       "paperless": "Paperless-ngx instances",
       "invoices": "Invoices",
       "ai-providers": "AI providers"
+    }
+  },
+  "privacy": {
+    "badge": "Class {{value}} · {{level}}",
+    "level": {
+      "1": "high protection",
+      "2": "medium protection",
+      "3": "low protection"
+    },
+    "unclassified": "Not classified",
+    "document": "Privacy class",
+    "change": "Change privacy class",
+    "explain": "Only AI models classified for at least this class may receive the document or anything derived from it. Lowering applies to the text, suggestions and chat of this document. Data already sent to a model cannot be called back.",
+    "lowerConfirm": "Lower the protection from class {{from}} to class {{to}}? Afterwards, models of class {{to}} may receive this document, its suggestions and its chat.",
+    "lower": "Lower protection",
+    "cancel": "Cancel",
+    "blocked": "blocked",
+    "blockedCount_one": "{{count}} model not allowed for this document",
+    "blockedCount_other": "{{count}} models not allowed for this document",
+    "noModel": "No AI model is allowed for a document of class {{value}}. An administrator can classify a suitable model; everything else keeps working.",
+    "reason": {
+      "model_unclassified": "not classified by an administrator yet",
+      "privacy_class": "this class {{model}} model does not meet the requirements of a class {{document}} document"
+    },
+    "errors": {
+      "error": "The privacy class could not be changed.",
+      "confirmation_required": "Please confirm lowering the protection.",
+      "session_required": "Lowering the protection needs a signed-in session."
     }
   }
 }

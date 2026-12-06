@@ -180,7 +180,8 @@
       "ai_unavailable": "Das KI-Modell war nicht erreichbar oder ist nicht mehr freigegeben.",
       "ai_timeout": "Das KI-Modell hat nicht rechtzeitig geantwortet.",
       "ai_rejected": "Der KI-Anbieter hat die Anfrage abgelehnt (Schlüssel, Modell oder Grenze).",
-      "ai_invalid_output": "Das KI-Modell hat keine verwertbare Antwort geliefert."
+      "ai_invalid_output": "Das KI-Modell hat keine verwertbare Antwort geliefert.",
+      "ai_privacy_blocked": "Das gewählte KI-Modell ist für die Datenschutzklasse dieses Dokuments nicht zugelassen; es wurde nichts gesendet."
     },
     "stages": {
       "ocr": "Verarbeitung (Text und OCR)",
@@ -383,7 +384,9 @@
       "instance_required": "Bitte wähle die Paperless-ngx-Instanz.",
       "external_disabled": "Externe KI-Anbieter sind derzeit vom Administrator gesperrt.",
       "chat_busy": "Die KI beantwortet noch die vorige Nachricht.",
-      "too_many_messages": "Dieser Chat hat seine maximale Länge erreicht."
+      "too_many_messages": "Dieser Chat hat seine maximale Länge erreicht.",
+      "privacy_class": "Dieses KI-Modell erfüllt die Datenschutzklasse des Dokuments nicht; es wurde nichts gesendet.",
+      "model_unclassified": "Dieses KI-Modell ist noch nicht eingestuft; es wurde nichts gesendet."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -434,7 +437,8 @@
       "sinceSuggestion": "Geändert gegenüber dem KI-Vorschlag (Revision {{revision}})",
       "unchangedSuggestion": "Unverändert vom KI-Vorschlag übernommen. Bitte prüfe die Werte."
     },
-    "tagsLabel": "Tags"
+    "tagsLabel": "Tags",
+    "instanceGone": "Die Paperless-ngx-Instanz dieses Dokuments steht dir nicht mehr zur Verfügung. Wähle eine andere; nichts wird automatisch umgehängt."
   },
   "ai": {
     "title": "KI-Anbieter",
@@ -487,7 +491,8 @@
     "columns": {
       "model": "Modell",
       "limits": "Grenzen",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "privacy": "Datenschutzklasse"
     },
     "limits": "{{contextSize}} Kontext, {{output}} Ausgabe-Token, {{timeout}} s",
     "removeModel": "{{name}} entfernen",
@@ -520,6 +525,16 @@
       "confirm": "Alle externen Anbieter jetzt sperren?",
       "blockYes": "Jetzt sperren",
       "allow": "Externe Anbieter wieder erlauben"
+    },
+    "privacy": {
+      "label": "Datenschutzklasse von {{name}}",
+      "option": "Klasse {{value}}"
+    },
+    "defaultClass": {
+      "title": "Datenschutzklasse neuer Dokumente",
+      "intro": "Neu hochgeladene Dokumente erhalten diese Klasse. Klasse 1 (hoher Schutz) ist die sichere Voreinstellung; bestehende Dokumente behalten ihre Klasse. Stufe oben jede Modellverbindung ein: Ein nicht eingestuftes Modell erhält nie Dokumentdaten.",
+      "label": "Klasse neuer Uploads",
+      "saved": "Gespeichert."
     }
   },
   "chat": {
@@ -745,6 +760,34 @@
       "paperless": "Paperless-Instanzen",
       "invoices": "Rechnungen",
       "ai-providers": "KI-Anbieter"
+    }
+  },
+  "privacy": {
+    "badge": "Klasse {{value}} · {{level}}",
+    "level": {
+      "1": "hoher Schutz",
+      "2": "mittlerer Schutz",
+      "3": "niedriger Schutz"
+    },
+    "unclassified": "Nicht klassifiziert",
+    "document": "Datenschutzklasse",
+    "change": "Datenschutzklasse ändern",
+    "explain": "Nur KI-Modelle, die mindestens für diese Klasse eingestuft sind, dürfen das Dokument oder daraus Abgeleitetes erhalten. Eine Herabstufung gilt für Text, Vorschläge und Chat dieses Dokuments. Bereits an ein Modell gesendete Daten lassen sich nicht zurückholen.",
+    "lowerConfirm": "Schutz von Klasse {{from}} auf Klasse {{to}} senken? Danach dürfen Modelle der Klasse {{to}} dieses Dokument, seine Vorschläge und seinen Chat erhalten.",
+    "lower": "Schutz senken",
+    "cancel": "Abbrechen",
+    "blocked": "gesperrt",
+    "blockedCount_one": "{{count}} Modell für dieses Dokument nicht zulässig",
+    "blockedCount_other": "{{count}} Modelle für dieses Dokument nicht zulässig",
+    "noModel": "Für ein Dokument der Klasse {{value}} ist kein KI-Modell zugelassen. Ein Administrator kann ein geeignetes Modell einstufen; alles andere funktioniert weiter.",
+    "reason": {
+      "model_unclassified": "noch nicht von einem Administrator eingestuft",
+      "privacy_class": "dieses Modell der Klasse {{model}} erfüllt nicht die Anforderungen eines Dokuments der Klasse {{document}}"
+    },
+    "errors": {
+      "error": "Die Datenschutzklasse konnte nicht geändert werden.",
+      "confirmation_required": "Bitte die Herabstufung bestätigen.",
+      "session_required": "Zum Herabstufen ist eine Anmeldung im Browser nötig."
     }
   }
 }

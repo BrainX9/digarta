@@ -19,6 +19,7 @@ const MODEL: ModelInfo = {
   context_tokens: 32768,
   max_output_tokens: 1024,
   timeout_seconds: 120,
+  privacy_class: null,
 };
 
 function provider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
@@ -47,7 +48,12 @@ function api(list: () => ProviderInfo[], extra: Handlers = {}, me: object = ADMI
     "GET /api/v1/meta": () => json(META),
     [`GET ${URL_BASE}`]: () => json(list()),
     "GET /api/v1/admin/settings/ai": () =>
-      json({ external_enabled: true, updated_at: null, updated_by: null }),
+      json({
+        external_enabled: true,
+        default_document_class: 1,
+        updated_at: null,
+        updated_by: null,
+      }),
     ...extra,
   });
 }
@@ -232,6 +238,46 @@ describe("AI providers page", () => {
     expect(await screen.findByText("No AI provider has been set up yet.")).toBeInTheDocument();
     const keyUpdate = requests.find((r) => r.method === "PATCH" && r.url.endsWith(ID));
     expect(await keyUpdate?.json()).toEqual({ enabled: true, clear_api_key: false });
+  });
+
+  it("classifies models and sets the class of new documents", async () => {
+    let models = [MODEL];
+    const bodies: unknown[] = [];
+    let settingsFail = false;
+    api(() => [provider({ models })], {
+      [`PATCH ${URL_BASE}/${ID}/models/${MODEL.id}`]: async (request: Request) => {
+        const body = (await request.json()) as { privacy_class?: 1 | 2 | 3; unclassify?: boolean };
+        bodies.push(body);
+        models = [
+          { ...MODEL, privacy_class: body.unclassify ? null : (body.privacy_class ?? null) },
+        ];
+        return json(models[0]);
+      },
+      "PUT /api/v1/admin/settings/ai": async (request: Request) => {
+        bodies.push(await request.json());
+        if (settingsFail) return json({ detail: "x" }, 500);
+        return json({
+          external_enabled: true,
+          default_document_class: 2,
+          updated_at: null,
+          updated_by: null,
+        });
+      },
+    });
+    await renderApp("/admin/ai-providers");
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Not classified/, { selector: "span" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Privacy class of Qwen klein"), "1");
+    expect(bodies.at(-1)).toEqual({ privacy_class: 1 });
+    expect(await screen.findAllByText("Class 1 · high protection")).not.toHaveLength(0);
+    await user.selectOptions(screen.getByLabelText("Privacy class of Qwen klein"), "");
+    expect(bodies.at(-1)).toEqual({ unclassify: true });
+    await user.selectOptions(screen.getByLabelText("Class of new uploads"), "2");
+    expect(bodies.at(-1)).toEqual({ default_document_class: 2 });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    settingsFail = true;
+    await user.selectOptions(screen.getByLabelText("Class of new uploads"), "3");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
   it("shows load and network errors", async () => {
