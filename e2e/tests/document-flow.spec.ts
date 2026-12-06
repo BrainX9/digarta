@@ -73,6 +73,9 @@ test("a document goes from upload to Paperless-ngx only with explicit approval",
   await provider.getByRole("button", { name: "Modelle abrufen" }).click();
   await provider.getByRole("button", { name: "Hinzufügen" }).click();
   await expect(provider.getByRole("row", { name: /fake-e2e/ })).toBeVisible();
+  // A new model connection receives no document data until the admin classifies it (0.5.0).
+  await provider.getByLabel(/^Datenschutzklasse von /).selectOption("1");
+  await expect(provider.getByText("Klasse 1 · hoher Schutz")).toBeVisible();
 
   // The user connects their own Paperless-ngx token and uploads a document.
   const page = await (await browser.newContext()).newPage();

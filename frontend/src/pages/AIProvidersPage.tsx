@@ -9,6 +9,7 @@ import {
   deleteModel,
   deleteProvider,
   discoverModels,
+  setDefaultDocumentClass,
   setExternalEnabled,
   updateModel,
   updateProvider,
@@ -20,6 +21,7 @@ import {
 } from "@/api/ai";
 import type { DiscoveredModelInfo, ModelInfo, ProviderInfo } from "@/api/client";
 import { useCurrentUser } from "@/api/queries";
+import { PrivacyBadge } from "@/components/Privacy";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -83,11 +85,58 @@ export function AIProvidersPage() {
         )}
       </Card>
       <KillSwitch />
+      <DefaultClass />
       {providers.data?.map((provider) => (
         <ProviderCard key={provider.id} provider={provider} />
       ))}
       <NewProvider />
     </div>
+  );
+}
+
+/** Privacy class of new uploads (0.5.0); existing documents keep theirs. */
+function DefaultClass() {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const queryClient = useQueryClient();
+  const settings = useAISettings();
+  const [message, setMessage] = useState<Message>(null);
+  if (!settings.data) return null;
+
+  async function change(value: 1 | 2 | 3) {
+    const result = await setDefaultDocumentClass(value);
+    setMessage(
+      result.kind === "ok"
+        ? { tone: "ok", text: t("ai.defaultClass.saved") }
+        : { tone: "error", text: errorText(result.code) },
+    );
+    await queryClient.invalidateQueries({ queryKey: aiSettingsQueryKey });
+  }
+
+  return (
+    <Card aria-labelledby="default-class">
+      <h2 id="default-class" className="text-lg font-semibold text-slate-900">
+        {t("ai.defaultClass.title")}
+      </h2>
+      <p className="mt-2 text-sm text-slate-800">{t("ai.defaultClass.intro")}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Label htmlFor="default-class-select">{t("ai.defaultClass.label")}</Label>
+        <select
+          id="default-class-select"
+          className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900"
+          value={settings.data.default_document_class}
+          onChange={(event) => void change(Number(event.target.value) as 1 | 2 | 3)}
+        >
+          {([1, 2, 3] as const).map((value) => (
+            <option key={value} value={value}>
+              {t("ai.privacy.option", { value })}
+            </option>
+          ))}
+        </select>
+        <PrivacyBadge value={settings.data.default_document_class} />
+      </div>
+      <MessageLine message={message} />
+    </Card>
   );
 }
 
@@ -516,6 +565,9 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               <th scope="col" className="py-2 pr-4 font-medium">
                 {t("ai.columns.limits")}
               </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                {t("ai.columns.privacy")}
+              </th>
               <th scope="col" className="py-2 font-medium">
                 <span className="sr-only">{t("ai.columns.actions")}</span>
               </th>
@@ -565,6 +617,35 @@ function ModelRow({
           output: model.max_output_tokens,
           timeout: model.timeout_seconds,
         })}
+      </td>
+      <td className="py-2 pr-4">
+        <PrivacyBadge value={model.privacy_class} />
+        <Label htmlFor={`model-class-${model.id}`} className="sr-only">
+          {t("ai.privacy.label", { name: model.display_name })}
+        </Label>
+        <select
+          id={`model-class-${model.id}`}
+          className="mt-1 block h-8 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900"
+          value={model.privacy_class ?? ""}
+          disabled={busy}
+          onChange={(event) => {
+            const value = event.target.value;
+            void run(() =>
+              updateModel(
+                providerId,
+                model.id,
+                value ? { privacy_class: Number(value) as 1 | 2 | 3 } : { unclassify: true },
+              ),
+            );
+          }}
+        >
+          <option value="">{t("privacy.unclassified")}</option>
+          {([1, 2, 3] as const).map((value) => (
+            <option key={value} value={value}>
+              {t("ai.privacy.option", { value })}
+            </option>
+          ))}
+        </select>
       </td>
       <td className="py-2">
         <div className="flex gap-2">

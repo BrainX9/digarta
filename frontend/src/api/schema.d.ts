@@ -180,7 +180,8 @@ export interface paths {
         get: operations["get_ai_settings_api_v1_admin_settings_ai_get"];
         /**
          * Update Ai Settings
-         * @description The kill switch: takes effect at once, also for suggestions already waiting.
+         * @description Kill switch (takes effect at once, also for waiting suggestions) and the privacy class
+         *     of new uploads.
          */
         put: operations["update_ai_settings_api_v1_admin_settings_ai_put"];
         post?: never;
@@ -220,6 +221,9 @@ export interface paths {
         /**
          * Available Models
          * @description The models every user may choose: enabled models of enabled providers (FR-30).
+         *
+         *     With ``document_id`` each model says whether the privacy policy lets it process that
+         *     document (ADR-0014). Only a hint for the UI: every transfer is checked again on the server.
          */
         get: operations["available_models_api_v1_ai_models_get"];
         put?: never;
@@ -512,6 +516,26 @@ export interface paths {
          */
         get: operations["preview_document_api_v1_documents__document_id__preview_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/privacy-class": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Document Privacy Class
+         * @description Change the privacy class of an own document; it applies to the next AI transfer.
+         */
+        put: operations["set_document_privacy_class_api_v1_documents__document_id__privacy_class_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -907,6 +931,8 @@ export interface components {
     schemas: {
         /** AISettings */
         AISettings: {
+            /** @description Privacy class of new uploads (0.5.0) */
+            default_document_class: components["schemas"]["PrivacyClass"];
             /**
              * External Enabled
              * @description False: the kill switch blocks every external provider (FR-32)
@@ -1018,6 +1044,8 @@ export interface components {
         };
         /** AvailableModel */
         AvailableModel: {
+            /** @description With document_id: why this model may not process that document */
+            blocked_reason?: components["schemas"]["Denial"] | null;
             /** Display Name */
             display_name: string;
             /** External */
@@ -1027,6 +1055,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** @description null = not classified: never receives document data */
+            privacy_class?: components["schemas"]["PrivacyClass"] | null;
             /** Provider Name */
             provider_name: string;
         };
@@ -1201,9 +1231,16 @@ export interface components {
             max_output_tokens?: number | null;
             /** Name */
             name: string;
+            /** @description Confirmed by the admin for exactly this connection */
+            privacy_class?: components["schemas"]["PrivacyClass"] | null;
             structured_output?: components["schemas"]["StructuredOutput"] | null;
             /** Timeout Seconds */
             timeout_seconds?: number | null;
+            /**
+             * Unclassify
+             * @description true: back to 'not classified'
+             */
+            unclassify?: boolean | null;
         };
         /** CreateProviderRequest */
         CreateProviderRequest: {
@@ -1287,6 +1324,12 @@ export interface components {
             field: number;
             value?: components["schemas"]["JsonValue"];
         };
+        /**
+         * Denial
+         * @description Why data may not go to a model; shown to users as error codes.
+         * @enum {string}
+         */
+        Denial: "model_unclassified" | "privacy_class";
         /** DiscoveredModelInfo */
         DiscoveredModelInfo: {
             /** Added */
@@ -1338,6 +1381,11 @@ export interface components {
             paperless_document_id?: number | null;
             /** Parent Id */
             parent_id?: string | null;
+            /**
+             * @description 1 green (strict) to 3 red; AI models need a class <= this (ADR-0014)
+             * @default 1
+             */
+            privacy_class: components["schemas"]["PrivacyClass"];
             /**
              * Purged
              * @description Content deleted after the retention period (FR-54)
@@ -1409,7 +1457,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "token_unreadable";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "ai_privacy_blocked" | "token_unreadable";
         /** FailedInvoice */
         FailedInvoice: {
             /** Error Code */
@@ -1766,6 +1814,8 @@ export interface components {
             max_output_tokens: number;
             /** Name */
             name: string;
+            /** @description 1 green (strict) to 3 red; null = not classified: no document data */
+            privacy_class: components["schemas"]["PrivacyClass"] | null;
             structured_output: components["schemas"]["StructuredOutput"];
             /** Timeout Seconds */
             timeout_seconds: number;
@@ -1780,9 +1830,16 @@ export interface components {
             enabled?: boolean | null;
             /** Max Output Tokens */
             max_output_tokens?: number | null;
+            /** @description Confirmed by the admin for exactly this connection */
+            privacy_class?: components["schemas"]["PrivacyClass"] | null;
             structured_output?: components["schemas"]["StructuredOutput"] | null;
             /** Timeout Seconds */
             timeout_seconds?: number | null;
+            /**
+             * Unclassify
+             * @description true: back to 'not classified'
+             */
+            unclassify?: boolean | null;
         };
         /** NamedItem */
         NamedItem: {
@@ -1855,6 +1912,11 @@ export interface components {
             /** Instances */
             instances: components["schemas"]["UserInstanceInfo"][];
         };
+        /**
+         * PrivacyClass
+         * @enum {integer}
+         */
+        PrivacyClass: 1 | 2 | 3;
         /** ProviderInfo */
         ProviderInfo: {
             /** Base Url */
@@ -2043,6 +2105,16 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** SetPrivacyClass */
+        SetPrivacyClass: {
+            /**
+             * Confirm Downgrade
+             * @description Required to lower the protection (towards class 3)
+             * @default false
+             */
+            confirm_downgrade: boolean;
+            privacy_class: components["schemas"]["PrivacyClass"];
+        };
         /**
          * SortOrder
          * @enum {string}
@@ -2113,8 +2185,9 @@ export interface components {
         TextSource: "native" | "ocr";
         /** UpdateAISettings */
         UpdateAISettings: {
+            default_document_class?: components["schemas"]["PrivacyClass"] | null;
             /** External Enabled */
-            external_enabled: boolean;
+            external_enabled?: boolean | null;
         };
         /** UpdateInstanceRequest */
         UpdateInstanceRequest: {
@@ -2989,7 +3062,9 @@ export interface operations {
     };
     available_models_api_v1_ai_models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                document_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3003,6 +3078,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableModel"][];
+                };
+            };
+            /** @description document_id is unknown or not the user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3807,6 +3898,62 @@ export interface operations {
             };
             /** @description Content deleted after the retention period */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_document_privacy_class_api_v1_documents__document_id__privacy_class_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPrivacyClass"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentInfo"];
+                };
+            };
+            /** @description session_required: lowering needs a signed-in session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description confirmation_required: lowering needs confirm_downgrade */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

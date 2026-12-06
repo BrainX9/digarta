@@ -3,6 +3,10 @@
     "schemas": {
       "AISettings": {
         "properties": {
+          "default_document_class": {
+            "$ref": "#/components/schemas/PrivacyClass",
+            "description": "Privacy class of new uploads (0.5.0)"
+          },
           "external_enabled": {
             "description": "False: the kill switch blocks every external provider (FR-32)",
             "title": "External Enabled",
@@ -34,7 +38,8 @@
           }
         },
         "required": [
-          "external_enabled"
+          "external_enabled",
+          "default_document_class"
         ],
         "title": "AISettings",
         "type": "object"
@@ -280,6 +285,17 @@
       },
       "AvailableModel": {
         "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Denial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With document_id: why this model may not process that document"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -292,6 +308,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = not classified: never receives document data"
           },
           "provider_name": {
             "title": "Provider Name",
@@ -779,6 +806,17 @@
             "title": "Name",
             "type": "string"
           },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confirmed by the admin for exactly this connection"
+          },
           "structured_output": {
             "anyOf": [
               {
@@ -801,6 +839,18 @@
               }
             ],
             "title": "Timeout Seconds"
+          },
+          "unclassify": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: back to 'not classified'",
+            "title": "Unclassify"
           }
         },
         "required": [
@@ -1023,6 +1073,15 @@
         "title": "CustomFieldValue",
         "type": "object"
       },
+      "Denial": {
+        "description": "Why data may not go to a model; shown to users as error codes.",
+        "enum": [
+          "model_unclassified",
+          "privacy_class"
+        ],
+        "title": "Denial",
+        "type": "string"
+      },
       "DiscoveredModelInfo": {
         "properties": {
           "added": {
@@ -1164,6 +1223,11 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "privacy_class": {
+            "$ref": "#/components/schemas/PrivacyClass",
+            "default": 1,
+            "description": "1 green (strict) to 3 red; AI models need a class <= this (ADR-0014)"
           },
           "purged": {
             "default": false,
@@ -1328,6 +1392,7 @@
           "ai_timeout",
           "ai_rejected",
           "ai_invalid_output",
+          "ai_privacy_blocked",
           "token_unreadable"
         ],
         "title": "ErrorCode",
@@ -2235,6 +2300,17 @@
             "title": "Name",
             "type": "string"
           },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 green (strict) to 3 red; null = not classified: no document data"
+          },
           "structured_output": {
             "$ref": "#/components/schemas/StructuredOutput"
           },
@@ -2251,7 +2327,8 @@
           "structured_output",
           "context_tokens",
           "max_output_tokens",
-          "timeout_seconds"
+          "timeout_seconds",
+          "privacy_class"
         ],
         "title": "ModelInfo",
         "type": "object"
@@ -2309,6 +2386,17 @@
             ],
             "title": "Max Output Tokens"
           },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confirmed by the admin for exactly this connection"
+          },
           "structured_output": {
             "anyOf": [
               {
@@ -2331,6 +2419,18 @@
               }
             ],
             "title": "Timeout Seconds"
+          },
+          "unclassify": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: back to 'not classified'",
+            "title": "Unclassify"
           }
         },
         "title": "ModelRequest",
@@ -2511,6 +2611,15 @@
         ],
         "title": "PaperlessOverview",
         "type": "object"
+      },
+      "PrivacyClass": {
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "title": "PrivacyClass",
+        "type": "integer"
       },
       "ProviderInfo": {
         "properties": {
@@ -2962,6 +3071,24 @@
         "title": "SelectOptionRef",
         "type": "object"
       },
+      "SetPrivacyClass": {
+        "properties": {
+          "confirm_downgrade": {
+            "default": false,
+            "description": "Required to lower the protection (towards class 3)",
+            "title": "Confirm Downgrade",
+            "type": "boolean"
+          },
+          "privacy_class": {
+            "$ref": "#/components/schemas/PrivacyClass"
+          }
+        },
+        "required": [
+          "privacy_class"
+        ],
+        "title": "SetPrivacyClass",
+        "type": "object"
+      },
       "SortOrder": {
         "enum": [
           "created",
@@ -3128,14 +3255,28 @@
       },
       "UpdateAISettings": {
         "properties": {
+          "default_document_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacyClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "external_enabled": {
-            "title": "External Enabled",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Enabled"
           }
         },
-        "required": [
-          "external_enabled"
-        ],
         "title": "UpdateAISettings",
         "type": "object"
       },
@@ -4191,7 +4332,7 @@
         ]
       },
       "put": {
-        "description": "The kill switch: takes effect at once, also for suggestions already waiting.",
+        "description": "Kill switch (takes effect at once, also for waiting suggestions) and the privacy class\nof new uploads.",
         "operationId": "update_ai_settings_api_v1_admin_settings_ai_put",
         "requestBody": {
           "content": {
@@ -4256,8 +4397,27 @@
     },
     "/api/v1/ai/models": {
       "get": {
-        "description": "The models every user may choose: enabled models of enabled providers (FR-30).",
+        "description": "The models every user may choose: enabled models of enabled providers (FR-30).\n\nWith ``document_id`` each model says whether the privacy policy lets it process that\ndocument (ADR-0014). Only a hint for the UI: every transfer is checked again on the server.",
         "operationId": "available_models_api_v1_ai_models_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4272,6 +4432,19 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "description": "document_id is unknown or not the user's"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Available Models",
@@ -5225,6 +5398,69 @@
           }
         },
         "summary": "Preview Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/privacy-class": {
+      "put": {
+        "description": "Change the privacy class of an own document; it applies to the next AI transfer.",
+        "operationId": "set_document_privacy_class_api_v1_documents__document_id__privacy_class_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPrivacyClass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "session_required: lowering needs a signed-in session"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "description": "confirmation_required: lowering needs confirm_downgrade"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Document Privacy Class",
         "tags": [
           "documents"
         ]

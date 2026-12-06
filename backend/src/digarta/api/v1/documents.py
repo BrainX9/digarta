@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from digarta.ai import privacy
+from digarta.ai.privacy import PrivacyClass
 from digarta.auth.dependencies import (
     AppSettings,
     CurrentPrincipal,
@@ -19,7 +21,7 @@ from digarta.auth.dependencies import (
 )
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
-from digarta.documents import deletion, retry
+from digarta.documents import classification, deletion, retry
 from digarta.documents.retry import is_retryable
 from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion import attachments
@@ -178,6 +180,10 @@ class DocumentInfo(BaseModel):
     purged: bool = Field(
         default=False, description="Content deleted after the retention period (FR-54)"
     )
+    privacy_class: PrivacyClass = Field(
+        default=PrivacyClass.STRICT,
+        description="1 green (strict) to 3 red; AI models need a class <= this (ADR-0014)",
+    )
 
     @classmethod
     def of(cls, document: Document) -> DocumentInfo:
@@ -202,6 +208,7 @@ class DocumentInfo(BaseModel):
             paperless_document_id=document.paperless_document_id,
             export_result=document.export_result,
             purged=document.purged_at is not None,
+            privacy_class=privacy.effective(document.privacy_class),
         )
 
 
@@ -230,6 +237,46 @@ async def get_own_document(
         return DocumentInfo.of(await get_document(db, principal, document_id))
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+
+
+class SetPrivacyClass(BaseModel):
+    privacy_class: PrivacyClass
+    confirm_downgrade: bool = Field(
+        default=False, description="Required to lower the protection (towards class 3)"
+    )
+
+
+@router.put(
+    "/{document_id}/privacy-class",
+    response_model=DocumentInfo,
+    responses={
+        403: {"description": "session_required: lowering needs a signed-in session"},
+        404: {"description": "Unknown or foreign document"},
+        409: {"description": "confirmation_required: lowering needs confirm_downgrade"},
+    },
+)
+async def set_document_privacy_class(
+    document_id: uuid.UUID, body: SetPrivacyClass, principal: CurrentPrincipal, db: DbSession
+) -> DocumentInfo:
+    """Change the privacy class of an own document; it applies to the next AI transfer."""
+    try:
+        document = await classification.set_privacy_class(
+            db,
+            principal,
+            document_id,
+            body.privacy_class,
+            confirm_downgrade=body.confirm_downgrade,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except classification.ClassificationError as exc:
+        code = (
+            status.HTTP_403_FORBIDDEN
+            if exc.reason == "session_required"
+            else status.HTTP_409_CONFLICT
+        )
+        raise HTTPException(code, exc.reason) from None
+    return DocumentInfo.of(document)
 
 
 @router.delete(

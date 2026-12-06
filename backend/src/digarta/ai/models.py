@@ -3,7 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, LargeBinary, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    LargeBinary,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from digarta.core.models import Base, Timestamps, UUIDPrimaryKey, Versioned
@@ -41,6 +50,7 @@ class AIModel(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("max_output_tokens BETWEEN 16 AND 65536", name="output_range"),
         CheckConstraint("max_output_tokens < context_tokens", name="output_below_context"),
         CheckConstraint("timeout_seconds BETWEEN 5 AND 600", name="timeout_range"),
+        CheckConstraint("privacy_class BETWEEN 1 AND 3", name="privacy_class_valid"),
     )
 
     provider_id: Mapped[uuid.UUID] = mapped_column(
@@ -53,18 +63,28 @@ class AIModel(UUIDPrimaryKey, Timestamps, Base):
     context_tokens: Mapped[int]
     max_output_tokens: Mapped[int]
     timeout_seconds: Mapped[int]
+    # Privacy class of this model connection, confirmed by an admin (0.5.0, ADR-0014); NULL
+    # (new and migrated models) means "not classified": no document data at all.
+    privacy_class: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class SystemSettings(Base):
     """Instance-wide switches set by admins; exactly one row (``id = 1``)."""
 
     __tablename__ = "system_settings"
-    __table_args__ = (CheckConstraint("id = 1", name="single_row"),)
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("default_document_class BETWEEN 1 AND 3", name="default_class_valid"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, default=1)
     # Kill switch for external AI providers (FR-32): document text never leaves the house
     # while this is false, not even for suggestions that were already queued.
     external_ai_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Privacy class of new uploads (0.5.0, ADR-0014); class 1 unless an admin chose otherwise.
+    default_document_class: Mapped[int] = mapped_column(
+        SmallInteger, default=1, server_default=text("1")
+    )
     updated_at: Mapped[datetime | None]
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

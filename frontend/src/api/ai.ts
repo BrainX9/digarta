@@ -106,7 +106,11 @@ export function addModel(providerId: string, input: ModelInput): Promise<AIResul
 export function updateModel(
   providerId: string,
   modelId: string,
-  changes: Partial<Omit<ModelInput, "name">> & { enabled?: boolean },
+  changes: Partial<Omit<ModelInput, "name">> & {
+    enabled?: boolean;
+    privacy_class?: 1 | 2 | 3;
+    unclassify?: boolean;
+  },
 ): Promise<AIResult<ModelInfo>> {
   return attempt(() =>
     api.PATCH("/api/v1/admin/ai-providers/{provider_id}/models/{model_id}", {
@@ -141,5 +145,12 @@ export function useAISettings() {
 export function setExternalEnabled(enabled: boolean): Promise<AIResult<unknown>> {
   return attempt(() =>
     api.PUT("/api/v1/admin/settings/ai", { body: { external_enabled: enabled } }),
+  );
+}
+
+/** Privacy class of new uploads (0.5.0, ADR-0014). */
+export function setDefaultDocumentClass(value: 1 | 2 | 3): Promise<AIResult<unknown>> {
+  return attempt(() =>
+    api.PUT("/api/v1/admin/settings/ai", { body: { default_document_class: value } }),
   );
 }

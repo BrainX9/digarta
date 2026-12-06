@@ -41,6 +41,7 @@ class ErrorCode(StrEnum):
     AI_TIMEOUT = "ai_timeout"
     AI_REJECTED = "ai_rejected"  # key, model or request refused by the provider
     AI_INVALID_OUTPUT = "ai_invalid_output"  # no usable JSON (or cut off)
+    AI_PRIVACY_BLOCKED = "ai_privacy_blocked"  # model not allowed for the privacy class (0.5.0)
     TOKEN_UNREADABLE = "token_unreadable"  # noqa: S105  # nosec B105 - an error code
 
 

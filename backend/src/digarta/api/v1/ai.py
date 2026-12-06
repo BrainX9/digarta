@@ -10,18 +10,23 @@ from typing import Annotated, Any, Self
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, model_validator
+from sqlalchemy import select
 
-from digarta.ai import admin
-from digarta.ai.models import AIModel, AIProviderRecord
+from digarta.ai import admin, privacy
+from digarta.ai.models import AIModel, AIProviderRecord, SystemSettings
 from digarta.ai.provider import AIError, AIErrorCode, ProviderKind, StructuredOutput
 from digarta.api.v1.paperless import Box, Client
 from digarta.auth.dependencies import AdminPrincipal, AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.throttle import ThrottledError
+from digarta.ingestion.models import Document
 from digarta.paperless.connections import count_check
 
 admin_router = APIRouter(prefix="/api/v1/admin/ai-providers", tags=["admin"])
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
+
+# 1 green (strict), 2 orange, 3 red (0.5.0, ADR-0014).
+PrivacyClassValue = privacy.PrivacyClass
 
 Name = Annotated[
     str,
@@ -68,6 +73,9 @@ class ModelInfo(BaseModel):
     context_tokens: int
     max_output_tokens: int
     timeout_seconds: int
+    privacy_class: PrivacyClassValue | None = Field(
+        description="1 green (strict) to 3 red; null = not classified: no document data"
+    )
 
     @classmethod
     def of(cls, model: AIModel) -> ModelInfo:
@@ -80,6 +88,7 @@ class ModelInfo(BaseModel):
             context_tokens=model.context_tokens,
             max_output_tokens=model.max_output_tokens,
             timeout_seconds=model.timeout_seconds,
+            privacy_class=privacy.parse(model.privacy_class),
         )
 
 
@@ -142,6 +151,10 @@ class ModelRequest(BaseModel):
     context_tokens: ContextTokens | None = None
     max_output_tokens: OutputTokens | None = None
     timeout_seconds: TimeoutSeconds | None = None
+    privacy_class: PrivacyClassValue | None = Field(
+        default=None, description="Confirmed by the admin for exactly this connection"
+    )
+    unclassify: bool | None = Field(default=None, description="true: back to 'not classified'")
 
     def settings(self) -> admin.ModelSettings:
         return admin.ModelSettings(
@@ -151,6 +164,8 @@ class ModelRequest(BaseModel):
             context_tokens=self.context_tokens,
             max_output_tokens=self.max_output_tokens,
             timeout_seconds=self.timeout_seconds,
+            privacy_class=self.privacy_class,
+            unclassify=bool(self.unclassify),
         )
 
 
@@ -176,6 +191,13 @@ class AvailableModel(BaseModel):
     display_name: str
     provider_name: str
     external: bool
+    privacy_class: PrivacyClassValue | None = Field(
+        default=None, description="null = not classified: never receives document data"
+    )
+    blocked_reason: privacy.Denial | None = Field(
+        default=None,
+        description="With document_id: why this model may not process that document",
+    )
 
 
 def _admin_error(exc: admin.AdminError) -> HTTPException:
@@ -360,15 +382,39 @@ async def delete_model(
         raise _NOT_FOUND from None
 
 
-@router.get("/models", response_model=list[AvailableModel])
-async def available_models(_: CurrentPrincipal, db: DbSession) -> list[AvailableModel]:
-    """The models every user may choose: enabled models of enabled providers (FR-30)."""
+@router.get(
+    "/models",
+    response_model=list[AvailableModel],
+    responses={404: {"description": "document_id is unknown or not the user's"}},
+)
+async def available_models(
+    principal: CurrentPrincipal, db: DbSession, document_id: uuid.UUID | None = None
+) -> list[AvailableModel]:
+    """The models every user may choose: enabled models of enabled providers (FR-30).
+
+    With ``document_id`` each model says whether the privacy policy lets it process that
+    document (ADR-0014). Only a hint for the UI: every transfer is checked again on the server.
+    """
+    document_class: int | None = None
+    if document_id is not None:
+        document = await db.scalar(
+            select(Document).where(
+                Document.id == document_id, Document.owner_id == principal.user_id
+            )
+        )
+        if document is None:
+            raise _NOT_FOUND
+        document_class = document.privacy_class
     return [
         AvailableModel(
             id=model.id,
             display_name=model.display_name,
             provider_name=provider.name,
             external=provider.external,
+            privacy_class=privacy.parse(model.privacy_class),
+            blocked_reason=privacy.decide(model.privacy_class, document_class)
+            if document_id is not None
+            else None,
         )
         for model, provider in await admin.available_models(db)
     ]
@@ -377,6 +423,9 @@ async def available_models(_: CurrentPrincipal, db: DbSession) -> list[Available
 class AISettings(BaseModel):
     external_enabled: bool = Field(
         description="False: the kill switch blocks every external provider (FR-32)"
+    )
+    default_document_class: PrivacyClassValue = Field(
+        description="Privacy class of new uploads (0.5.0)"
     )
     updated_at: datetime | None = None
     updated_by: uuid.UUID | None = None
@@ -388,25 +437,35 @@ settings_router = APIRouter(prefix="/api/v1/admin/settings", tags=["admin"])
 @settings_router.get("/ai", response_model=AISettings)
 async def get_ai_settings(_: AdminPrincipal, db: DbSession) -> AISettings:
     settings = await admin.system_settings(db)
+    return _settings(settings)
+
+
+def _settings(settings: SystemSettings) -> AISettings:
     return AISettings(
         external_enabled=settings.external_ai_enabled,
+        default_document_class=privacy.parse(settings.default_document_class)
+        or privacy.DEFAULT_DOCUMENT_CLASS,
         updated_at=settings.updated_at,
         updated_by=settings.updated_by,
     )
 
 
 class UpdateAISettings(BaseModel):
-    external_enabled: bool
+    external_enabled: bool | None = None
+    default_document_class: PrivacyClassValue | None = None
 
 
 @settings_router.put("/ai", response_model=AISettings)
 async def update_ai_settings(
     body: UpdateAISettings, principal: AdminPrincipal, db: DbSession, now: Now
 ) -> AISettings:
-    """The kill switch: takes effect at once, also for suggestions already waiting."""
-    settings = await admin.set_external_enabled(db, principal, body.external_enabled, now=now)
-    return AISettings(
-        external_enabled=settings.external_ai_enabled,
-        updated_at=settings.updated_at,
-        updated_by=settings.updated_by,
-    )
+    """Kill switch (takes effect at once, also for waiting suggestions) and the privacy class
+    of new uploads."""
+    settings = await admin.system_settings(db)
+    if body.external_enabled is not None:
+        settings = await admin.set_external_enabled(db, principal, body.external_enabled, now=now)
+    if body.default_document_class is not None:
+        settings = await admin.set_default_document_class(
+            db, principal, int(body.default_document_class), now=now
+        )
+    return _settings(settings)

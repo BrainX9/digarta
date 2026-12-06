@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+**Important for the upgrade:** after updating, AI suggestions and the chat stay blocked until an administrator gives every AI model a privacy class (Administration → AI providers). This is intended: an unclassified model never receives document data.
+
+### Added
+
+- **Privacy classes** (ADR-0014): every document and every AI model connection has class 1 (green, high protection), 2 (orange) or 3 (red).
+  - A model may process a document only if its class is at most the document's class; this is checked on the server right before data is sent.
+  - New uploads get class 1, or the default an admin sets; existing documents become class 1.
+  - The owner can raise the class at any time and lower it after a confirmation; the change applies to the text, suggestions and chat of that document.
+  - Admins classify each model connection; new and existing models start as "not classified" and receive nothing.
+  - Refusals and changes are recorded in the audit log without content.
+  - The classes control future transfers; data already sent to a provider cannot be called back.
+- **Model picker** for suggestions and chat: grouped by privacy class, with models not allowed for the document greyed out and their reason; the last used model is preselected only if it is allowed.
+
+### Changed
+
+- Document view: the Paperless-ngx instance choice only appears with more than one connected instance. If the saved instance is no longer available, DIGARTA asks for another one instead of switching silently.
+- Migration 0025 adds the privacy classes.
+
 ## [0.4.0] - 2026-12-06
 
 Update: back up as usual, replace `compose.yaml` with the one of this release (new health checks), set `DIGARTA_VERSION=0.4.0` (or keep `latest`), then `docker compose pull && docker compose up -d`. Migrations 0023 and 0024 run automatically. After the start the worker can take up to a minute to become healthy.

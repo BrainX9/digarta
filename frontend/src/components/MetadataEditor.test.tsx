@@ -32,6 +32,7 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
     retryable: false,
     revision: 0,
     purged: false,
+    privacy_class: 1,
     ...overrides,
   };
 }
@@ -139,7 +140,8 @@ describe("metadata editor", () => {
     // The first render loads the page chunks; allow more than the default second.
     const title = await screen.findByLabelText("Title", {}, { timeout: 5000 });
     expect(title).toHaveValue("Rechnung März");
-    expect(screen.getByLabelText("Paperless-ngx instance")).toHaveValue(INSTANCE);
+    // One instance: no choice shown, it is used automatically (0.5.0).
+    expect(screen.queryByLabelText("Paperless-ngx instance")).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Correspondent"), "ACME");
     await user.selectOptions(screen.getByLabelText("Document type"), "Rechnung");
     await user.click(screen.getByLabelText("Steuer"));

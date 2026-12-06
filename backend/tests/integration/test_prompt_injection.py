@@ -139,6 +139,7 @@ async def _model(factory: Factory) -> uuid.UUID:
         await db.flush()
         model = AIModel(
             id=uuid.uuid7(),
+            privacy_class=1,  # classified by the admin (ADR-0014)
             provider_id=provider.id,
             name="obedient",
             display_name="Obedient",

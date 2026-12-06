@@ -10,9 +10,11 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -65,6 +67,7 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
         ),
         CheckConstraint("attempt >= 0", name="attempt_non_negative"),
         CheckConstraint("revision_count >= 0", name="revision_count_non_negative"),
+        CheckConstraint("privacy_class BETWEEN 1 AND 3", name="privacy_class_valid"),
         CheckConstraint(
             "(approved_revision IS NULL) = (approved_at IS NULL)"
             " AND (approved_revision IS NULL OR approved_revision BETWEEN 1 AND revision_count)",
@@ -89,6 +92,9 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     # Set while FAILED: the stage to retry (ocr, ai, export) and a user-facing error code.
     failed_stage: Mapped[str | None] = mapped_column(String(16))
     error_code: Mapped[str | None] = mapped_column(String(64))
+    # Privacy class (0.5.0, ADR-0014): set at creation, changed only by the owner. Everything
+    # derived from this document (text, revisions, chat) follows its current class.
+    privacy_class: Mapped[int] = mapped_column(SmallInteger, default=1, server_default=text("1"))
     # Number of failures so far (FR-51 retries).
     attempt: Mapped[int] = mapped_column(default=0, server_default="0")
     # Metadata revisions (#28): number of the current revision (0: none yet) and the valid

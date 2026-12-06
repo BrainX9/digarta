@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from digarta.ai.admin import default_document_class
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.principal import Principal
 from digarta.core.config import Settings
@@ -159,6 +160,8 @@ async def _accept(
             sha256=stored.sha256,
             size_bytes=stored.size,
             source=(UploadSource.API if principal.auth_method == "api_key" else UploadSource.WEB),
+            # Fixed before any AI processing can start (0.5.0, ADR-0014).
+            privacy_class=await default_document_class(db),
         )
         db.add(document)
         await record_event(

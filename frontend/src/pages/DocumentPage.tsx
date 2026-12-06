@@ -9,6 +9,7 @@ import { EDITABLE_STATES, MetadataEditor } from "@/components/MetadataEditor";
 import { PdfPreview } from "@/components/PdfPreview";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RetryButton } from "@/components/RetryButton";
+import { DocumentPrivacy } from "@/components/Privacy";
 import { StateBadge } from "@/components/StateBadge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatBytes } from "@/lib/format";
@@ -70,6 +71,9 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           <span>{formatBytes(document.size_bytes, i18n.language)}</span>
           <span>{t(`documents.list.sources.${document.source}`)}</span>
         </p>
+        <div className="mt-3">
+          <DocumentPrivacy document={document} />
+        </div>
         <DeleteButton
           document={document}
           onDeleted={() => {
