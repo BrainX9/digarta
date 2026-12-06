@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-06
+
+Update: back up as usual, set `DIGARTA_VERSION=0.5.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged since 0.4.0. Migration 0025 runs automatically.
+
 **Important for the upgrade:** after updating, AI suggestions and the chat stay blocked until an administrator gives every AI model a privacy class (Administration → AI providers). This is intended: an unclassified model never receives document data.
 
 ### Added
