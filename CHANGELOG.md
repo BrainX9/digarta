@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+Update: back up as usual, replace `compose.yaml` with the one of this release (new health checks), set `DIGARTA_VERSION=0.4.0` (or keep `latest`), then `docker compose pull && docker compose up -d`. Migrations 0023 and 0024 run automatically. After the start the worker can take up to a minute to become healthy.
+
 ### Added
 
 - Invoices: **mark several invoices as paid or open at once.**
