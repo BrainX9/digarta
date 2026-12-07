@@ -2657,6 +2657,95 @@
         "title": "NamedRef",
         "type": "object"
       },
+      "NewNote": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NewNote",
+        "type": "object"
+      },
+      "NoteInfo": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "markdown": {
+            "description": "false: stored as plain text",
+            "title": "Markdown",
+            "type": "boolean"
+          },
+          "own": {
+            "description": "Written by the user's own Paperless-ngx account",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "Untrusted; render as Markdown without HTML",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "markdown",
+          "created",
+          "author",
+          "own"
+        ],
+        "title": "NoteInfo",
+        "type": "object"
+      },
+      "NoteList": {
+        "properties": {
+          "notes": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/NoteInfo"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "NoteList",
+        "type": "object"
+      },
       "OpenTotal": {
         "properties": {
           "amount": {
@@ -7723,6 +7812,209 @@
           }
         },
         "summary": "Complete Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{instance_id}/{paperless_id}/notes": {
+      "get": {
+        "description": "All notes of the document in Paperless-ngx (live, with the user's own token).",
+        "operationId": "get_notes_api_v1_tasks__instance_id___paperless_id__notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_own or owner_unknown: only own notes can be deleted"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user, or no such note"
+          },
+          "409": {
+            "description": "empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notes",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "description": "Add a Markdown note in Paperless-ngx; returns all notes afterwards.",
+        "operationId": "create_note_api_v1_tasks__instance_id___paperless_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_own or owner_unknown: only own notes can be deleted"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user, or no such note"
+          },
+          "409": {
+            "description": "empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Note",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{instance_id}/{paperless_id}/notes/{note_id}": {
+      "delete": {
+        "description": "Delete one of the user's own notes; returns all notes afterwards.",
+        "operationId": "delete_note_api_v1_tasks__instance_id___paperless_id__notes__note_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_own or owner_unknown: only own notes can be deleted"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user, or no such note"
+          },
+          "409": {
+            "description": "empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Note",
         "tags": [
           "tasks"
         ]

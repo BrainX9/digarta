@@ -19,7 +19,7 @@ from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSessio
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
-from digarta.invoices import editing, listing, taskdetail, tasklist
+from digarta.invoices import editing, listing, notes, taskdetail, tasklist
 from digarta.outbound.client import OutboundClient
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
@@ -355,6 +355,130 @@ async def get_task_thumbnail(
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )
+
+
+# --- Paperless-ngx notes (0.6.5, ADR-0017) ------------------------------------------------------
+
+
+class NoteInfo(BaseModel):
+    id: int
+    text: str = Field(description="Untrusted; render as Markdown without HTML")
+    markdown: bool = Field(description="false: stored as plain text")
+    created: dt.datetime | None
+    author: str | None
+    own: bool = Field(description="Written by the user's own Paperless-ngx account")
+
+
+class NoteList(BaseModel):
+    notes: list[NoteInfo] = Field(description="Newest first")
+
+
+class NewNote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=notes.MAX_NOTE_LENGTH)
+
+
+_NOTE_ERRORS: dict[int | str, dict[str, Any]] = {
+    403: {"description": "not_own or owner_unknown: only own notes can be deleted"},
+    404: {"description": "Not a synced or transferred document of the user, or no such note"},
+    409: {
+        "description": "empty_note, not_connected, encryption_unavailable, token_unreadable, "
+        "or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed"
+    },
+}
+
+
+def _notes(items: list[notes.Note]) -> NoteList:
+    return NoteList(
+        notes=[
+            NoteInfo(
+                id=n.id,
+                text=n.text,
+                markdown=n.markdown,
+                created=n.created,
+                author=n.author,
+                own=n.own,
+            )
+            for n in items
+        ]
+    )
+
+
+@router.get("/{instance_id}/{paperless_id}/notes", response_model=NoteList, responses=_NOTE_ERRORS)
+async def get_notes(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> NoteList:
+    """All notes of the document in Paperless-ngx (live, with the user's own token)."""
+    try:
+        items = await notes.list_notes(
+            db, principal, instance_id, paperless_id, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return _notes(items)
+
+
+@router.post(
+    "/{instance_id}/{paperless_id}/notes",
+    response_model=NoteList,
+    status_code=status.HTTP_201_CREATED,
+    responses=_NOTE_ERRORS,
+)
+async def create_note(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    body: NewNote,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> NoteList:
+    """Add a Markdown note in Paperless-ngx; returns all notes afterwards."""
+    try:
+        items = await notes.add_note(
+            db, principal, instance_id, paperless_id, body.text, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return _notes(items)
+
+
+@router.delete(
+    "/{instance_id}/{paperless_id}/notes/{note_id}",
+    response_model=NoteList,
+    responses=_NOTE_ERRORS,
+)
+async def delete_note(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    note_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> NoteList:
+    """Delete one of the user's own notes; returns all notes afterwards."""
+    try:
+        items = await notes.delete_note(
+            db, principal, instance_id, paperless_id, note_id, box=box, client=client
+        )
+    except ObjectNotFoundError, notes.NoteNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "note not found") from None
+    except notes.NoteForbiddenError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, exc.reason) from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return _notes(items)
 
 
 settings_router = APIRouter(prefix="/api/v1/admin/settings", tags=["admin"])

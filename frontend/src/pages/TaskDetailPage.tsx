@@ -22,6 +22,7 @@ import {
   TextField,
   errorText,
 } from "@/components/MetadataEditor";
+import { TaskNotes } from "@/components/TaskNotes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -79,6 +80,8 @@ export function TaskDetailPage() {
   const queryClient = useQueryClient();
   // Kept here: a save remounts the form, and its confirmation must survive that.
   const [notice, setNotice] = useState<Notice>(null);
+  // Also here: a note being written survives saving the form.
+  const [noteDraft, setNoteDraft] = useState("");
   const back = listPath(location.state);
 
   if (task.isPending) return <p className="text-sm text-slate-600">{t("status.loading")}</p>;
@@ -103,6 +106,8 @@ export function TaskDetailPage() {
       back={back}
       notice={notice}
       onNotice={setNotice}
+      noteDraft={noteDraft}
+      onNoteDraft={setNoteDraft}
       onSaved={(saved) => {
         queryClient.setQueryData(taskQueryKey(instanceId, paperlessId), saved);
         // The lists show the new values; the detail itself is already up to date.
@@ -125,6 +130,8 @@ function TaskForm({
   back,
   notice,
   onNotice,
+  noteDraft,
+  onNoteDraft,
   onSaved,
   onReload,
 }: {
@@ -132,6 +139,8 @@ function TaskForm({
   back: string;
   notice: Notice;
   onNotice: (notice: Notice) => void;
+  noteDraft: string;
+  onNoteDraft: (draft: string) => void;
   onSaved: (task: TaskDetail) => void;
   onReload: () => void;
 }) {
@@ -142,12 +151,13 @@ function TaskForm({
   const [busy, setBusy] = useState(false);
   const metadata = usePaperlessMetadata(task.instance_id);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const unsaved = dirty || noteDraft.trim() !== "";
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
-    return dirty && !busy && currentLocation.pathname !== nextLocation.pathname;
+    return unsaved && !busy && currentLocation.pathname !== nextLocation.pathname;
   });
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -155,7 +165,7 @@ function TaskForm({
     return () => {
       window.removeEventListener("beforeunload", warn);
     };
-  }, [dirty]);
+  }, [unsaved]);
 
   const data = metadata.data;
   const dueVisible =
@@ -493,6 +503,12 @@ function TaskForm({
           )}
         </Card>
       </div>
+      <TaskNotes
+        instanceId={task.instance_id}
+        paperlessId={task.paperless_id}
+        draft={noteDraft}
+        onDraft={onNoteDraft}
+      />
     </div>
   );
 }

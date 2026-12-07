@@ -156,3 +156,79 @@ export async function saveTaskPreview(preview: TaskPreview): Promise<TaskPreview
     return null;
   }
 }
+
+// --- Paperless-ngx notes (0.6.5, ADR-0017) ------------------------------------------------
+
+export type Note = components["schemas"]["NoteInfo"];
+export const MAX_NOTE_LENGTH = 10_000;
+
+export function notesQueryKey(instanceId: string, paperlessId: string) {
+  return [...taskQueryKey(instanceId, paperlessId), "notes"] as const;
+}
+
+export function useNotes(instanceId: string, paperlessId: string) {
+  return useQuery({
+    queryKey: notesQueryKey(instanceId, paperlessId),
+    queryFn: async (): Promise<Note[] | { error: string }> => {
+      const { data, error } = await api.GET("/api/v1/tasks/{instance_id}/{paperless_id}/notes", {
+        params: { path: { instance_id: instanceId, paperless_id: Number(paperlessId) } },
+      });
+      if (data) return data.notes;
+      const detail = (error as { detail?: unknown } | undefined)?.detail;
+      return { error: typeof detail === "string" ? detail : "error" };
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export type NotesResult = { kind: "ok"; notes: Note[] } | { kind: "error"; code: string };
+
+function noteFailure(status: number, error: unknown): NotesResult {
+  const detail = (error as { detail?: unknown } | undefined)?.detail;
+  if (typeof detail === "string" && detail !== "note not found" && detail !== "task not found") {
+    return { kind: "error", code: detail };
+  }
+  return { kind: "error", code: status === 404 ? "not_found" : "error" };
+}
+
+/** Create a Markdown note in Paperless-ngx (separate from the form). */
+export async function addNote(
+  instanceId: string,
+  paperlessId: number,
+  text: string,
+): Promise<NotesResult> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/v1/tasks/{instance_id}/{paperless_id}/notes",
+      {
+        params: { path: { instance_id: instanceId, paperless_id: paperlessId } },
+        body: { text },
+      },
+    );
+    return data ? { kind: "ok", notes: data.notes } : noteFailure(response.status, error);
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}
+
+/** Delete one of the user's own notes (the server checks the author again). */
+export async function deleteNote(
+  instanceId: string,
+  paperlessId: number,
+  noteId: number,
+): Promise<NotesResult> {
+  try {
+    const { data, error, response } = await api.DELETE(
+      "/api/v1/tasks/{instance_id}/{paperless_id}/notes/{note_id}",
+      {
+        params: {
+          path: { instance_id: instanceId, paperless_id: paperlessId, note_id: noteId },
+        },
+      },
+    );
+    return data ? { kind: "ok", notes: data.notes } : noteFailure(response.status, error);
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}

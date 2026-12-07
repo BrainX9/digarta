@@ -893,6 +893,52 @@
       "saved": "Saved.",
       "error": "The setting could not be saved.",
       "loadError": "The setting could not be loaded."
+    },
+    "notes": {
+      "title_one": "Notes ({{count}})",
+      "title_other": "Notes ({{count}})",
+      "intro": "Notes are stored in Paperless-ngx and shown there as Markdown. Paperless-ngx cannot edit notes; you can delete your own.",
+      "toolbar": "Format note",
+      "write": "Write",
+      "preview": "Preview",
+      "format": {
+        "heading": "Heading",
+        "bold": "Bold",
+        "italic": "Italic",
+        "list": "List",
+        "ordered": "Numbered list",
+        "task": "Checklist",
+        "link": "Link",
+        "quote": "Quote",
+        "code": "Code"
+      },
+      "new": "New note",
+      "placeholder": "Note in Markdown, for example **important** or - [ ] call back",
+      "nothingToPreview": "Nothing to show yet.",
+      "length": "{{count}} / {{max}} characters",
+      "add": "Add note",
+      "added": "Note saved.",
+      "deleted": "Note deleted.",
+      "loadError": "The notes could not be loaded.",
+      "empty": "No notes yet.",
+      "unknownAuthor": "Unknown",
+      "you": "you",
+      "delete": "Delete",
+      "deleteFor": "Delete note {{id}}",
+      "confirmDelete": "Delete this note in Paperless-ngx for good?",
+      "confirm": "Delete for good",
+      "cancel": "Cancel",
+      "errors": {
+        "not_own": "You can only delete your own notes.",
+        "owner_unknown": "DIGARTA cannot check whether the note is yours (your Paperless-ngx account may not read its user settings). Delete it in Paperless-ngx.",
+        "empty_note": "The note is empty.",
+        "not_found": "This note or document no longer exists; reload the page.",
+        "permission_denied": "Your Paperless-ngx account may not change notes of this document.",
+        "token_rejected": "Paperless-ngx rejected your token.",
+        "not_connected": "You have no connection to this instance.",
+        "rejected": "Paperless-ngx rejected the note.",
+        "error": "That did not work; nothing was changed in Paperless-ngx."
+      }
     }
   },
   "correspondent": {
@@ -919,5 +965,9 @@
       "not_found": "This document no longer exists.",
       "error": "That did not work. Nothing was applied."
     }
+  },
+  "markdown": {
+    "image": "[Image: {{alt}}]",
+    "noAlt": "no description"
   }
 }
