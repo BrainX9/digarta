@@ -12,6 +12,7 @@ import { InvoiceEditPage } from "@/pages/InvoiceEditPage";
 import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { PaperlessPage } from "@/pages/PaperlessPage";
+import { RulesPage } from "@/pages/RulesPage";
 import { TaskDetailPage } from "@/pages/TaskDetailPage";
 import { TasksPage } from "@/pages/TasksPage";
 
@@ -49,6 +50,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <TaskDetailPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/rules",
+        element: (
+          <RequireAuth>
+            <RulesPage />
           </RequireAuth>
         ),
       },

@@ -31,7 +31,8 @@
     "aiProviders": "AI providers",
     "invoices": "Invoices",
     "admin": "Administration",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "rules": "Rules"
   },
   "status": {
     "loading": "Loading…"
@@ -368,7 +369,8 @@
     "sources": {
       "manual": "by hand",
       "ai": "AI suggestion",
-      "chat": "chat"
+      "chat": "chat",
+      "rules": "from rules"
     },
     "conflicts": {
       "wrong_state": "The document cannot be changed in its current state.",
@@ -407,7 +409,8 @@
       "invalid_amount": "Amount in the form EUR12.50.",
       "invalid_document_links": "Up to 20 different Paperless-ngx document numbers.",
       "unsupported_field_type": "This field type is not supported.",
-      "invalid": "Invalid value."
+      "invalid": "Invalid value.",
+      "rule_conflict": "Rules disagree"
     },
     "yes": "Yes",
     "no": "No",
@@ -433,7 +436,12 @@
       "madeExternal": "Made by an external model: the document text was sent to its provider.",
       "madeLocal": "Made by a local model.",
       "task": "The AI marked the document as a task",
-      "taskReason": "Reason: {{reason}}"
+      "taskReason": "Reason: {{reason}}",
+      "madeByRules": "From your learned rules, without AI; nothing left DIGARTA.",
+      "ruleConflicts": "Your rules disagree here; decide yourself:",
+      "ruleConflictCount_one": "{{count}} rule",
+      "ruleConflictCount_other": "{{count}} equally specific rules with different values",
+      "fromRules": "Suggestion from rules"
     },
     "diff": {
       "since": "Changes since revision {{revision}}:",
@@ -445,7 +453,18 @@
     "tagsLabel": "Tags",
     "instanceGone": "The Paperless-ngx instance of this document is no longer available to you. Choose another one; nothing is reassigned automatically.",
     "taskField": "Task (mark as to do in Paperless-ngx)",
-    "taskFieldMissing": "Task: no task field is set up for this Paperless-ngx instance, or your account cannot see it. An administrator chooses it in the invoice settings."
+    "taskFieldMissing": "Task: no task field is set up for this Paperless-ngx instance, or your account cannot see it. An administrator chooses it in the invoice settings.",
+    "origin": {
+      "ai": "AI",
+      "rule": "Rule",
+      "automation": "Automation",
+      "chat": "Chat",
+      "paperless": "Paperless",
+      "filename": "File name",
+      "rulesTitle_one": "From {{count}} learned rule",
+      "rulesTitle_other": "From {{count}} learned rules",
+      "tagsByRule": "Added by rules: {{names}}"
+    }
   },
   "ai": {
     "title": "AI providers",
@@ -969,5 +988,126 @@
   "markdown": {
     "image": "[Image: {{alt}}]",
     "noAlt": "no description"
+  },
+  "rules": {
+    "title": "Learned rules",
+    "intro": "Rules are created only when you confirm \"Remember as rule?\" after a correction. They apply only to you and only to their Paperless-ngx instance. DIGARTA applies matching rules itself to the next suggestion; rules with stale references are not applied.",
+    "loadError": "The rules could not be loaded.",
+    "search": "Search",
+    "empty": "No rules yet. Correct a suggestion and confirm \"Remember as rule?\".",
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Disabled",
+      "stale": "Stale"
+    },
+    "applied_one": "applied {{count}} time",
+    "applied_other": "applied {{count}} times",
+    "lastApplied": "last on {{date}}",
+    "edit": "Edit",
+    "enable": "Enable",
+    "disable": "Disable",
+    "delete": "Delete",
+    "confirmDelete": "Delete this rule for good?",
+    "cancel": "Cancel",
+    "save": "Save",
+    "privacyClass": "Privacy class",
+    "privacyHint": "The rule reaches an AI only if the model may see this class. The default is the class of the document it was learned from.",
+    "lowerWarning": "Weaker than the source document:",
+    "lowerTitle": "Lower the rule's protection",
+    "lowerConfirm": "Class {{value}} protects the rule less: models of that class may then see it as an example. Continue?",
+    "lowerYes": "Yes, lower the protection",
+    "if": "If",
+    "then": "then",
+    "and": " and ",
+    "conditions": "Conditions",
+    "conditionsHint": "All conditions must hold. Keywords are plain text, case does not matter.",
+    "consequences": "Consequences",
+    "addCondition": "Add condition…",
+    "addConsequence": "Add consequence…",
+    "remove": "Remove",
+    "senderPlaceholder": "name@example.org or @example.org",
+    "keywordPlaceholder": "Keyword",
+    "condition": {
+      "kind": {
+        "correspondent": "Correspondent is",
+        "document_type": "Document type is",
+        "title_contains": "Title or file name contains",
+        "text_contains": "Text contains",
+        "sender": "E-mail sender is"
+      },
+      "text": {
+        "correspondent": "correspondent is {{name}}",
+        "document_type": "document type is {{name}}",
+        "title_contains": "title contains \"{{text}}\"",
+        "text_contains": "text contains \"{{text}}\"",
+        "sender": "e-mail sender is {{text}}"
+      }
+    },
+    "consequence": {
+      "kind": {
+        "set_correspondent": "Set correspondent",
+        "set_document_type": "Set document type",
+        "add_tags": "Add tags",
+        "set_custom_field": "Set field",
+        "set_task": "Mark as task"
+      },
+      "text": {
+        "set_correspondent": "correspondent {{name}}",
+        "set_document_type": "document type {{name}}",
+        "add_tags": "tags {{names}}",
+        "set_custom_field": "{{name}} = {{value}}",
+        "task_on": "mark as task",
+        "task_off": "do not mark as task"
+      }
+    },
+    "problem": {
+      "unknown_correspondent": "Correspondent #{{id}} no longer exists in Paperless-ngx.",
+      "unknown_document_type": "Document type #{{id}} no longer exists.",
+      "unknown_tag": "Tag #{{id}} no longer exists.",
+      "unknown_custom_field": "Field #{{id}} no longer exists.",
+      "unknown_option": "The option for field #{{id}} no longer exists.",
+      "empty_value": "Field #{{id}} has no value.",
+      "invalid_amount": "The amount for field #{{id}} is not valid.",
+      "no_task_field": "No task field is set up for this instance.",
+      "invalid_rule": "The rule is damaged; please create it again.",
+      "not_connected": "No connection to this instance any more.",
+      "metadata_unavailable": "The instance's metadata is still missing.",
+      "other": "Invalid value ({{code}})."
+    },
+    "errors": {
+      "rule_exists": "A rule with exactly these conditions already exists.",
+      "too_many_rules": "This instance already has 200 rules.",
+      "invalid_rule": "The rule contains invalid values.",
+      "not_connected": "You have no connection to this instance.",
+      "confirm_required": "Set a weaker class than the document's under \"Rules\" after saving.",
+      "conflict": "The rule was changed meanwhile; reload the page.",
+      "no_matching_rules": "None of your rules fits this document.",
+      "wrong_state": "Not possible in this state.",
+      "instance_required": "Choose the Paperless-ngx instance first.",
+      "metadata_unavailable": "The metadata from Paperless-ngx is still missing.",
+      "revision_outdated": "There is a newer revision meanwhile; reload the page.",
+      "not_found": "Not found.",
+      "error": "That did not work."
+    },
+    "candidate": {
+      "title": "Remember as rule?",
+      "intro": "Your correction can be suggested automatically next time. It is stored only if you confirm.",
+      "noCondition": "Choose at least one condition in the next step.",
+      "review": "Review and save",
+      "dismiss": "No, thanks",
+      "save": "Save rule",
+      "saved": "Rule saved.",
+      "open": "Go to rules"
+    },
+    "check": {
+      "button": "Check rules",
+      "matched_one": "{{count}} rule applies.",
+      "matched_other": "{{count}} rules apply.",
+      "conflict": "Disagreement on {{field}}",
+      "stale_one": "{{count}} stale rule is skipped.",
+      "stale_other": "{{count}} stale rules are skipped."
+    }
   }
 }

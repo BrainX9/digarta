@@ -43,6 +43,9 @@ export function AppLayout() {
                 <NavLink to="/invoices" className={navLinkClass}>
                   {t("nav.invoices")}
                 </NavLink>
+                <NavLink to="/rules" className={navLinkClass}>
+                  {t("nav.rules")}
+                </NavLink>
                 <NavLink to="/paperless" className={navLinkClass}>
                   {t("nav.paperless")}
                 </NavLink>

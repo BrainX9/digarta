@@ -44,6 +44,33 @@
         "title": "AISettings",
         "type": "object"
       },
+      "AddTags": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "add_tags",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ids"
+        ],
+        "title": "AddTags",
+        "type": "object"
+      },
       "AdminInstanceInfo": {
         "properties": {
           "base_url": {
@@ -466,6 +493,130 @@
         "title": "BulkOperationInfo",
         "type": "object"
       },
+      "ChangeLearnedRule": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "correspondent": "#/components/schemas/CorrespondentIs",
+                      "document_type": "#/components/schemas/DocumentTypeIs",
+                      "sender": "#/components/schemas/SenderIs",
+                      "text_contains": "#/components/schemas/TextContains",
+                      "title_contains": "#/components/schemas/TitleContains"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CorrespondentIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DocumentTypeIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TitleContains"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TextContains"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SenderIs"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
+          "confirm_lower": {
+            "default": false,
+            "description": "Required to lower the protection (higher class number)",
+            "title": "Confirm Lower",
+            "type": "boolean"
+          },
+          "consequences": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "add_tags": "#/components/schemas/AddTags",
+                      "set_correspondent": "#/components/schemas/SetCorrespondent",
+                      "set_custom_field": "#/components/schemas/SetCustomField",
+                      "set_document_type": "#/components/schemas/SetDocumentType",
+                      "set_task": "#/components/schemas/SetTask"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SetCorrespondent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SetDocumentType"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AddTags"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SetCustomField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SetTask"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consequences"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Class"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ChangeLearnedRule",
+        "type": "object"
+      },
       "ChatMessageInfo": {
         "properties": {
           "ai_external": {
@@ -703,6 +854,28 @@
         "title": "ConnectionInfo",
         "type": "object"
       },
+      "CorrespondentIs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "correspondent",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "CorrespondentIs",
+        "type": "object"
+      },
       "CorrespondentProblem": {
         "properties": {
           "correspondent": {
@@ -819,6 +992,118 @@
           "base_url"
         ],
         "title": "CreateInstanceRequest",
+        "type": "object"
+      },
+      "CreateLearnedRule": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "correspondent": "#/components/schemas/CorrespondentIs",
+                  "document_type": "#/components/schemas/DocumentTypeIs",
+                  "sender": "#/components/schemas/SenderIs",
+                  "text_contains": "#/components/schemas/TextContains",
+                  "title_contains": "#/components/schemas/TitleContains"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CorrespondentIs"
+                },
+                {
+                  "$ref": "#/components/schemas/DocumentTypeIs"
+                },
+                {
+                  "$ref": "#/components/schemas/TitleContains"
+                },
+                {
+                  "$ref": "#/components/schemas/TextContains"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderIs"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "consequences": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_tags": "#/components/schemas/AddTags",
+                  "set_correspondent": "#/components/schemas/SetCorrespondent",
+                  "set_custom_field": "#/components/schemas/SetCustomField",
+                  "set_document_type": "#/components/schemas/SetDocumentType",
+                  "set_task": "#/components/schemas/SetTask"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetCorrespondent"
+                },
+                {
+                  "$ref": "#/components/schemas/SetDocumentType"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTags"
+                },
+                {
+                  "$ref": "#/components/schemas/SetCustomField"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTask"
+                }
+              ]
+            },
+            "minItems": 1,
+            "title": "Consequences",
+            "type": "array"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The corrected document; its privacy class becomes the rule's",
+            "title": "Document Id"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only stricter (lower) than the document's class",
+            "title": "Privacy Class"
+          }
+        },
+        "required": [
+          "instance_id",
+          "conditions",
+          "consequences"
+        ],
+        "title": "CreateLearnedRule",
         "type": "object"
       },
       "CreateModelRequest": {
@@ -1443,6 +1728,28 @@
         "title": "DocumentState",
         "type": "string"
       },
+      "DocumentTypeIs": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "document_type",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "DocumentTypeIs",
+        "type": "object"
+      },
       "DueFilter": {
         "enum": [
           "all",
@@ -1621,6 +1928,21 @@
             ],
             "description": "Only for field 'task': why the AI marked it as a task",
             "title": "Reason"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for code 'rule_conflict': the learned rules that disagree (0.7.0)",
+            "title": "Rules"
           }
         },
         "required": [
@@ -2324,6 +2646,161 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LearnedRuleInfo": {
+        "properties": {
+          "applied_count": {
+            "title": "Applied Count",
+            "type": "integer"
+          },
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "correspondent": "#/components/schemas/CorrespondentIs",
+                  "document_type": "#/components/schemas/DocumentTypeIs",
+                  "sender": "#/components/schemas/SenderIs",
+                  "text_contains": "#/components/schemas/TextContains",
+                  "title_contains": "#/components/schemas/TitleContains"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CorrespondentIs"
+                },
+                {
+                  "$ref": "#/components/schemas/DocumentTypeIs"
+                },
+                {
+                  "$ref": "#/components/schemas/TitleContains"
+                },
+                {
+                  "$ref": "#/components/schemas/TextContains"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderIs"
+                }
+              ]
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "consequences": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_tags": "#/components/schemas/AddTags",
+                  "set_correspondent": "#/components/schemas/SetCorrespondent",
+                  "set_custom_field": "#/components/schemas/SetCustomField",
+                  "set_document_type": "#/components/schemas/SetDocumentType",
+                  "set_task": "#/components/schemas/SetTask"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetCorrespondent"
+                },
+                {
+                  "$ref": "#/components/schemas/SetDocumentType"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTags"
+                },
+                {
+                  "$ref": "#/components/schemas/SetCustomField"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTask"
+                }
+              ]
+            },
+            "title": "Consequences",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "last_applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Applied At"
+          },
+          "privacy_class": {
+            "title": "Privacy Class",
+            "type": "integer"
+          },
+          "problems": {
+            "description": "Why the rule is stale (e.g. unknown_tag:7); a stale rule is not applied",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "source_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Document Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "instance_id",
+          "enabled",
+          "privacy_class",
+          "conditions",
+          "consequences",
+          "problems",
+          "source_document_id",
+          "applied_count",
+          "last_applied_at",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "LearnedRuleInfo",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "password": {
@@ -2897,6 +3374,29 @@
         "title": "PrivacyClass",
         "type": "integer"
       },
+      "ProvenanceInfo": {
+        "properties": {
+          "rules": {
+            "default": [],
+            "description": "Rule IDs behind a rule value",
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "source": {
+            "description": "ai, rule, automation, manual, chat, paperless or filename (0.7.0)",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ProvenanceInfo",
+        "type": "object"
+      },
       "ProviderInfo": {
         "properties": {
           "base_url": {
@@ -3132,6 +3632,15 @@
             "title": "Number",
             "type": "integer"
           },
+          "provenance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProvenanceInfo"
+            },
+            "default": {},
+            "description": "Origin per value: title, created, correspondent, document_type, archive_serial_number, tags.<id>, custom_fields.<id> (empty before 0.7.0)",
+            "title": "Provenance",
+            "type": "object"
+          },
           "report": {
             "default": [],
             "description": "Suggestion parts that were dropped, or the text was shortened",
@@ -3159,7 +3668,8 @@
         "enum": [
           "manual",
           "ai",
-          "chat"
+          "chat",
+          "rules"
         ],
         "title": "RevisionSource",
         "type": "string"
@@ -3171,6 +3681,230 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RuleCandidateInfo": {
+        "description": "A proposal for \"Remember as rule?\"; nothing is stored until the user confirms it.",
+        "properties": {
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "correspondent": "#/components/schemas/CorrespondentIs",
+                  "document_type": "#/components/schemas/DocumentTypeIs",
+                  "sender": "#/components/schemas/SenderIs",
+                  "text_contains": "#/components/schemas/TextContains",
+                  "title_contains": "#/components/schemas/TitleContains"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CorrespondentIs"
+                },
+                {
+                  "$ref": "#/components/schemas/DocumentTypeIs"
+                },
+                {
+                  "$ref": "#/components/schemas/TitleContains"
+                },
+                {
+                  "$ref": "#/components/schemas/TextContains"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderIs"
+                }
+              ]
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "consequences": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_tags": "#/components/schemas/AddTags",
+                  "set_correspondent": "#/components/schemas/SetCorrespondent",
+                  "set_custom_field": "#/components/schemas/SetCustomField",
+                  "set_document_type": "#/components/schemas/SetDocumentType",
+                  "set_task": "#/components/schemas/SetTask"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetCorrespondent"
+                },
+                {
+                  "$ref": "#/components/schemas/SetDocumentType"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTags"
+                },
+                {
+                  "$ref": "#/components/schemas/SetCustomField"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTask"
+                }
+              ]
+            },
+            "title": "Consequences",
+            "type": "array"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "privacy_class": {
+            "title": "Privacy Class",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance_id",
+          "document_id",
+          "conditions",
+          "consequences",
+          "privacy_class"
+        ],
+        "title": "RuleCandidateInfo",
+        "type": "object"
+      },
+      "RuleProblem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RuleProblem",
+        "type": "object"
+      },
+      "RuleTestInfo": {
+        "properties": {
+          "conflicts": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Fields the rules disagree on",
+            "title": "Conflicts",
+            "type": "object"
+          },
+          "matched": {
+            "description": "Rules whose conditions hold",
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "stale": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Rules skipped because they are stale",
+            "title": "Stale",
+            "type": "object"
+          },
+          "tags": {
+            "description": "Tags that would be added",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "What would be set, per field",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "matched",
+          "stale",
+          "values",
+          "tags",
+          "conflicts"
+        ],
+        "title": "RuleTestInfo",
+        "type": "object"
+      },
+      "RuleTestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "instance_id"
+        ],
+        "title": "RuleTestRequest",
+        "type": "object"
+      },
+      "RulesSuggestionRequest": {
+        "properties": {
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paperless-ngx instance; optional with a single connection",
+            "title": "Instance Id"
+          }
+        },
+        "title": "RulesSuggestionRequest",
+        "type": "object"
       },
       "SaveConnectionRequest": {
         "properties": {
@@ -3466,6 +4200,99 @@
         "title": "SelectOptionRef",
         "type": "object"
       },
+      "SenderIs": {
+        "additionalProperties": false,
+        "description": "E-mail sender (the ``From`` address of an e-mail or of the e-mail an attachment came\nwith): a full address or ``@domain``.",
+        "properties": {
+          "kind": {
+            "const": "sender",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 254,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "SenderIs",
+        "type": "object"
+      },
+      "SetCorrespondent": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "set_correspondent",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "SetCorrespondent",
+        "type": "object"
+      },
+      "SetCustomField": {
+        "additionalProperties": false,
+        "description": "The value is checked against the field's data type when the rule is used.",
+        "properties": {
+          "field": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Field",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "set_custom_field",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "kind",
+          "field",
+          "value"
+        ],
+        "title": "SetCustomField",
+        "type": "object"
+      },
+      "SetDocumentType": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "set_document_type",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "SetDocumentType",
+        "type": "object"
+      },
       "SetPrivacyClass": {
         "properties": {
           "confirm_downgrade": {
@@ -3482,6 +4309,27 @@
           "privacy_class"
         ],
         "title": "SetPrivacyClass",
+        "type": "object"
+      },
+      "SetTask": {
+        "additionalProperties": false,
+        "description": "Mark (true) or unmark (false) the document as a task via the instance's task field.",
+        "properties": {
+          "kind": {
+            "const": "set_task",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "SetTask",
         "type": "object"
       },
       "SortOrder": {
@@ -4000,6 +4848,27 @@
         "title": "TaskView",
         "type": "object"
       },
+      "TextContains": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "text_contains",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "TextContains",
+        "type": "object"
+      },
       "TextSource": {
         "enum": [
           "native",
@@ -4007,6 +4876,28 @@
         ],
         "title": "TextSource",
         "type": "string"
+      },
+      "TitleContains": {
+        "additionalProperties": false,
+        "description": "The title or, before a title exists, the file name contains the keyword.",
+        "properties": {
+          "kind": {
+            "const": "title_contains",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "TitleContains",
+        "type": "object"
       },
       "UpdateAISettings": {
         "properties": {
@@ -6537,6 +7428,61 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/rule-candidate": {
+      "get": {
+        "description": "What the user's last correction could become as a rule (``null`` if nothing fits).",
+        "operationId": "rule_candidate_api_v1_documents__document_id__rule_candidate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RuleCandidateInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Rule Candidate Api V1 Documents  Document Id  Rule Candidate Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rule Candidate",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/suggestions": {
       "post": {
         "description": "Ask an AI model for metadata; the result becomes a revision (never an approval).",
@@ -6602,6 +7548,73 @@
           }
         },
         "summary": "Start Suggestion",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/suggestions/rules": {
+      "post": {
+        "description": "A suggestion from the user's confirmed rules only: no AI, nothing leaves DIGARTA.",
+        "operationId": "suggest_from_rules_api_v1_documents__document_id__suggestions_rules_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRevisionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "wrong_state, no_matching_rules, instance_required, not_connected, metadata_unavailable, revision_outdated"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest From Rules",
         "tags": [
           "documents"
         ]
@@ -7434,6 +8447,273 @@
         "summary": "Refresh Metadata",
         "tags": [
           "paperless"
+        ]
+      }
+    },
+    "/api/v1/rules/learned": {
+      "get": {
+        "description": "The user's rules (optionally of one instance), each with its stale reasons.",
+        "operationId": "list_learned_api_v1_rules_learned_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instance"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LearnedRuleInfo"
+                  },
+                  "title": "Response List Learned Api V1 Rules Learned Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Learned",
+        "tags": [
+          "rules"
+        ]
+      },
+      "post": {
+        "description": "Store a rule the user confirmed (the only way a rule comes into being).",
+        "operationId": "create_learned_api_v1_rules_learned_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLearnedRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnedRuleInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Create Learned",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/learned/test": {
+      "post": {
+        "description": "Which rules would apply to one of the user's documents; nothing is changed or sent.",
+        "operationId": "test_learned_api_v1_rules_learned_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleTestInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Test Learned",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/learned/{rule_id}": {
+      "delete": {
+        "operationId": "delete_learned_api_v1_rules_learned__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Learned",
+        "tags": [
+          "rules"
+        ]
+      },
+      "put": {
+        "description": "Edit, enable/disable or reclassify a rule.",
+        "operationId": "change_learned_api_v1_rules_learned__rule_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLearnedRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnedRuleInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Change Learned",
+        "tags": [
+          "rules"
         ]
       }
     },

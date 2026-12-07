@@ -217,7 +217,7 @@ async def _gone(pid: int) -> bool:
 def _alive(pid: int) -> bool:
     try:
         state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1][0]
-    except FileNotFoundError:
+    except FileNotFoundError, ProcessLookupError:  # gone, also while the file is read
         return False
     return state != "Z"  # a zombie has already exited
 

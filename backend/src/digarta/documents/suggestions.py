@@ -21,6 +21,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from digarta.ai import admin, privacy
 from digarta.ai.models import AIModel, AIProviderRecord
 from digarta.ai.provider import (
+    CHARS_PER_TOKEN,
     AIError,
     AIErrorCode,
     ModelLimits,
@@ -46,6 +47,18 @@ from digarta.outbound.client import OutboundClient
 from digarta.paperless.metadata import MetadataKind
 from digarta.paperless.models import PaperlessConnection, PaperlessMetadata
 from digarta.processing.models import DocumentText
+from digarta.rules import learned
+from digarta.rules.evaluate import resolve
+from digarta.rules.examples import ExampleQuery, collect, render
+from digarta.rules.examples import budget as example_budget
+from digarta.rules.learned import (
+    RuleExamples,
+    apply_resolution,
+    as_rules,
+    facts_for,
+    provenance_after,
+)
+from digarta.rules.provenance import Origin
 
 log = structlog.get_logger(__name__)
 
@@ -357,12 +370,30 @@ class SuggestionRunner:
         entries = await load_entries(db, document.owner_id, instance_id)
         pages = await load_pages(db, document.id)
         task_field = await tasklist.task_field(db, instance_id)
+        known = await known_metadata(db, document.owner_id, instance_id)
+        # 0.7.0 (ADR-0018): confirmed rules as examples, only those the model may see.
+        found = await collect(
+            db,
+            [RuleExamples(known)],
+            ExampleQuery(
+                owner_id=document.owner_id,
+                instance_id=instance_id,
+                document_id=document.id,
+                document_class=document.privacy_class,
+                model_class=model.privacy_class,
+                budget_chars=example_budget(model.context_tokens, CHARS_PER_TOKEN),
+                facts=await facts_for(db, document, {"title": ""}, pages),
+                names={(e.kind, e.paperless_id): e.name for e in entries},
+                task_field=task_field,
+            ),
+        )
         prompt = build_prompt(
             pages,
             entries,
             context_tokens=model.context_tokens,
             max_output_tokens=model.max_output_tokens,
             task_field=task_field,
+            examples=render(found),
         )
         # Checked again right before sending: a kill switch, a disabled provider/model or a
         # stricter privacy class takes effect even for suggestions already waiting (FR-32,
@@ -403,7 +434,6 @@ class SuggestionRunner:
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
         )
-        known = await known_metadata(db, document.owner_id, instance_id)
         await self._store(
             db,
             document,
@@ -415,6 +445,7 @@ class SuggestionRunner:
             prompt.truncated,
             task_field,
             [(e.paperless_id, e.name) for e in entries if e.kind is MetadataKind.CORRESPONDENT],
+            pages,
         )
 
     async def _store(
@@ -429,6 +460,7 @@ class SuggestionRunner:
         truncated: bool,
         task_field: int | None = None,
         correspondents: Sequence[tuple[int, str]] = (),
+        pages: Sequence[str] = (),
     ) -> None:
         locked = await db.scalar(
             select(Document)
@@ -453,14 +485,29 @@ class SuggestionRunner:
             else RevisionContent(instance_id=instance_id, title=filename_title(locked))
         )
         suggestion = merge(answer, base, known, task_field, correspondents)
-        report = suggestion.report + ([{"field": "text", "code": "truncated"}] if truncated else [])
         now = self.now()
+        # 0.7.0 (ADR-0018): the user's confirmed rules, applied by DIGARTA itself after the AI
+        # answered; a rule value replaces the AI value, a tie between rules is reported.
+        merged = suggestion.content.canonical()
+        same = previous if previous is not None and previous.instance_id == instance_id else None
+        start = provenance_after(same, merged, Origin.AI, filename_title(locked))
+        checked = await learned.usable(db, locked.owner_id, instance_id, known, task_field)
+        resolution = resolve(as_rules(checked), await facts_for(db, locked, merged, pages))
+        ruled = apply_resolution(merged, start, resolution, task_field)
+        content = RevisionContent.model_validate(ruled.content)
+        report = (
+            suggestion.report
+            + ruled.report
+            + ([{"field": "text", "code": "truncated"}] if truncated else [])
+        )
+        await learned.count_applied(db, ruled.applied, now)
         revision = DocumentRevision(
             id=uuid.uuid7(),
             document_id=locked.id,
             number=locked.revision_count + 1,
             instance_id=instance_id,
-            content=suggestion.content.canonical(),
+            content=content.canonical(),
+            provenance=ruled.provenance,
             source=RevisionSource.AI.value,
             author_id=locked.owner_id,
             created_at=now,

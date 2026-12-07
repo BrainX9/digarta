@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useMemo, useState, type SyntheticEvent } from "react";
+import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -24,6 +24,9 @@ import {
   type ChangeResult,
 } from "@/api/revisions";
 import { ChatPanel } from "@/components/ChatPanel";
+import { RuleCandidatePrompt } from "@/components/RuleCandidate";
+import { RuleCheck } from "@/components/RuleCheck";
+import { suggestFromRules } from "@/api/rules";
 import { NewCorrespondent } from "@/components/NewCorrespondent";
 import { TaskReason } from "@/components/TaskReason";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
@@ -141,13 +144,16 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
           currentInstance={current?.instance_id}
         />
       )}
-      {current?.source === "ai" && editable && (
+      {(current?.source === "ai" || current?.source === "rules") && editable && (
         <SuggestionNotice
           revision={current}
           documentId={document.id}
           instanceName={connected.find((i) => i.id === current.instance_id)?.name}
           onApplied={setSavedRevision}
         />
+      )}
+      {current && editable && (
+        <RuleCandidatePrompt key={current.number} document={document} revision={current} />
       )}
       {editable && connected.length > 0 && (
         <MetadataForm
@@ -199,8 +205,8 @@ function SuggestionPanel({
       </p>
     );
   }
-  if (!models.data || models.data.length === 0) return null;
-  const chosen = preselect(models.data, modelId);
+  const available = models.data ?? [];
+  const chosen = preselect(available, modelId);
 
   async function onStart() {
     setBusy(true);
@@ -211,40 +217,68 @@ function SuggestionPanel({
     await queryClient.invalidateQueries({ queryKey: ["documents"] });
   }
 
+  async function onRules() {
+    setBusy(true);
+    const result = await suggestFromRules(document.id, instanceId || undefined);
+    setBusy(false);
+    setMessage(
+      result.kind === "ok"
+        ? null
+        : t(`rules.errors.${result.code}`, {
+            defaultValue: conflictMessage(t, { kind: "error" }) ?? "",
+          }),
+    );
+    await queryClient.invalidateQueries({ queryKey: ["documents"] });
+  }
+
   return (
     <div className="rounded-md border border-slate-200 p-3">
       <p className="text-sm font-medium text-slate-900">{t("metadata.suggest.title")}</p>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
-        <ModelPicker
-          id="suggest-model"
-          label={t("metadata.suggest.model")}
-          document={document}
-          value={chosen}
-          onChange={setModelId}
-        />
-        {instances.length > 1 && !currentInstance && (
-          <div className="flex-1 space-y-1">
-            <Label htmlFor="suggest-instance">{t("metadata.instance")}</Label>
-            <select
-              id="suggest-instance"
-              className={SELECT_CLASS}
-              value={instanceId}
-              onChange={(event) => {
-                setInstanceId(event.target.value);
-              }}
-            >
-              <option value="">{t("metadata.choose")}</option>
-              {instances.map((instance) => (
-                <option key={instance.id} value={instance.id}>
-                  {instance.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <Button type="button" disabled={busy || !chosen} onClick={() => void onStart()}>
-          {t("metadata.suggest.start")}
+      {available.length > 0 && (
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <ModelPicker
+            id="suggest-model"
+            label={t("metadata.suggest.model")}
+            document={document}
+            value={chosen}
+            onChange={setModelId}
+          />
+          {instances.length > 1 && !currentInstance && (
+            <div className="flex-1 space-y-1">
+              <Label htmlFor="suggest-instance">{t("metadata.instance")}</Label>
+              <select
+                id="suggest-instance"
+                className={SELECT_CLASS}
+                value={instanceId}
+                onChange={(event) => {
+                  setInstanceId(event.target.value);
+                }}
+              >
+                <option value="">{t("metadata.choose")}</option>
+                {instances.map((instance) => (
+                  <option key={instance.id} value={instance.id}>
+                    {instance.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <Button type="button" disabled={busy || !chosen} onClick={() => void onStart()}>
+            {t("metadata.suggest.start")}
+          </Button>
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy || (!instanceId && instances.length > 1)}
+          onClick={() => void onRules()}
+        >
+          {t("metadata.suggest.fromRules")}
         </Button>
+        <RuleCheck documentId={document.id} instanceId={instanceId} />
       </div>
       {message && (
         <p role="alert" className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
@@ -269,8 +303,13 @@ function SuggestionNotice({
 }) {
   const { t } = useTranslation();
   const dropped = revision.report.filter(
-    (item) => item.field !== "text" && item.field !== "task" && item.code !== "new_correspondent",
+    (item) =>
+      item.field !== "text" &&
+      item.field !== "task" &&
+      item.code !== "new_correspondent" &&
+      item.code !== "rule_conflict",
   );
+  const conflicts = revision.report.filter((item) => item.code === "rule_conflict");
   const newCorrespondent = revision.report.find((item) => item.code === "new_correspondent");
   const truncated = revision.report.some((item) => item.field === "text");
   const task = revision.report.find((item) => item.field === "task");
@@ -278,7 +317,11 @@ function SuggestionNotice({
     <div className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">
       <p className="font-medium">{t("metadata.suggest.notice", { number: revision.number })}</p>
       <p>
-        {t(revision.ai_external ? "metadata.suggest.madeExternal" : "metadata.suggest.madeLocal")}
+        {revision.source === "rules"
+          ? t("metadata.suggest.madeByRules")
+          : t(
+              revision.ai_external ? "metadata.suggest.madeExternal" : "metadata.suggest.madeLocal",
+            )}
       </p>
       {truncated && <p>{t("metadata.suggest.truncated")}</p>}
       {task && <TaskReason reason={task.reason} />}
@@ -293,6 +336,19 @@ function SuggestionNotice({
             ))}
           </ul>
         </>
+      )}
+      {conflicts.length > 0 && (
+        <div>
+          <p>{t("metadata.suggest.ruleConflicts")}</p>
+          <ul className="list-disc pl-5">
+            {conflicts.map((item) => (
+              <li key={item.field}>
+                {fieldLabel(t, item.field)}:{" "}
+                {t("metadata.suggest.ruleConflictCount", { count: item.rules?.length ?? 0 })}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {newCorrespondent && (
         <NewCorrespondent
@@ -550,6 +606,7 @@ function MetadataForm({
           <TextField
             id="meta-title"
             label={t("metadata.title")}
+            badge={<OriginBadge info={current?.provenance.title} />}
             value={draft.title}
             maxLength={128}
             error={fieldError("title")}
@@ -561,6 +618,7 @@ function MetadataForm({
             <TextField
               id="meta-created"
               label={t("metadata.created")}
+              badge={<OriginBadge info={current?.provenance.created} />}
               type="date"
               value={draft.created}
               error={fieldError("created")}
@@ -581,6 +639,7 @@ function MetadataForm({
             <SelectField
               id="meta-correspondent"
               label={t("metadata.correspondent")}
+              badge={<OriginBadge info={current?.provenance.correspondent} />}
               value={draft.correspondent}
               options={data.correspondents}
               error={fieldError("correspondent")}
@@ -591,6 +650,7 @@ function MetadataForm({
             <SelectField
               id="meta-type"
               label={t("metadata.documentType")}
+              badge={<OriginBadge info={current?.provenance.document_type} />}
               value={draft.documentType}
               options={data.document_types}
               error={fieldError("document_type")}
@@ -607,6 +667,7 @@ function MetadataForm({
               update({ tags });
             }}
           />
+          <RuleTags provenance={current?.provenance} tags={data.tags} />
           {data.task_field == null && (
             <p className="text-xs text-slate-600">{t("metadata.taskFieldMissing")}</p>
           )}
@@ -625,6 +686,7 @@ function MetadataForm({
           <CustomFields
             fields={data.custom_fields}
             hidden={data.task_field == null ? [] : [data.task_field]}
+            provenance={current?.provenance}
             values={draft.custom}
             errorFor={(index) => fieldError(`custom_fields[${String(index)}]`)}
             onChange={(custom) => {
@@ -688,6 +750,7 @@ export function TextField({
   type = "text",
   maxLength,
   inputMode,
+  badge,
 }: {
   id: string;
   label: string;
@@ -697,10 +760,14 @@ export function TextField({
   type?: string;
   maxLength?: number;
   inputMode?: "numeric" | "decimal";
+  badge?: ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {badge}
+      </div>
       <Input
         id={id}
         type={type}
@@ -729,6 +796,7 @@ export function SelectField({
   options,
   error,
   onChange,
+  badge,
 }: {
   id: string;
   label: string;
@@ -736,11 +804,15 @@ export function SelectField({
   options: { id: number; name: string }[];
   error: string | undefined;
   onChange: (value: string) => void;
+  badge?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {badge}
+      </div>
       <select
         id={id}
         className={SELECT_CLASS}
@@ -863,6 +935,7 @@ export function CustomFields({
   values,
   errorFor,
   onChange,
+  provenance,
 }: {
   fields: CustomField[];
   hidden: readonly number[]; // shown elsewhere (task checkbox, due date)
@@ -870,6 +943,7 @@ export function CustomFields({
   values: { field: number; value: unknown }[];
   errorFor: (index: number) => string | undefined;
   onChange: (values: { field: number; value: unknown }[]) => void;
+  provenance?: RevisionInfo["provenance"] | undefined;
 }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState("");
@@ -891,6 +965,7 @@ export function CustomFields({
                 field={definition}
                 fieldId={item.field}
                 value={item.value}
+                badge={<OriginBadge info={provenance?.[`custom_fields.${String(item.field)}`]} />}
                 error={errorFor(index)}
                 onChange={(value) => {
                   onChange(values.map((v, i) => (i === index ? { ...v, value } : v)));
@@ -945,18 +1020,20 @@ export function CustomFields({
   );
 }
 
-function CustomFieldInput({
+export function CustomFieldInput({
   field,
   fieldId,
   value,
   error,
   onChange,
+  badge,
 }: {
   field: CustomField | undefined;
   fieldId: number;
   value: unknown;
   error: string | undefined;
   onChange: (value: unknown) => void;
+  badge?: ReactNode;
 }) {
   const { t } = useTranslation();
   const id = `custom-${String(fieldId)}`;
@@ -1048,7 +1125,10 @@ function CustomFieldInput({
   }
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {badge}
+      </div>
       {input}
       {error && (
         <p id={`${id}-error`} className="text-sm text-red-700">
@@ -1266,4 +1346,50 @@ function DocumentLinkInput({
       }}
     />
   );
+}
+
+/** Where a value came from (0.7.0, ADR-0018); nothing is shown for values typed by hand. */
+function OriginBadge({ info }: { info: RevisionInfo["provenance"][string] | undefined }) {
+  const { t } = useTranslation();
+  if (!info || info.source === "manual") return null;
+  const label = t(`metadata.origin.${info.source}`, { defaultValue: info.source });
+  return (
+    <span
+      className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-700"
+      title={
+        info.rules.length
+          ? t("metadata.origin.rulesTitle", { count: info.rules.length })
+          : undefined
+      }
+    >
+      {label}
+    </span>
+  );
+}
+
+/** Tags a rule added, listed under the tag picker. */
+function RuleTags({
+  provenance,
+  tags,
+}: {
+  provenance: RevisionInfo["provenance"] | undefined;
+  tags: PaperlessMetadataView["tags"];
+}) {
+  const { t } = useTranslation();
+  const added = Object.entries(provenance ?? {})
+    .filter(([key, info]) => key.startsWith("tags.") && info.source === "rule")
+    .map(([key]) => Number(key.slice(5)));
+  if (added.length === 0) return null;
+  const names = added.map((id) => tags.find((tag) => tag.id === id)?.name ?? `#${String(id)}`);
+  return (
+    <p className="text-xs text-slate-600">
+      {t("metadata.origin.tagsByRule", { names: names.join(", ") })}
+    </p>
+  );
+}
+
+function fieldLabel(t: TFunction, field: string): string {
+  if (field === "correspondent") return t("metadata.correspondent");
+  if (field === "document_type") return t("metadata.documentType");
+  return field;
 }

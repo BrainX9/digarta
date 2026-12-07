@@ -20,6 +20,7 @@ from digarta.audit.service import Outcome, record_event
 from digarta.documents.models import DocumentApproval, DocumentChatMessage, DocumentRevision
 from digarta.ingestion.models import Document, DocumentState, EmailAttachment
 from digarta.processing.models import DocumentText
+from digarta.rules.models import RevisionCorrection
 from digarta.storage.files import delete_document_files
 from digarta.storage.layout import StorageLayout
 
@@ -77,7 +78,13 @@ async def _purge(
     document.approved_at = None
     document.revision_count = 0
     await db.flush()
-    for model in (DocumentApproval, DocumentRevision, DocumentChatMessage, DocumentText):
+    for model in (
+        DocumentApproval,
+        DocumentRevision,
+        DocumentChatMessage,
+        DocumentText,
+        RevisionCorrection,  # the learning basis follows the document (0.7.0, ADR-0018)
+    ):
         await db.execute(delete(model).where(model.document_id == document_id))
     await db.execute(delete(EmailAttachment).where(EmailAttachment.document_id == document_id))
     document.original_filename = None

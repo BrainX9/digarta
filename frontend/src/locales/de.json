@@ -31,7 +31,8 @@
     "aiProviders": "KI-Anbieter",
     "invoices": "Rechnungen",
     "admin": "Administration",
-    "tasks": "Aufgaben"
+    "tasks": "Aufgaben",
+    "rules": "Regeln"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -368,7 +369,8 @@
     "sources": {
       "manual": "von Hand",
       "ai": "KI-Vorschlag",
-      "chat": "Chat"
+      "chat": "Chat",
+      "rules": "aus Regeln"
     },
     "conflicts": {
       "wrong_state": "Das Dokument kann in seinem aktuellen Zustand nicht geändert werden.",
@@ -407,7 +409,8 @@
       "invalid_amount": "Betrag in der Form EUR12.50.",
       "invalid_document_links": "Bis zu 20 verschiedene Paperless-ngx-Dokumentnummern.",
       "unsupported_field_type": "Dieser Feldtyp wird nicht unterstützt.",
-      "invalid": "Ungültiger Wert."
+      "invalid": "Ungültiger Wert.",
+      "rule_conflict": "Regeln widersprechen sich"
     },
     "yes": "Ja",
     "no": "Nein",
@@ -433,7 +436,12 @@
       "madeExternal": "Von einem externen Modell erstellt: Der Dokumenttext wurde an dessen Anbieter gesendet.",
       "madeLocal": "Von einem lokalen Modell erstellt.",
       "task": "Die KI hat das Dokument als Aufgabe markiert",
-      "taskReason": "Begründung: {{reason}}"
+      "taskReason": "Begründung: {{reason}}",
+      "madeByRules": "Aus deinen gelernten Regeln, ohne KI; nichts hat DIGARTA verlassen.",
+      "ruleConflicts": "Deine Regeln widersprechen sich hier; entscheide selbst:",
+      "ruleConflictCount_one": "{{count}} Regel",
+      "ruleConflictCount_other": "{{count}} gleich genaue Regeln mit unterschiedlichen Werten",
+      "fromRules": "Vorschlag aus Regeln"
     },
     "diff": {
       "since": "Änderungen gegenüber Revision {{revision}}:",
@@ -445,7 +453,18 @@
     "tagsLabel": "Tags",
     "instanceGone": "Die Paperless-ngx-Instanz dieses Dokuments steht dir nicht mehr zur Verfügung. Wähle eine andere; nichts wird automatisch umgehängt.",
     "taskField": "Aufgabe (in Paperless-ngx als zu erledigen markieren)",
-    "taskFieldMissing": "Aufgabe: Für diese Paperless-ngx-Instanz ist kein Aufgabenfeld eingerichtet, oder dein Konto sieht es nicht. Eine Administratorin oder ein Administrator ordnet es in den Rechnungseinstellungen zu."
+    "taskFieldMissing": "Aufgabe: Für diese Paperless-ngx-Instanz ist kein Aufgabenfeld eingerichtet, oder dein Konto sieht es nicht. Eine Administratorin oder ein Administrator ordnet es in den Rechnungseinstellungen zu.",
+    "origin": {
+      "ai": "KI",
+      "rule": "Regel",
+      "automation": "Automatisierung",
+      "chat": "Chat",
+      "paperless": "Paperless",
+      "filename": "Dateiname",
+      "rulesTitle_one": "Aus {{count}} gelernten Regel",
+      "rulesTitle_other": "Aus {{count}} gelernten Regeln",
+      "tagsByRule": "Von Regeln ergänzt: {{names}}"
+    }
   },
   "ai": {
     "title": "KI-Anbieter",
@@ -969,5 +988,126 @@
   "markdown": {
     "image": "[Bild: {{alt}}]",
     "noAlt": "ohne Beschreibung"
+  },
+  "rules": {
+    "title": "Gelernte Regeln",
+    "intro": "Regeln entstehen nur, wenn du nach einer Korrektur „Als Regel merken?“ bestätigst. Sie gelten nur für dich und nur für die jeweilige Paperless-Instanz. DIGARTA wendet passende Regeln beim nächsten Vorschlag selbst an; Regeln mit veralteten Angaben werden nicht angewendet.",
+    "loadError": "Die Regeln konnten nicht geladen werden.",
+    "search": "Suchen",
+    "empty": "Noch keine Regeln. Korrigiere einen Vorschlag und bestätige „Als Regel merken?“.",
+    "status": {
+      "label": "Status",
+      "all": "Alle",
+      "active": "Aktiv",
+      "inactive": "Deaktiviert",
+      "stale": "Veraltet"
+    },
+    "applied_one": "{{count}}-mal angewendet",
+    "applied_other": "{{count}}-mal angewendet",
+    "lastApplied": "zuletzt am {{date}}",
+    "edit": "Bearbeiten",
+    "enable": "Aktivieren",
+    "disable": "Deaktivieren",
+    "delete": "Löschen",
+    "confirmDelete": "Diese Regel endgültig löschen?",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "privacyClass": "Datenschutzklasse",
+    "privacyHint": "Die Regel erreicht eine KI nur, wenn das Modell diese Klasse sehen darf. Standard ist die Klasse des Dokuments, aus dem sie entstand.",
+    "lowerWarning": "Schwächer als das Quelldokument:",
+    "lowerTitle": "Schutz der Regel verringern",
+    "lowerConfirm": "Klasse {{value}} schützt die Regel weniger: Modelle dieser Klasse dürfen sie dann als Beispiel sehen. Fortfahren?",
+    "lowerYes": "Ja, Schutz verringern",
+    "if": "Wenn",
+    "then": "dann",
+    "and": " und ",
+    "conditions": "Bedingungen",
+    "conditionsHint": "Alle Bedingungen müssen zutreffen. Stichwörter sind einfache Textstellen, Groß- und Kleinschreibung zählt nicht.",
+    "consequences": "Folgen",
+    "addCondition": "Bedingung hinzufügen…",
+    "addConsequence": "Folge hinzufügen…",
+    "remove": "Entfernen",
+    "senderPlaceholder": "name@beispiel.de oder @beispiel.de",
+    "keywordPlaceholder": "Stichwort",
+    "condition": {
+      "kind": {
+        "correspondent": "Korrespondent ist",
+        "document_type": "Dokumenttyp ist",
+        "title_contains": "Titel oder Dateiname enthält",
+        "text_contains": "Text enthält",
+        "sender": "E-Mail-Absender ist"
+      },
+      "text": {
+        "correspondent": "Korrespondent ist {{name}}",
+        "document_type": "Dokumenttyp ist {{name}}",
+        "title_contains": "Titel enthält „{{text}}“",
+        "text_contains": "Text enthält „{{text}}“",
+        "sender": "E-Mail-Absender ist {{text}}"
+      }
+    },
+    "consequence": {
+      "kind": {
+        "set_correspondent": "Korrespondent setzen",
+        "set_document_type": "Dokumenttyp setzen",
+        "add_tags": "Tags hinzufügen",
+        "set_custom_field": "Feld setzen",
+        "set_task": "Als Aufgabe markieren"
+      },
+      "text": {
+        "set_correspondent": "Korrespondent {{name}}",
+        "set_document_type": "Dokumenttyp {{name}}",
+        "add_tags": "Tags {{names}}",
+        "set_custom_field": "{{name}} = {{value}}",
+        "task_on": "als Aufgabe markieren",
+        "task_off": "nicht als Aufgabe markieren"
+      }
+    },
+    "problem": {
+      "unknown_correspondent": "Korrespondent #{{id}} gibt es in Paperless-ngx nicht mehr.",
+      "unknown_document_type": "Dokumenttyp #{{id}} gibt es nicht mehr.",
+      "unknown_tag": "Tag #{{id}} gibt es nicht mehr.",
+      "unknown_custom_field": "Feld #{{id}} gibt es nicht mehr.",
+      "unknown_option": "Die Auswahl für Feld #{{id}} gibt es nicht mehr.",
+      "empty_value": "Für Feld #{{id}} fehlt ein Wert.",
+      "invalid_amount": "Der Betrag für Feld #{{id}} ist ungültig.",
+      "no_task_field": "Für diese Instanz ist kein Aufgabenfeld eingerichtet.",
+      "invalid_rule": "Die Regel ist beschädigt; bitte neu anlegen.",
+      "not_connected": "Keine Verbindung mehr zu dieser Instanz.",
+      "metadata_unavailable": "Die Metadaten der Instanz fehlen noch.",
+      "other": "Ungültige Angabe ({{code}})."
+    },
+    "errors": {
+      "rule_exists": "Eine Regel mit genau diesen Bedingungen gibt es schon.",
+      "too_many_rules": "Für diese Instanz gibt es bereits 200 Regeln.",
+      "invalid_rule": "Die Regel enthält ungültige Angaben.",
+      "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+      "confirm_required": "Eine schwächere Klasse als die des Dokuments stellst du nach dem Speichern unter „Regeln“ ein.",
+      "conflict": "Die Regel wurde inzwischen geändert; lade die Seite neu.",
+      "no_matching_rules": "Keine deiner Regeln passt auf dieses Dokument.",
+      "wrong_state": "In diesem Zustand ist das nicht möglich.",
+      "instance_required": "Wähle zuerst die Paperless-Instanz.",
+      "metadata_unavailable": "Die Metadaten aus Paperless-ngx fehlen noch.",
+      "revision_outdated": "Inzwischen gibt es eine neuere Revision; lade die Seite neu.",
+      "not_found": "Nicht gefunden.",
+      "error": "Das hat nicht geklappt."
+    },
+    "candidate": {
+      "title": "Als Regel merken?",
+      "intro": "Deine Korrektur kann künftig automatisch vorgeschlagen werden. Gespeichert wird nur, wenn du bestätigst.",
+      "noCondition": "Wähle im nächsten Schritt mindestens eine Bedingung.",
+      "review": "Prüfen und speichern",
+      "dismiss": "Nein, danke",
+      "save": "Regel speichern",
+      "saved": "Regel gespeichert.",
+      "open": "Zu den Regeln"
+    },
+    "check": {
+      "button": "Regeln prüfen",
+      "matched_one": "{{count}} Regel trifft zu.",
+      "matched_other": "{{count}} Regeln treffen zu.",
+      "conflict": "Widerspruch bei {{field}}",
+      "stale_one": "{{count}} veraltete Regel wird übersprungen.",
+      "stale_other": "{{count}} veraltete Regeln werden übersprungen."
+    }
   }
 }

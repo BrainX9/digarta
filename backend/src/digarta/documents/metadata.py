@@ -164,6 +164,11 @@ def _check_value(data_type: str, value: object, options: set[str]) -> str | None
     return None
 
 
+def check_value(data_type: str, value: object, options: set[str]) -> str | None:
+    """Public form of the per-type check, for rule consequences (0.7.0)."""
+    return _check_value(data_type, value, options)
+
+
 def validate(content: RevisionContent, known: KnownMetadata) -> list[FieldError]:
     """Field errors of ``content`` against the IDs and field types the user may use."""
     errors: list[FieldError] = []

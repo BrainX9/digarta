@@ -627,6 +627,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/rule-candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule Candidate
+         * @description What the user's last correction could become as a rule (``null`` if nothing fits).
+         */
+        get: operations["rule_candidate_api_v1_documents__document_id__rule_candidate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/suggestions": {
         parameters: {
             query?: never;
@@ -641,6 +661,26 @@ export interface paths {
          * @description Ask an AI model for metadata; the result becomes a revision (never an approval).
          */
         post: operations["start_suggestion_api_v1_documents__document_id__suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/suggestions/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest From Rules
+         * @description A suggestion from the user's confirmed rules only: no AI, nothing leaves DIGARTA.
+         */
+        post: operations["suggest_from_rules_api_v1_documents__document_id__suggestions_rules_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -928,6 +968,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Learned
+         * @description The user's rules (optionally of one instance), each with its stale reasons.
+         */
+        get: operations["list_learned_api_v1_rules_learned_get"];
+        put?: never;
+        /**
+         * Create Learned
+         * @description Store a rule the user confirmed (the only way a rule comes into being).
+         */
+        post: operations["create_learned_api_v1_rules_learned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/learned/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Learned
+         * @description Which rules would apply to one of the user's documents; nothing is changed or sent.
+         */
+        post: operations["test_learned_api_v1_rules_learned_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/learned/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Learned
+         * @description Edit, enable/disable or reclassify a rule.
+         */
+        put: operations["change_learned_api_v1_rules_learned__rule_id__put"];
+        post?: never;
+        /** Delete Learned */
+        delete: operations["delete_learned_api_v1_rules_learned__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks": {
         parameters: {
             query?: never;
@@ -1134,6 +1239,16 @@ export interface components {
             /** Updated By */
             updated_by?: string | null;
         };
+        /** AddTags */
+        AddTags: {
+            /** Ids */
+            ids: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "add_tags";
+        };
         /** AdminInstanceInfo */
         AdminInstanceInfo: {
             /** Base Url */
@@ -1305,6 +1420,25 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** ChangeLearnedRule */
+        ChangeLearnedRule: {
+            /** Conditions */
+            conditions?: (components["schemas"]["CorrespondentIs"] | components["schemas"]["DocumentTypeIs"] | components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"])[] | null;
+            /**
+             * Confirm Lower
+             * @description Required to lower the protection (higher class number)
+             * @default false
+             */
+            confirm_lower: boolean;
+            /** Consequences */
+            consequences?: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Privacy Class */
+            privacy_class?: number | null;
+            /** Version */
+            version: number;
+        };
         /** ChatMessageInfo */
         ChatMessageInfo: {
             /** Ai External */
@@ -1395,6 +1529,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CorrespondentIs */
+        CorrespondentIs: {
+            /** Id */
+            id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correspondent";
+        };
         /** CorrespondentProblem */
         CorrespondentProblem: {
             /**
@@ -1445,6 +1589,28 @@ export interface components {
             base_url: string;
             /** Name */
             name: string;
+        };
+        /** CreateLearnedRule */
+        CreateLearnedRule: {
+            /** Conditions */
+            conditions: (components["schemas"]["CorrespondentIs"] | components["schemas"]["DocumentTypeIs"] | components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"])[];
+            /** Consequences */
+            consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
+            /**
+             * Document Id
+             * @description The corrected document; its privacy class becomes the rule's
+             */
+            document_id?: string | null;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /**
+             * Privacy Class
+             * @description Only stricter (lower) than the document's class
+             */
+            privacy_class?: number | null;
         };
         /** CreateModelRequest */
         CreateModelRequest: {
@@ -1678,6 +1844,16 @@ export interface components {
          * @enum {string}
          */
         DocumentState: "RECEIVED" | "OCR_PENDING" | "OCR_PROCESSING" | "READY_FOR_ANALYSIS" | "AI_PROCESSING" | "REVIEW_REQUIRED" | "APPROVED" | "EXPORTING" | "EXPORT_VERIFYING" | "COMPLETED" | "FAILED" | "RECONCILING" | "DISCARDED";
+        /** DocumentTypeIs */
+        DocumentTypeIs: {
+            /** Id */
+            id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "document_type";
+        };
         /**
          * DueFilter
          * @enum {string}
@@ -1756,6 +1932,11 @@ export interface components {
              * @description Only for field 'task': why the AI marked it as a task
              */
             reason?: string | null;
+            /**
+             * Rules
+             * @description Only for code 'rule_conflict': the learned rules that disagree (0.7.0)
+             */
+            rules?: string[] | null;
         };
         /** FieldOption */
         FieldOption: {
@@ -2019,6 +2200,50 @@ export interface components {
             is_default: boolean;
         };
         JsonValue: unknown;
+        /** LearnedRuleInfo */
+        LearnedRuleInfo: {
+            /** Applied Count */
+            applied_count: number;
+            /** Conditions */
+            conditions: (components["schemas"]["CorrespondentIs"] | components["schemas"]["DocumentTypeIs"] | components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"])[];
+            /** Consequences */
+            consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Last Applied At */
+            last_applied_at: string | null;
+            /** Privacy Class */
+            privacy_class: number;
+            /**
+             * Problems
+             * @description Why the rule is stale (e.g. unknown_tag:7); a stale rule is not applied
+             */
+            problems: string[];
+            /** Source Document Id */
+            source_document_id: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -2233,6 +2458,20 @@ export interface components {
          * @enum {integer}
          */
         PrivacyClass: 1 | 2 | 3;
+        /** ProvenanceInfo */
+        ProvenanceInfo: {
+            /**
+             * Rules
+             * @description Rule IDs behind a rule value
+             * @default []
+             */
+            rules: string[];
+            /**
+             * Source
+             * @description ai, rule, automation, manual, chat, paperless or filename (0.7.0)
+             */
+            source: string;
+        };
         /** ProviderInfo */
         ProviderInfo: {
             /** Base Url */
@@ -2339,6 +2578,14 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Provenance
+             * @description Origin per value: title, created, correspondent, document_type, archive_serial_number, tags.<id>, custom_fields.<id> (empty before 0.7.0)
+             * @default {}
+             */
+            provenance: {
+                [key: string]: components["schemas"]["ProvenanceInfo"];
+            };
+            /**
              * Report
              * @description Suggestion parts that were dropped, or the text was shortened
              * @default []
@@ -2350,12 +2597,101 @@ export interface components {
          * RevisionSource
          * @enum {string}
          */
-        RevisionSource: "manual" | "ai" | "chat";
+        RevisionSource: "manual" | "ai" | "chat" | "rules";
         /**
          * Role
          * @enum {string}
          */
         Role: "user" | "admin";
+        /**
+         * RuleCandidateInfo
+         * @description A proposal for "Remember as rule?"; nothing is stored until the user confirms it.
+         */
+        RuleCandidateInfo: {
+            /** Conditions */
+            conditions: (components["schemas"]["CorrespondentIs"] | components["schemas"]["DocumentTypeIs"] | components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"])[];
+            /** Consequences */
+            consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Privacy Class */
+            privacy_class: number;
+        };
+        /** RuleProblem */
+        RuleProblem: {
+            /** Detail */
+            detail: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /** Rule Id */
+            rule_id?: string | null;
+        };
+        /** RuleTestInfo */
+        RuleTestInfo: {
+            /**
+             * Conflicts
+             * @description Fields the rules disagree on
+             */
+            conflicts: {
+                [key: string]: string[];
+            };
+            /**
+             * Matched
+             * @description Rules whose conditions hold
+             */
+            matched: string[];
+            /**
+             * Stale
+             * @description Rules skipped because they are stale
+             */
+            stale: {
+                [key: string]: string[];
+            };
+            /**
+             * Tags
+             * @description Tags that would be added
+             */
+            tags: number[];
+            /**
+             * Values
+             * @description What would be set, per field
+             */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /** RuleTestRequest */
+        RuleTestRequest: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+        };
+        /** RulesSuggestionRequest */
+        RulesSuggestionRequest: {
+            /**
+             * Instance Id
+             * @description Paperless-ngx instance; optional with a single connection
+             */
+            instance_id?: string | null;
+        };
         /** SaveConnectionRequest */
         SaveConnectionRequest: {
             /**
@@ -2457,6 +2793,54 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * SenderIs
+         * @description E-mail sender (the ``From`` address of an e-mail or of the e-mail an attachment came
+         *     with): a full address or ``@domain``.
+         */
+        SenderIs: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "sender";
+            /** Value */
+            value: string;
+        };
+        /** SetCorrespondent */
+        SetCorrespondent: {
+            /** Id */
+            id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_correspondent";
+        };
+        /**
+         * SetCustomField
+         * @description The value is checked against the field's data type when the rule is used.
+         */
+        SetCustomField: {
+            /** Field */
+            field: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_custom_field";
+            value: components["schemas"]["JsonValue"];
+        };
+        /** SetDocumentType */
+        SetDocumentType: {
+            /** Id */
+            id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_document_type";
+        };
         /** SetPrivacyClass */
         SetPrivacyClass: {
             /**
@@ -2466,6 +2850,19 @@ export interface components {
              */
             confirm_downgrade: boolean;
             privacy_class: components["schemas"]["PrivacyClass"];
+        };
+        /**
+         * SetTask
+         * @description Mark (true) or unmark (false) the document as a task via the instance's task field.
+         */
+        SetTask: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_task";
+            /** Value */
+            value: boolean;
         };
         /**
          * SortOrder
@@ -2664,11 +3061,34 @@ export interface components {
             /** Show Invoices */
             show_invoices: boolean;
         };
+        /** TextContains */
+        TextContains: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text_contains";
+            /** Text */
+            text: string;
+        };
         /**
          * TextSource
          * @enum {string}
          */
         TextSource: "native" | "ocr";
+        /**
+         * TitleContains
+         * @description The title or, before a title exists, the file name contains the keyword.
+         */
+        TitleContains: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "title_contains";
+            /** Text */
+            text: string;
+        };
         /** UpdateAISettings */
         UpdateAISettings: {
             default_document_class?: components["schemas"]["PrivacyClass"] | null;
@@ -4719,6 +5139,44 @@ export interface operations {
             };
         };
     };
+    rule_candidate_api_v1_documents__document_id__rule_candidate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleCandidateInfo"] | null;
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_suggestion_api_v1_documents__document_id__suggestions_post: {
         parameters: {
             query?: never;
@@ -4774,6 +5232,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    suggest_from_rules_api_v1_documents__document_id__suggestions_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRevisionInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description wrong_state, no_matching_rules, instance_required, not_connected, metadata_unavailable, revision_outdated */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5437,6 +5946,222 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_learned_api_v1_rules_learned_get: {
+        parameters: {
+            query?: {
+                instance?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedRuleInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_learned_api_v1_rules_learned_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLearnedRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedRuleInfo"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+        };
+    };
+    test_learned_api_v1_rules_learned_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTestInfo"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+        };
+    };
+    change_learned_api_v1_rules_learned__rule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeLearnedRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedRuleInfo"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+        };
+    };
+    delete_learned_api_v1_rules_learned__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
