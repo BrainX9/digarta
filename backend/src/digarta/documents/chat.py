@@ -54,6 +54,7 @@ from digarta.documents.suggestions import (
 )
 from digarta.ingestion.models import Document, DocumentState
 from digarta.ingestion.throttle import register_attempt
+from digarta.invoices import tasklist
 from digarta.outbound.client import OutboundClient
 
 log = structlog.get_logger(__name__)
@@ -263,6 +264,7 @@ class ChatRunner:
                     .order_by(DocumentChatMessage.created_at, DocumentChatMessage.id)
                 )
             ]
+            task_field = await tasklist.task_field(db, turn.instance_id)
             prompt = build_chat_prompt(
                 await load_pages(db, document.id),
                 await load_entries(db, turn.owner_id, turn.instance_id),
@@ -271,6 +273,7 @@ class ChatRunner:
                 turn.message.content,
                 context_tokens=model.context_tokens,
                 max_output_tokens=model.max_output_tokens,
+                task_field=task_field,
             )
             request = StructuredRequest(
                 model=model.name,
@@ -328,11 +331,16 @@ class ChatRunner:
                 yield ChatEvent("delta", text=reply)
             metadata = result.data.get("metadata")
             known = await known_metadata(db, turn.owner_id, turn.instance_id)
-            suggestion = merge(metadata if isinstance(metadata, dict) else {}, base, known)
-            changes = proposal(base, suggestion.content)
-            report = suggestion.report + (
-                [{"field": "text", "code": "truncated"}] if prompt.truncated else []
+            suggestion = merge(
+                metadata if isinstance(metadata, dict) else {}, base, known, task_field
             )
+            changes = proposal(base, suggestion.content)
+            fields = changes.get("custom_fields")
+            report = [  # the task reason only where the answer sets the task field
+                r
+                for r in suggestion.report
+                if r["field"] != "task" or (isinstance(fields, dict) and str(task_field) in fields)
+            ] + ([{"field": "text", "code": "truncated"}] if prompt.truncated else [])
             answer = DocumentChatMessage(
                 id=uuid.uuid7(),
                 document_id=document.id,

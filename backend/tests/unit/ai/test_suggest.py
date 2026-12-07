@@ -282,3 +282,49 @@ def test_proposal_lists_only_changes() -> None:
     )
     assert proposal(base, changed) == {"title": "neu", "tags": [3, 4], "custom_fields": {"8": "x"}}
     assert proposal(base, base) == {}
+
+
+def test_task_field_asks_for_a_reason() -> None:
+    """With a task field the model explains why it set it (0.6.0, ADR-0015)."""
+    assert "task_reason" not in schema_for(ENTRIES)["properties"]  # type: ignore[operator]
+    assert "task_reason" not in schema_for(ENTRIES, 99)["properties"]  # type: ignore[operator]
+    schema = schema_for(ENTRIES, 11)
+    assert "task_reason" in schema["required"]  # type: ignore[operator]
+    prompt = build_prompt(["Bitte zahlen"], ENTRIES, context_tokens=4000, max_output_tokens=500)
+    assert "task flag" not in prompt.user
+    prompt = build_prompt(
+        ["Bitte zahlen"], ENTRIES, context_tokens=4000, max_output_tokens=500, task_field=11
+    )
+    assert "11: Ja (boolean) - the task flag" in prompt.user
+    assert "task_reason" in json.dumps(prompt.schema)
+    chat = build_chat_prompt(
+        ["x"],
+        ENTRIES,
+        _base(),
+        [],
+        "Aufgabe?",
+        context_tokens=4000,
+        max_output_tokens=500,
+        task_field=11,
+    )
+    assert "task flag" in chat.context
+    assert "task_reason" in json.dumps(chat.schema)
+
+
+def test_merge_reports_the_task_reason() -> None:
+    answer: dict[str, object] = {
+        "custom_fields": {"11": True},
+        "task_reason": "Zahlung bis 31.12.\x00",
+    }
+    marked = merge(answer, _base(), KNOWN, 11)
+    assert marked.content.custom_fields[0].value is True
+    assert marked.report == [{"field": "task", "code": "task", "reason": "Zahlung bis 31.12."}]
+    # No reason given: still reported, so the user sees that the AI set it.
+    assert merge({"custom_fields": {"11": True}}, _base(), KNOWN, 11).report == [
+        {"field": "task", "code": "task"}
+    ]
+    # Not set, or no task field: no entry; a reason alone changes nothing.
+    assert (
+        merge({"custom_fields": {"11": None}, "task_reason": "x"}, _base(), KNOWN, 11).report == []
+    )
+    assert merge(answer, _base(), KNOWN).report == []

@@ -37,6 +37,9 @@ export function AppLayout() {
                 <NavLink to="/" end className={navLinkClass}>
                   {t("nav.documents")}
                 </NavLink>
+                <NavLink to="/tasks" className={navLinkClass}>
+                  {t("nav.tasks")}
+                </NavLink>
                 <NavLink to="/invoices" className={navLinkClass}>
                   {t("nav.invoices")}
                 </NavLink>

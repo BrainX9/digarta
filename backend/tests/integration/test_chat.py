@@ -26,8 +26,10 @@ from digarta.core.config import Settings
 from digarta.documents import chat
 from digarta.documents.models import DocumentChatLock, DocumentChatMessage
 from digarta.ingestion.models import Document
+from digarta.invoices.models import InvoiceSettings
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import Allowlist
+from digarta.paperless.models import PaperlessMetadata
 from digarta.users.models import Role
 from tests.injection import COMPROMISED, DROPPED
 from tests.integration.test_api_keys_api import _create, _signed_in
@@ -575,3 +577,38 @@ async def test_apply_unchanged_or_no_longer_valid(
     invalid = _apply(web, document_id, third["id"])
     assert (invalid.status_code, invalid.json()["detail"]) == (409, "invalid_metadata")
     assert invalid.json()["errors"][0]["field"].startswith("tags")
+
+
+async def test_chat_reason_only_where_the_answer_sets_the_task(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine, fake: FakeProvider
+) -> None:
+    """The task reason shows only with a proposal that sets the task field (0.6.0)."""
+    document_id, instance_id = await _ready(web, session_factory, engine)
+    async with session_factory() as db:
+        connection_id = await db.scalar(select(PaperlessMetadata.connection_id))
+        db.add(
+            PaperlessMetadata(
+                connection_id=connection_id,
+                kind="custom_field",
+                paperless_id=20,
+                name="Task",
+                details={"data_type": "boolean"},
+            )
+        )
+        db.add(InvoiceSettings(instance_id=instance_id, task_field_id=20))
+        await db.commit()
+    model_id = await _model(session_factory)
+    task = {"custom_fields": {"20": True}, "task_reason": "Frist 15.12."}
+    fake.answers = [
+        {"reply": "Ist eine Aufgabe", "metadata": task},
+        {"reply": "Titel geändert", "metadata": {"title": "Neu", **task}},
+    ]
+    first = _events(_send(web, document_id, model_id, "Aufgabe?"))[-1][1]
+    assert "task flag" in fake.requests[0].history[0].content
+    assert first["proposal"] == {"custom_fields": {"20": True}}
+    assert first["report"] == [{"field": "task", "code": "task", "reason": "Frist 15.12."}]
+    assert _apply(web, document_id, first["id"]).status_code == 201
+    # Already a task: the second proposal only changes the title, so no reason is shown.
+    second = _events(_send(web, document_id, model_id, "Titel Neu"))[-1][1]
+    assert second["proposal"] == {"title": "Neu"}
+    assert second["report"] == []

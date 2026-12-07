@@ -30,7 +30,8 @@
     "paperless": "Paperless",
     "aiProviders": "KI-Anbieter",
     "invoices": "Rechnungen",
-    "admin": "Administration"
+    "admin": "Administration",
+    "tasks": "Aufgaben"
   },
   "status": {
     "loading": "Wird geladen…"
@@ -429,7 +430,9 @@
       "truncated": "Das Dokument war für das Modell zu lang; nur sein Anfang wurde verwendet.",
       "dropped": "Diese Vorschläge wurden verworfen, weil sie nicht gültig sind:",
       "madeExternal": "Von einem externen Modell erstellt: Der Dokumenttext wurde an dessen Anbieter gesendet.",
-      "madeLocal": "Von einem lokalen Modell erstellt."
+      "madeLocal": "Von einem lokalen Modell erstellt.",
+      "task": "Die KI hat das Dokument als Aufgabe markiert",
+      "taskReason": "Begründung: {{reason}}"
     },
     "diff": {
       "since": "Änderungen gegenüber Revision {{revision}}:",
@@ -439,7 +442,8 @@
       "unchangedSuggestion": "Unverändert vom KI-Vorschlag übernommen. Bitte prüfe die Werte."
     },
     "tagsLabel": "Tags",
-    "instanceGone": "Die Paperless-ngx-Instanz dieses Dokuments steht dir nicht mehr zur Verfügung. Wähle eine andere; nichts wird automatisch umgehängt."
+    "instanceGone": "Die Paperless-ngx-Instanz dieses Dokuments steht dir nicht mehr zur Verfügung. Wähle eine andere; nichts wird automatisch umgehängt.",
+    "taskField": "Aufgabe (in Paperless-ngx als zu erledigen markieren)"
   },
   "ai": {
     "title": "KI-Anbieter",
@@ -800,6 +804,38 @@
       "error": "Die Datenschutzklasse konnte nicht geändert werden.",
       "confirmation_required": "Bitte die Herabstufung bestätigen.",
       "session_required": "Zum Herabstufen ist eine Anmeldung im Browser nötig."
+    }
+  },
+  "tasks": {
+    "title": "Aufgaben",
+    "intro": "Dokumente, die in Paperless-ngx als Aufgabe markiert sind, und auf Wunsch offene Rechnungen. „Erledigt“ setzt nur das Task-Feld auf nein.",
+    "loadError": "Die Aufgaben konnten nicht geladen werden.",
+    "notConfigured": "Für deine Paperless-ngx-Instanzen ist noch kein Task-Feld und keine Rechnungsart eingerichtet. Das erledigt eine Administratorin oder ein Administrator in den Rechnungseinstellungen.",
+    "empty": "Keine offenen Aufgaben.",
+    "showInvoices": "Offene Rechnungen anzeigen",
+    "columns": {
+      "kind": "Art",
+      "actions": "Aktionen"
+    },
+    "kind": {
+      "task": "Aufgabe",
+      "invoice": "Offene Rechnung",
+      "both": "Aufgabe · offene Rechnung"
+    },
+    "opensPaperless": "öffnet Paperless-ngx in einem neuen Tab",
+    "editInvoice": "Rechnung bearbeiten",
+    "editInvoiceFor": "Rechnung „{{title}}“ bearbeiten",
+    "done": "Erledigt",
+    "doneFor": "„{{title}}“ als erledigt markieren",
+    "saving": "Speichert …",
+    "errors": {
+      "not_found": "„{{title}}“ ist nicht mehr in deiner Liste; gleiche mit Paperless ab.",
+      "not_configured": "Für diese Instanz ist kein Task-Feld mehr eingerichtet.",
+      "conflict": "„{{title}}“ wurde inzwischen in Paperless-ngx geändert. Lade die Liste neu.",
+      "permission_denied": "Dein Paperless-ngx-Konto darf „{{title}}“ nicht ändern. Die Aufgabe ist weiterhin offen.",
+      "token_rejected": "Paperless-ngx hat dein Token abgelehnt. Die Aufgabe ist weiterhin offen.",
+      "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+      "error": "Das hat nicht geklappt. Die Aufgabe ist weiterhin offen."
     }
   }
 }

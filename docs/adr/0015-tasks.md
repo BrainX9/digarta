@@ -27,12 +27,15 @@ Decided by the Product Owner on 2026-12-06.
 
    "Open" means what it means for invoices: the paid field is not true (an unknown status counts as open). "Show open invoices" is on by default and stored per user. The payment status is changed only in the invoice editor; the task list links there.
 6. **Completing a task:** `POST /api/v1/tasks/{instance}/{paperless_id}/complete` reads the document live, sets only the task field to `false` and sends every other field back unchanged (PATCH replaces the list), with the user's own token. The payment status is never touched. No confirmation dialog (decided by the PO): the step is reversible. The cache changes only after Paperless-ngx confirmed; an error never reports success. An already completed task returns `changed: false` without writing. Every completion is audited (`task.complete`, no content).
+7. **Task page:** "Tasks" in the main navigation lists the rows of the table above with the kind (task, open invoice, both), the due date for invoices, filters for correspondent, document type and instance, and the "show open invoices" switch. The title opens the document in Paperless-ngx; rows with an open invoice link to the invoice editor; rows with a task have a "Done" button.
+8. **Metadata editor:** when the instance has a task field that the user's token can see, the editor shows it as one "Task" checkbox instead of a custom field (`task_field` in `GET /api/v1/paperless/instances/{id}/metadata`). Unticking sets the field to false.
+9. **AI detection:** with a task field, the prompt describes it as "the task flag" (true only if the document still needs an action from its owner: pay, reply, sign, cancel, keep a deadline) and the schema adds a required, nullable `task_reason` (at most 300 characters). The value is validated like any other custom field. When the answer sets the field to true, the revision report gets an entry `{"field": "task", "code": "task", "reason": …}` (control characters removed), shown with the suggestion. In the chat the entry appears only when the proposal sets the field. The reason is untrusted model output: it is only displayed as text and never controls anything.
 
 ## Security
 
 - Only the user's own cached documents can be completed (404 otherwise); session plus CSRF or an API key, like invoice edits.
 - Paperless-ngx checks the user's own permissions; a refusal (for example `permission_denied`) is shown and nothing changes in DIGARTA.
-- The AI never writes the marker to Paperless-ngx; it can only propose it in a revision that the user reviews and approves for export (sprint 2).
+- The AI never writes the marker to Paperless-ngx; it can only propose it in a revision that the user reviews and approves for export.
 
 ## Consequences
 

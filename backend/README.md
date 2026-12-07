@@ -152,6 +152,8 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 - `GET /api/v1/tasks` (`show_invoices`, `correspondent`, `document_type`, `instance`, `sort`, `page`, `page_size`): documents with the task field true and, if wanted, open invoices, each once, with `kind` `task`, `invoice` or `both`. Synced by `POST /api/v1/invoices/sync`.
 - `PUT /api/v1/tasks/view` stores `show_invoices` for the user.
 - `POST /api/v1/tasks/{instance}/{paperless_id}/complete` sets only the task field to false (409 `not_configured` or a Paperless-ngx code; nothing changes then).
+- `GET /api/v1/paperless/instances/{id}/metadata` names the instance's `task_field` when the user's token sees it; the editor shows it as a checkbox.
+- AI suggestions and the chat describe the task field and ask for a `task_reason`; when the answer sets it to true, the report gets `{"field": "task", "code": "task", "reason": …}`.
 
 ## Retention
 

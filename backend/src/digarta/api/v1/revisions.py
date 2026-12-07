@@ -29,6 +29,11 @@ router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 class FieldErrorInfo(BaseModel):
     field: str = Field(description="e.g. title, tags[2], custom_fields[0].value")
     code: str
+    reason: str | None = Field(
+        default=None,
+        description="Only for field 'task': why the AI marked it as a task",
+        exclude_if=lambda value: value is None,
+    )
 
 
 class MetadataProblem(BaseModel):

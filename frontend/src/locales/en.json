@@ -30,7 +30,8 @@
     "paperless": "Paperless",
     "aiProviders": "AI providers",
     "invoices": "Invoices",
-    "admin": "Administration"
+    "admin": "Administration",
+    "tasks": "Tasks"
   },
   "status": {
     "loading": "Loading…"
@@ -429,7 +430,9 @@
       "truncated": "The document was too long for the model; only its beginning was used.",
       "dropped": "These suggestions were dropped because they are not valid:",
       "madeExternal": "Made by an external model: the document text was sent to its provider.",
-      "madeLocal": "Made by a local model."
+      "madeLocal": "Made by a local model.",
+      "task": "The AI marked the document as a task",
+      "taskReason": "Reason: {{reason}}"
     },
     "diff": {
       "since": "Changes since revision {{revision}}:",
@@ -439,7 +442,8 @@
       "unchangedSuggestion": "Taken over from the AI suggestion without changes. Please check the values."
     },
     "tagsLabel": "Tags",
-    "instanceGone": "The Paperless-ngx instance of this document is no longer available to you. Choose another one; nothing is reassigned automatically."
+    "instanceGone": "The Paperless-ngx instance of this document is no longer available to you. Choose another one; nothing is reassigned automatically.",
+    "taskField": "Task (mark as to do in Paperless-ngx)"
   },
   "ai": {
     "title": "AI providers",
@@ -800,6 +804,38 @@
       "error": "The privacy class could not be changed.",
       "confirmation_required": "Please confirm lowering the protection.",
       "session_required": "Lowering the protection needs a signed-in session."
+    }
+  },
+  "tasks": {
+    "title": "Tasks",
+    "intro": "Documents marked as a task in Paperless-ngx and, if you want, open invoices. \"Done\" only sets the task field to no.",
+    "loadError": "The tasks could not be loaded.",
+    "notConfigured": "No task field and no invoice type are set up for your Paperless-ngx instances yet. An administrator does this in the invoice settings.",
+    "empty": "No open tasks.",
+    "showInvoices": "Show open invoices",
+    "columns": {
+      "kind": "Kind",
+      "actions": "Actions"
+    },
+    "kind": {
+      "task": "Task",
+      "invoice": "Open invoice",
+      "both": "Task · open invoice"
+    },
+    "opensPaperless": "opens Paperless-ngx in a new tab",
+    "editInvoice": "Edit invoice",
+    "editInvoiceFor": "Edit invoice \"{{title}}\"",
+    "done": "Done",
+    "doneFor": "Mark \"{{title}}\" as done",
+    "saving": "Saving …",
+    "errors": {
+      "not_found": "\"{{title}}\" is no longer in your list; sync with Paperless.",
+      "not_configured": "This instance no longer has a task field.",
+      "conflict": "\"{{title}}\" was changed in Paperless-ngx meanwhile. Reload the list.",
+      "permission_denied": "Your Paperless-ngx account may not change \"{{title}}\". The task is still open.",
+      "token_rejected": "Paperless-ngx rejected your token. The task is still open.",
+      "not_connected": "You have no connection to this instance.",
+      "error": "That did not work. The task is still open."
     }
   }
 }

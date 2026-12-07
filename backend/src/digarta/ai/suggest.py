@@ -52,6 +52,12 @@ CHAT_SYSTEM: Final = (
     "change anything else; if the owner asks for that, say so in the reply."
 )
 MAX_REPLY_LENGTH: Final = 2000
+MAX_TASK_REASON_LENGTH: Final = 300
+TASK_HINT: Final = (
+    "the task flag: true only if the document still needs an action from its owner (pay, "
+    "reply, sign, cancel, keep a deadline); otherwise null. If true, give a short reason in "
+    '"task_reason" in the language of the document.'
+)
 FENCE_OPEN: Final = "<document>"
 FENCE_CLOSE: Final = "</document>"
 # Room for the answer's structure besides the model's output limit is already in the budget;
@@ -114,8 +120,13 @@ def _custom_value_schema(details: dict[str, object]) -> dict[str, object]:
             )
 
 
-def schema_for(entries: Iterable[MetadataEntry]) -> dict[str, object]:
-    """The answer schema; every ID the model may use is listed in an ``enum``."""
+def schema_for(
+    entries: Iterable[MetadataEntry], task_field: int | None = None
+) -> dict[str, object]:
+    """The answer schema; every ID the model may use is listed in an ``enum``.
+
+    With a task field (0.6.0, ADR-0015) the model also explains in ``task_reason`` why it set it.
+    """
     by_kind: dict[MetadataKind, list[MetadataEntry]] = {kind: [] for kind in MetadataKind}
     for entry in entries:
         by_kind[entry.kind].append(entry)
@@ -124,10 +135,15 @@ def schema_for(entries: Iterable[MetadataEntry]) -> dict[str, object]:
         for entry in by_kind[MetadataKind.CUSTOM_FIELD]
     }
     tag_ids = [e.paperless_id for e in by_kind[MetadataKind.TAG]]
+    required = ["title", "created", "correspondent", "document_type", "tags", "custom_fields"]
+    extra: dict[str, object] = {}
+    if task_field is not None and str(task_field) in custom:
+        required.append("task_reason")
+        extra["task_reason"] = _nullable({"type": "string", "maxLength": MAX_TASK_REASON_LENGTH})
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["title", "created", "correspondent", "document_type", "tags", "custom_fields"],
+        "required": required,
         "properties": {
             "title": {"type": "string", "maxLength": MAX_TITLE_LENGTH},
             "created": _nullable({"type": "string"}),
@@ -148,15 +164,18 @@ def schema_for(entries: Iterable[MetadataEntry]) -> dict[str, object]:
                 "required": list(custom),
                 "properties": custom,
             },
+            **extra,
         },
     }
 
 
-def _describe(entry: MetadataEntry) -> str:
+def _describe(entry: MetadataEntry, task_field: int | None = None) -> str:
     name = clean(entry.name, 128)
     if entry.kind is not MetadataKind.CUSTOM_FIELD:
         return f"{entry.paperless_id}: {name}"
     data_type = str(entry.details.get("data_type"))
+    if entry.paperless_id == task_field and data_type == "boolean":
+        return f"{entry.paperless_id}: {name} (boolean) - {TASK_HINT}"
     if data_type == "select":
         options = entry.details.get("select_options")
         listed = (
@@ -189,7 +208,7 @@ def _fenced(text: str) -> str:
     return _FENCE_LIKE.sub(lambda m: f"<{m.group(1)}_{m.group(2)}", visible)
 
 
-def _metadata_sections(entries: Sequence[MetadataEntry]) -> str:
+def _metadata_sections(entries: Sequence[MetadataEntry], task_field: int | None = None) -> str:
     sections = []
     for title, kind in (
         ("Correspondents", MetadataKind.CORRESPONDENT),
@@ -197,7 +216,7 @@ def _metadata_sections(entries: Sequence[MetadataEntry]) -> str:
         ("Tags", MetadataKind.TAG),
         ("Custom fields", MetadataKind.CUSTOM_FIELD),
     ):
-        lines = [_describe(e) for e in entries if e.kind is kind]
+        lines = [_describe(e, task_field) for e in entries if e.kind is kind]
         sections.append(f"{title}:\n" + ("\n".join(lines) if lines else "(none)"))
     return "\n\n".join(sections)
 
@@ -212,10 +231,11 @@ def build_prompt(
     *,
     context_tokens: int,
     max_output_tokens: int,
+    task_field: int | None = None,
 ) -> Prompt:
     """System text, user text and schema that fit the model's context (the text is shortened)."""
-    schema = schema_for(entries)
-    head = _metadata_sections(entries) + f"\n\n{FENCE_OPEN}\n"
+    schema = schema_for(entries, task_field)
+    head = _metadata_sections(entries, task_field) + f"\n\n{FENCE_OPEN}\n"
     tail = f"\n{FENCE_CLOSE}"
     text = _document_text(pages)
     overhead = estimate_tokens(SYSTEM, head, tail, json.dumps(schema)) + _SAFETY_TOKENS
@@ -236,14 +256,16 @@ class ChatPrompt:
     truncated: bool
 
 
-def chat_schema(entries: Iterable[MetadataEntry]) -> dict[str, object]:
+def chat_schema(
+    entries: Iterable[MetadataEntry], task_field: int | None = None
+) -> dict[str, object]:
     return {
         "type": "object",
         "additionalProperties": False,
         "required": ["reply", "metadata"],
         "properties": {
             "reply": {"type": "string", "maxLength": MAX_REPLY_LENGTH},
-            "metadata": schema_for(entries),
+            "metadata": schema_for(entries, task_field),
         },
     }
 
@@ -257,13 +279,15 @@ def build_chat_prompt(
     *,
     context_tokens: int,
     max_output_tokens: int,
+    task_field: int | None = None,
 ) -> ChatPrompt:
     """The chat turn: earlier turns get at most half of the room, the document the rest."""
-    schema = chat_schema(entries)
+    schema = chat_schema(entries, task_field)
     current_json = json.dumps(
         {k: v for k, v in current.canonical().items() if k != "instance_id"}, ensure_ascii=False
     )
-    head = _metadata_sections(entries) + f"\n\nCurrent metadata:\n{current_json}\n\n{FENCE_OPEN}\n"
+    sections = _metadata_sections(entries, task_field)
+    head = f"{sections}\n\nCurrent metadata:\n{current_json}\n\n{FENCE_OPEN}\n"
     tail = f"\n{FENCE_CLOSE}"
     overhead = (
         estimate_tokens(CHAT_SYSTEM, head, tail, message, json.dumps(schema)) + _SAFETY_TOKENS
@@ -312,8 +336,13 @@ def merge(
     answer: dict[str, object],
     base: RevisionContent,
     known: KnownMetadata,
+    task_field: int | None = None,
 ) -> Suggestion:
-    """Apply the valid parts of ``answer`` to ``base``; report every dropped part."""
+    """Apply the valid parts of ``answer`` to ``base``; report every dropped part.
+
+    If the answer marks the document as a task, the report also carries the model's short
+    reason (field ``task``, code ``task``), so the user sees why before approving.
+    """
     report: list[dict[str, str]] = []
     current: dict[str, object] = base.canonical()
     existing = current["custom_fields"]
@@ -389,6 +418,18 @@ def merge(
         current["custom_fields"] = [{"field": k, "value": v} for k, v in sorted(values.items())]
     elif fields is not None:
         drop("custom_fields", "invalid")
+
+    if (
+        task_field is not None
+        and isinstance(fields, dict)
+        and fields.get(str(task_field)) is True
+        and values.get(task_field) is True
+    ):
+        reason = answer.get("task_reason")
+        entry = {"field": "task", "code": "task"}
+        if isinstance(reason, str) and clean(reason, MAX_TASK_REASON_LENGTH):
+            entry["reason"] = clean(reason, MAX_TASK_REASON_LENGTH)
+        report.append(entry)
 
     return Suggestion(content=RevisionContent.model_validate(current), report=report)
 
