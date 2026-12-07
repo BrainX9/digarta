@@ -54,7 +54,7 @@ export const routes: RouteObject[] = [
         ),
       },
       {
-        path: "/rules",
+        path: "/rules/:tab?",
         element: (
           <RequireAuth>
             <RulesPage />

@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New page **Rules** to search, edit, enable, disable, reclassify, test and delete rules; stale rules (e.g. a deleted tag) are marked and not applied.
 - AI suggestions get matching rules as "Known assignments and examples" (names and IDs only, never keywords), only for models allowed for the rule's and the document's privacy class.
 - The difference between a suggestion and the approved revision is recorded as a learning basis (field names and IDs only). Migration 0028.
+- **Automation rules** (ADR-0019) under Rules → Automations: conditions on the way in (web/API), one of your API keys, file kind, keywords and e-mail sender; actions from a fixed list (privacy class, Paperless-ngx instance, metadata, suggestion from rules or AI, automatic approval and automatic export as separate switches). Rules are ordered; the strictest privacy class always wins. A dry run shows what would happen with a document. Rules that depend only on the way in already set the privacy class at upload.
+- **Administration → Users** with the switch "automation allowed": without it, automations cannot lower the privacy class, ask an AI, approve or transfer. Uploads now remember which of your API keys was used. Migration 0029.
 
 ### Fixed
 

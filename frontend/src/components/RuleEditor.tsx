@@ -26,7 +26,7 @@ function nameOf(list: Named[] | undefined, id: number): string {
   return list?.find((item) => item.id === id)?.name ?? `#${String(id)}`;
 }
 
-function conditionText(t: TFunction, c: Condition, data: PaperlessMetadataView | undefined) {
+export function conditionText(t: TFunction, c: Condition, data: PaperlessMetadataView | undefined) {
   switch (c.kind) {
     case "correspondent":
       return t("rules.condition.text.correspondent", { name: nameOf(data?.correspondents, c.id) });
@@ -41,7 +41,11 @@ function conditionText(t: TFunction, c: Condition, data: PaperlessMetadataView |
   }
 }
 
-function consequenceText(t: TFunction, c: Consequence, data: PaperlessMetadataView | undefined) {
+export function consequenceText(
+  t: TFunction,
+  c: Consequence,
+  data: PaperlessMetadataView | undefined,
+) {
   switch (c.kind) {
     case "set_correspondent":
       return t("rules.consequence.text.set_correspondent", {
@@ -125,7 +129,7 @@ function newCondition(kind: ConditionKind): Condition {
   }
 }
 
-function newConsequence(kind: ConsequenceKind): Consequence {
+export function newConsequence(kind: ConsequenceKind): Consequence {
   switch (kind) {
     case "set_correspondent":
     case "set_document_type":
@@ -145,7 +149,7 @@ function conditionDone(c: Condition): boolean {
   return c.text.trim().length >= 2;
 }
 
-function consequenceDone(c: Consequence): boolean {
+export function consequenceDone(c: Consequence): boolean {
   if (c.kind === "set_correspondent" || c.kind === "set_document_type") return c.id > 0;
   if (c.kind === "add_tags") return c.ids.length > 0;
   if (c.kind === "set_custom_field") return c.field > 0 && c.value !== null && c.value !== "";
@@ -362,7 +366,7 @@ export function problemText(t: TFunction, problem: string): string {
   return t(`rules.problem.${code}`, { id, defaultValue: t("rules.problem.other", { code }) });
 }
 
-function AddSelect({
+export function AddSelect({
   label,
   options,
   onAdd,
@@ -391,7 +395,7 @@ function AddSelect({
   );
 }
 
-function IdSelect({
+export function IdSelect({
   id,
   value,
   options,
@@ -484,7 +488,7 @@ function ConditionInput({
   }
 }
 
-function ConsequenceInput({
+export function ConsequenceInput({
   id,
   consequence,
   data,

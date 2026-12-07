@@ -4,10 +4,11 @@ import { NavLink, Navigate, useParams } from "react-router";
 import { useCurrentUser } from "@/api/queries";
 import { AdminInvoices } from "@/components/AdminInvoices";
 import { AdminTaskSettings } from "@/components/AdminTaskSettings";
+import { AdminUsers } from "@/components/AdminUsers";
 import { AIProvidersPage } from "@/pages/AIProvidersPage";
 import { AdminInstances } from "@/pages/PaperlessPage";
 
-const SECTIONS = ["paperless", "invoices", "ai-providers"] as const;
+const SECTIONS = ["paperless", "invoices", "ai-providers", "users"] as const;
 type Section = (typeof SECTIONS)[number];
 
 function tabClass({ isActive }: { isActive: boolean }) {
@@ -43,6 +44,7 @@ export function AdminPage() {
         </>
       )}
       {section === "ai-providers" && <AIProvidersPage />}
+      {section === "users" && <AdminUsers />}
     </div>
   );
 }
