@@ -13,6 +13,7 @@ import {
 import type { DocumentInfo, PaperlessMetadataView } from "@/api/client";
 import { useAIModels, usePaperlessMetadata } from "@/api/revisions";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
+import { NewCorrespondent } from "@/components/NewCorrespondent";
 import { TaskReason } from "@/components/TaskReason";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -104,6 +105,7 @@ export function ChatPanel({
               document={document}
               metadata={metadata.data}
               canApply={CHATTABLE.has(document.state) || document.state === "APPROVED"}
+              instanceName={instances.find((i) => i.id === entry.instance_id)?.name}
               onError={setMessage}
             />
           ))}
@@ -184,12 +186,14 @@ function ChatEntry({
   document,
   metadata,
   canApply,
+  instanceName,
   onError,
 }: {
   entry: ChatMessageInfo;
   document: DocumentInfo;
   metadata: PaperlessMetadataView | undefined;
   canApply: boolean;
+  instanceName: string | undefined;
   onError: (message: string | null) => void;
 }) {
   const { t } = useTranslation();
@@ -206,8 +210,9 @@ function ChatEntry({
   }
   const changes = entry.proposal ? describe(t, entry.proposal, metadata) : [];
   const dropped = (entry.report ?? []).filter(
-    (item) => item.field !== "text" && item.field !== "task",
+    (item) => item.field !== "text" && item.field !== "task" && item.code !== "new_correspondent",
   );
+  const newCorrespondent = (entry.report ?? []).find((item) => item.code === "new_correspondent");
   const task = (entry.report ?? []).find((item) => item.field === "task");
 
   async function onApply() {
@@ -270,6 +275,15 @@ function ChatEntry({
             )
           )}
         </div>
+      )}
+      {newCorrespondent && canApply && document.revision > 0 && entry.instance_id && (
+        <NewCorrespondent
+          documentId={document.id}
+          baseRevision={document.revision}
+          instanceId={entry.instance_id}
+          instanceName={instanceName}
+          proposal={newCorrespondent}
+        />
       )}
     </li>
   );

@@ -10,17 +10,18 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from digarta.api.v1.documents import DocumentInfo
-from digarta.api.v1.paperless import get_secret_box
+from digarta.api.v1.paperless import get_outbound_client, get_secret_box
 from digarta.auth.dependencies import AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
-from digarta.documents import export, revisions, suggestions
+from digarta.documents import correspondents, export, revisions, suggestions
 from digarta.documents.metadata import FieldError, RevisionContent
 from digarta.documents.models import DocumentRevision, RevisionSource
 from digarta.ingestion.throttle import UploadThrottledError
+from digarta.outbound.client import OutboundClient
 from digarta.storage.layout import StorageLayout
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -32,6 +33,16 @@ class FieldErrorInfo(BaseModel):
     reason: str | None = Field(
         default=None,
         description="Only for field 'task': why the AI marked it as a task",
+        exclude_if=lambda value: value is None,
+    )
+    name: str | None = Field(
+        default=None,
+        description="Only for code 'new_correspondent': the name the AI proposes (ADR-0016)",
+        exclude_if=lambda value: value is None,
+    )
+    candidates: list[int] | None = Field(
+        default=None,
+        description="Only for code 'new_correspondent': similar existing correspondents",
         exclude_if=lambda value: value is None,
     )
 
@@ -282,3 +293,83 @@ async def start_suggestion(
     except suggestions.SuggestionError as exc:
         return problem(exc.reason, [], status.HTTP_409_CONFLICT)
     return DocumentInfo.of(document)
+
+
+class CreateCorrespondentRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)] = (
+        Field(description="The name to create; the user may have edited the AI's proposal")
+    )
+    base_revision: Annotated[int, Field(ge=1, description="The revision the user saw")]
+
+
+class CreatedCorrespondentInfo(SavedRevisionInfo):
+    correspondent: int = Field(description="Paperless-ngx ID of the correspondent")
+    correspondent_name: str
+    correspondent_created: bool = Field(
+        description="False if Paperless-ngx already had a correspondent of this name"
+    )
+
+
+class CorrespondentProblem(BaseModel):
+    detail: str
+    correspondent: int | None = Field(
+        default=None, description="created_not_applied: the correspondent that was created"
+    )
+
+
+@router.post(
+    "/{document_id}/correspondents",
+    response_model=CreatedCorrespondentInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        403: {"description": "session_required: only in a signed-in session"},
+        404: _ERRORS[404],
+        409: {
+            "model": CorrespondentProblem,
+            "description": "wrong_state, revision_outdated, no_revision, not_connected, a "
+            "Paperless-ngx code (nothing created), or created_not_applied (created, but the "
+            "revision was not saved)",
+        },
+    },
+)
+async def create_correspondent(
+    document_id: uuid.UUID,
+    body: CreateCorrespondentRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> CreatedCorrespondentInfo | JSONResponse:
+    """Create the correspondent in Paperless-ngx with the user's own token (or use the one of
+    that name) and set it in a new revision (0.6.0, ADR-0016). The export needs its own
+    approval."""
+    if principal.auth_method != "session":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "session_required")
+    name = correspondents.clean_name(body.name)
+    if not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_name")
+    try:
+        done = await correspondents.create_and_apply(
+            db,
+            principal,
+            document_id,
+            name,
+            base_revision=body.base_revision,
+            box=box,
+            client=client,
+            now=now,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except correspondents.CorrespondentError as exc:
+        problem_body = CorrespondentProblem(detail=exc.reason, correspondent=exc.correspondent_id)
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=problem_body.model_dump())
+    return CreatedCorrespondentInfo(
+        document=DocumentInfo.of(done.saved.document),
+        revision=RevisionInfo.of(done.saved.revision),
+        created=done.saved.created,
+        correspondent=done.paperless_id,
+        correspondent_name=done.name,
+        correspondent_created=done.created,
+    )

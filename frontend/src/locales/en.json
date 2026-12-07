@@ -837,5 +837,30 @@
       "not_connected": "You have no connection to this instance.",
       "error": "That did not work. The task is still open."
     }
+  },
+  "correspondent": {
+    "title": "New correspondent proposed",
+    "explain": "The AI found no matching correspondent. Only when you confirm does DIGARTA create it with your Paperless account in \"{{instance}}\" and set it in a new revision.",
+    "similar": "Similar existing correspondents:",
+    "useExisting": "Use \"{{name}}\"",
+    "name": "Name of the new correspondent",
+    "create": "Create and apply",
+    "working": "Creating …",
+    "reject": "Reject",
+    "exportHint": "The transfer to Paperless-ngx still needs your approval afterwards.",
+    "created": "\"{{name}}\" was created in Paperless-ngx and applied.",
+    "used": "\"{{name}}\" already existed in Paperless-ngx; it was applied.",
+    "errors": {
+      "created_not_applied": "\"{{name}}\" was created in Paperless-ngx but not applied, because the document changed meanwhile. Choose it as the correspondent in the editor.",
+      "permission_denied": "Your Paperless-ngx account may not create correspondents. Nothing was created.",
+      "token_rejected": "Paperless-ngx rejected your token. Nothing was created.",
+      "rejected": "Paperless-ngx rejected the name (perhaps it exists but you may not see it). Nothing was created.",
+      "timeout": "Paperless-ngx did not answer in time and the correspondent was not found. Try again.",
+      "revision_outdated": "The document has a newer revision meanwhile. Reload the page.",
+      "wrong_state": "The document cannot be changed right now.",
+      "not_connected": "You have no connection to this instance.",
+      "not_found": "This document no longer exists.",
+      "error": "That did not work. Nothing was applied."
+    }
   }
 }

@@ -837,5 +837,30 @@
       "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
       "error": "Das hat nicht geklappt. Die Aufgabe ist weiterhin offen."
     }
+  },
+  "correspondent": {
+    "title": "Neuer Korrespondent vorgeschlagen",
+    "explain": "Die KI hat keinen passenden Korrespondenten gefunden. Erst wenn du bestätigst, legt DIGARTA ihn mit deinem Paperless-Konto in „{{instance}}“ an und übernimmt ihn in eine neue Revision.",
+    "similar": "Ähnliche vorhandene Korrespondenten:",
+    "useExisting": "„{{name}}“ verwenden",
+    "name": "Name des neuen Korrespondenten",
+    "create": "Anlegen und übernehmen",
+    "working": "Wird angelegt …",
+    "reject": "Ablehnen",
+    "exportHint": "Die Übertragung an Paperless-ngx braucht danach weiterhin deine Freigabe.",
+    "created": "„{{name}}“ wurde in Paperless-ngx angelegt und übernommen.",
+    "used": "„{{name}}“ gab es in Paperless-ngx schon; er wurde übernommen.",
+    "errors": {
+      "created_not_applied": "„{{name}}“ wurde in Paperless-ngx angelegt, aber nicht übernommen, weil sich das Dokument inzwischen geändert hat. Wähle ihn im Editor als Korrespondenten aus.",
+      "permission_denied": "Dein Paperless-ngx-Konto darf keine Korrespondenten anlegen. Es wurde nichts angelegt.",
+      "token_rejected": "Paperless-ngx hat dein Token abgelehnt. Es wurde nichts angelegt.",
+      "rejected": "Paperless-ngx hat den Namen abgelehnt (vielleicht gibt es ihn schon, ohne dass du ihn sehen darfst). Es wurde nichts angelegt.",
+      "timeout": "Paperless-ngx hat nicht rechtzeitig geantwortet und der Korrespondent wurde nicht gefunden. Versuche es noch einmal.",
+      "revision_outdated": "Das Dokument hat inzwischen eine neuere Revision. Lade die Seite neu.",
+      "wrong_state": "Das Dokument kann gerade nicht geändert werden.",
+      "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+      "not_found": "Dieses Dokument gibt es nicht mehr.",
+      "error": "Das hat nicht geklappt. Es wurde nichts übernommen."
+    }
   }
 }

@@ -198,3 +198,48 @@ export async function setDocumentPrivacyClass(
     return "error";
   }
 }
+
+export type CorrespondentResult =
+  | { kind: "ok"; id: number; name: string; created: boolean; revision: number }
+  | { kind: "error"; code: string; id?: number };
+
+/** Create the correspondent in Paperless-ngx with the user's own token (or use the one of
+ * that name) and set it in a new revision (0.6.0, ADR-0016). */
+export async function createCorrespondent(
+  documentId: string,
+  baseRevision: number,
+  name: string,
+): Promise<CorrespondentResult> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/v1/documents/{document_id}/correspondents",
+      {
+        params: { path: { document_id: documentId } },
+        body: { name, base_revision: baseRevision },
+      },
+    );
+    if (data) {
+      return {
+        kind: "ok",
+        id: data.correspondent,
+        name: data.correspondent_name,
+        created: data.correspondent_created,
+        revision: data.revision.number,
+      };
+    }
+    const body = error as { detail?: unknown; correspondent?: unknown } | undefined;
+    const code =
+      response.status === 404
+        ? "not_found"
+        : typeof body?.detail === "string"
+          ? body.detail
+          : "error";
+    return {
+      kind: "error",
+      code,
+      ...(typeof body?.correspondent === "number" && { id: body.correspondent }),
+    };
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}

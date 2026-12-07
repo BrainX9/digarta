@@ -23,6 +23,7 @@ import {
   type ChangeResult,
 } from "@/api/revisions";
 import { ChatPanel } from "@/components/ChatPanel";
+import { NewCorrespondent } from "@/components/NewCorrespondent";
 import { TaskReason } from "@/components/TaskReason";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
 import { Button } from "@/components/ui/button";
@@ -138,7 +139,14 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
           currentInstance={current?.instance_id}
         />
       )}
-      {current?.source === "ai" && editable && <SuggestionNotice revision={current} />}
+      {current?.source === "ai" && editable && (
+        <SuggestionNotice
+          revision={current}
+          documentId={document.id}
+          instanceName={connected.find((i) => i.id === current.instance_id)?.name}
+          onApplied={setSavedRevision}
+        />
+      )}
       {editable && connected.length > 0 && (
         <MetadataForm
           // A new revision (from here or elsewhere) resets the form to it.
@@ -246,9 +254,22 @@ function SuggestionPanel({
 }
 
 /** What an AI suggestion left out, so the user checks those fields by hand. */
-function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
+function SuggestionNotice({
+  revision,
+  documentId,
+  instanceName,
+  onApplied,
+}: {
+  revision: RevisionInfo;
+  documentId: string;
+  instanceName: string | undefined;
+  onApplied: (revision: number) => void;
+}) {
   const { t } = useTranslation();
-  const dropped = revision.report.filter((item) => item.field !== "text" && item.field !== "task");
+  const dropped = revision.report.filter(
+    (item) => item.field !== "text" && item.field !== "task" && item.code !== "new_correspondent",
+  );
+  const newCorrespondent = revision.report.find((item) => item.code === "new_correspondent");
   const truncated = revision.report.some((item) => item.field === "text");
   const task = revision.report.find((item) => item.field === "task");
   return (
@@ -270,6 +291,16 @@ function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
             ))}
           </ul>
         </>
+      )}
+      {newCorrespondent && (
+        <NewCorrespondent
+          documentId={documentId}
+          baseRevision={revision.number}
+          instanceId={revision.instance_id}
+          instanceName={instanceName}
+          proposal={newCorrespondent}
+          onApplied={onApplied}
+        />
       )}
     </div>
   );

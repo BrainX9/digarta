@@ -328,3 +328,33 @@ def test_merge_reports_the_task_reason() -> None:
         merge({"custom_fields": {"11": None}, "task_reason": "x"}, _base(), KNOWN, 11).report == []
     )
     assert merge(answer, _base(), KNOWN).report == []
+
+
+NAMES = [(1, "Musterbank")]
+
+
+def test_new_correspondent_is_only_proposed() -> None:
+    """The AI proposes a name; DIGARTA never creates anything while merging (ADR-0016)."""
+    assert "new_correspondent" in schema_for(ENTRIES)["required"]  # type: ignore[operator]
+    new: dict[str, object] = {"correspondent": None, "new_correspondent": "Stadtwerke\x00 Nord"}
+    result = merge(new, _base(), KNOWN, correspondents=NAMES)
+    assert result.content.correspondent is None
+    assert result.report == [
+        {
+            "field": "correspondent",
+            "code": "new_correspondent",
+            "name": "Stadtwerke Nord",
+            "candidates": [],
+        }
+    ]
+    similar = merge({"new_correspondent": "Musterbank AG"}, _base(), KNOWN, correspondents=NAMES)
+    assert similar.report[0]["candidates"] == [1]
+    # The same name: the existing correspondent is used at once.
+    same = merge({"new_correspondent": "MUSTERBANK"}, _base(), KNOWN, correspondents=NAMES)
+    assert (same.content.correspondent, same.report) == (1, [])
+    # A valid correspondent wins; an empty name is ignored.
+    both = merge(
+        {"correspondent": 1, "new_correspondent": "Andere"}, _base(), KNOWN, correspondents=NAMES
+    )
+    assert (both.content.correspondent, both.report) == (1, [])
+    assert merge({"new_correspondent": "  "}, _base(), KNOWN).report == []

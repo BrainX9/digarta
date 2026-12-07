@@ -49,6 +49,9 @@ class ChatMessageInfo(BaseModel):
     report: list[FieldErrorInfo] = Field(default_factory=list)
     error_code: str | None = None
     applied_revision: int | None = None
+    instance_id: uuid.UUID | None = Field(
+        default=None, description="The Paperless-ngx instance the answer refers to"
+    )
 
     @classmethod
     def of(cls, message: DocumentChatMessage) -> ChatMessageInfo:
@@ -64,6 +67,7 @@ class ChatMessageInfo(BaseModel):
             report=[FieldErrorInfo(**r) for r in message.report or []],
             error_code=message.error_code,
             applied_revision=message.applied_revision,
+            instance_id=message.instance_id,
         )
 
 

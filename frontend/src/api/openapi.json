@@ -527,6 +527,19 @@
             "title": "Id",
             "type": "string"
           },
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Paperless-ngx instance the answer refers to",
+            "title": "Instance Id"
+          },
           "model_id": {
             "anyOf": [
               {
@@ -690,6 +703,31 @@
         "title": "ConnectionInfo",
         "type": "object"
       },
+      "CorrespondentProblem": {
+        "properties": {
+          "correspondent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "created_not_applied: the correspondent that was created",
+            "title": "Correspondent"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "CorrespondentProblem",
+        "type": "object"
+      },
       "CreateApiKeyRequest": {
         "properties": {
           "expires_in_days": {
@@ -734,6 +772,29 @@
           "name"
         ],
         "title": "CreateApiKeyRequest",
+        "type": "object"
+      },
+      "CreateCorrespondentRequest": {
+        "properties": {
+          "base_revision": {
+            "description": "The revision the user saw",
+            "minimum": 1.0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name to create; the user may have edited the AI's proposal",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "base_revision"
+        ],
+        "title": "CreateCorrespondentRequest",
         "type": "object"
       },
       "CreateInstanceRequest": {
@@ -1007,6 +1068,45 @@
           "key"
         ],
         "title": "CreatedApiKey",
+        "type": "object"
+      },
+      "CreatedCorrespondentInfo": {
+        "properties": {
+          "correspondent": {
+            "description": "Paperless-ngx ID of the correspondent",
+            "title": "Correspondent",
+            "type": "integer"
+          },
+          "correspondent_created": {
+            "description": "False if Paperless-ngx already had a correspondent of this name",
+            "title": "Correspondent Created",
+            "type": "boolean"
+          },
+          "correspondent_name": {
+            "title": "Correspondent Name",
+            "type": "string"
+          },
+          "created": {
+            "description": "False if the content equals the current revision",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentInfo"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/RevisionInfo"
+          }
+        },
+        "required": [
+          "document",
+          "revision",
+          "created",
+          "correspondent",
+          "correspondent_name",
+          "correspondent_created"
+        ],
+        "title": "CreatedCorrespondentInfo",
         "type": "object"
       },
       "CurrentUser": {
@@ -1474,6 +1574,21 @@
       },
       "FieldErrorInfo": {
         "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for code 'new_correspondent': similar existing correspondents",
+            "title": "Candidates"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -1482,6 +1597,18 @@
             "description": "e.g. title, tags[2], custom_fields[0].value",
             "title": "Field",
             "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for code 'new_correspondent': the name the AI proposes (ADR-0016)",
+            "title": "Name"
           },
           "reason": {
             "anyOf": [
@@ -5516,6 +5643,76 @@
           }
         },
         "summary": "Apply Chat Proposal",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/correspondents": {
+      "post": {
+        "description": "Create the correspondent in Paperless-ngx with the user's own token (or use the one of\nthat name) and set it in a new revision (0.6.0, ADR-0016). The export needs its own\napproval.",
+        "operationId": "create_correspondent_api_v1_documents__document_id__correspondents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCorrespondentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedCorrespondentInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "session_required: only in a signed-in session"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrespondentProblem"
+                }
+              }
+            },
+            "description": "wrong_state, revision_outdated, no_revision, not_connected, a Paperless-ngx code (nothing created), or created_not_applied (created, but the revision was not saved)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Correspondent",
         "tags": [
           "documents"
         ]

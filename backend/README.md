@@ -159,6 +159,11 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 The hourly job `purge_expired_documents` deletes the content of documents that have been `COMPLETED` or `DISCARDED` for `DIGARTA_RETENTION_DAYS` (default 30; FR-54). It removes the files, extracted text, chat, revisions, approvals (with their export attempts), e-mail attachment rows and the file name, sets `purged_at` and writes `document.purge` to the audit log. The minimal record stays for duplicate detection. `DocumentInfo.purged` is then true, and the preview answers 410. Revisions and approvals stay append-only otherwise; only this job's transaction may delete them (`SET LOCAL digarta.purge`, migration 0018).
 
+## New correspondents (ADR-0016)
+
+- Suggestions and the chat may answer `new_correspondent` (a name). The same name (case and spacing aside) sets the existing correspondent; otherwise the report gets `{"field": "correspondent", "code": "new_correspondent", "name": …, "candidates": [ids]}`.
+- `POST /api/v1/documents/{id}/correspondents` (`name`, `base_revision`; session and CSRF only, owner only) looks the name up in Paperless-ngx, creates it with the user's token if needed (`matching_algorithm: 0`, advisory lock, re-check after a timeout), caches it and saves a new revision. 409 `created_not_applied` with `correspondent` when only the creation succeeded.
+
 ## Metadata chat
 
 - `GET /api/v1/documents/{id}/chat`: the history (owner only).
