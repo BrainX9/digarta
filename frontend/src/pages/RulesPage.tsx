@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Navigate, NavLink, useParams } from "react-router";
 
 import { usePaperless } from "@/api/paperless";
 import { usePaperlessMetadata } from "@/api/revisions";
@@ -21,14 +22,41 @@ import {
   type RuleDraft,
 } from "@/components/RuleEditor";
 import { Button } from "@/components/ui/button";
+import { AutomationsTab } from "@/pages/AutomationsTab";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type StatusFilter = "all" | "active" | "inactive" | "stale";
 
-/** "Rules": the user's learned rules (0.7.0, ADR-0018); automations follow in sprint 2. */
+function tabClass({ isActive }: { isActive: boolean }) {
+  return `rounded-md px-3 py-1.5 text-sm ${
+    isActive ? "bg-blue-900 text-white" : "text-slate-700 hover:bg-slate-100"
+  }`;
+}
+
+/** "Rules": learned rules (ADR-0018) and automation rules (ADR-0019) of the signed-in user. */
 export function RulesPage() {
+  const { t } = useTranslation();
+  const { tab = "" } = useParams();
+  if (tab && tab !== "automations") return <Navigate to="/rules" replace />;
+  return (
+    <Card>
+      <CardTitle>{t("rules.pageTitle")}</CardTitle>
+      <nav aria-label={t("rules.tabs.label")} className="mt-3 flex flex-wrap gap-2">
+        <NavLink to="/rules" end className={tabClass}>
+          {t("rules.tabs.learned")}
+        </NavLink>
+        <NavLink to="/rules/automations" className={tabClass}>
+          {t("rules.tabs.automations")}
+        </NavLink>
+      </nav>
+      <div className="mt-4">{tab === "automations" ? <AutomationsTab /> : <LearnedRules />}</div>
+    </Card>
+  );
+}
+
+function LearnedRules() {
   const { t } = useTranslation();
   const rules = useLearnedRules();
   const overview = usePaperless();
@@ -47,9 +75,8 @@ export function RulesPage() {
   );
 
   return (
-    <Card>
-      <CardTitle>{t("rules.title")}</CardTitle>
-      <p className="mt-1 text-sm text-slate-700">{t("rules.intro")}</p>
+    <div>
+      <p className="text-sm text-slate-700">{t("rules.intro")}</p>
       {rules.isError && (
         <p role="alert" className="mt-3 text-sm text-red-800">
           {t("rules.loadError")}
@@ -117,7 +144,7 @@ export function RulesPage() {
           />
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 

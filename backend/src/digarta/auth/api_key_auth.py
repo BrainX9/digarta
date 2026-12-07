@@ -46,4 +46,5 @@ class ApiKeyAuthenticator:
             role=Role(user.role),
             auth_method="api_key",
             scopes=frozenset(Scope(scope) for scope in record.scopes),
+            api_key_id=record.id,
         )

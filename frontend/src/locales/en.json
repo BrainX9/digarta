@@ -796,7 +796,8 @@
     "tabs": {
       "paperless": "Paperless-ngx instances",
       "invoices": "Invoices and tasks",
-      "ai-providers": "AI providers"
+      "ai-providers": "AI providers",
+      "users": "Users"
     }
   },
   "privacy": {
@@ -1108,6 +1109,136 @@
       "conflict": "Disagreement on {{field}}",
       "stale_one": "{{count}} stale rule is skipped.",
       "stale_other": "{{count}} stale rules are skipped."
+    },
+    "pageTitle": "Rules",
+    "tabs": {
+      "label": "Kinds of rules",
+      "learned": "Learned rules",
+      "automations": "Automations"
+    }
+  },
+  "adminUsers": {
+    "title": "Users",
+    "intro": "With \"automation allowed\" a user may create automations that lower the privacy class, ask an AI automatically, approve automatically or transfer automatically. Accounts are still created on the command line. You do not see other users' rules or documents here.",
+    "loadError": "The users could not be loaded.",
+    "error": "That did not work.",
+    "user": "User",
+    "role": "Role",
+    "automation": "Automation allowed",
+    "automationFor": "Allow automation for {{name}}",
+    "inactive": "disabled",
+    "roles": {
+      "user": "User",
+      "admin": "Administrator"
+    }
+  },
+  "automations": {
+    "intro": "Automations act only on your own new uploads, in the order set here. If several match, the strictest privacy class applies; for other values the rule higher up wins. Approval and transfer are separate switches.",
+    "notAllowed": "Your account does not have the \"automation\" permission. Without it, metadata, a stricter class and suggestions from rules work; lowering the class, AI, automatic approval and transfer need an administrator's permission.",
+    "empty": "No automations yet.",
+    "new": "New automation",
+    "name": "Name",
+    "conditionsHint": "All conditions must hold. Way in, API key and file kind are known at upload; content conditions are checked after text recognition.",
+    "condition": {
+      "source": "Way in",
+      "api_key": "API key",
+      "file_kind": "File kind",
+      "title_contains": "Title or file name contains",
+      "text_contains": "Text contains",
+      "sender": "E-mail sender is"
+    },
+    "source": {
+      "api": "API (e.g. Shortcuts)",
+      "web": "web interface"
+    },
+    "fileKind": {
+      "eml": "E-mail"
+    },
+    "actions": "Actions",
+    "privacyClass": "Privacy class",
+    "unchanged": "unchanged",
+    "classOption": "Class {{value}}",
+    "noInstance": "none",
+    "contentClassWarning": "This rule depends on content: whoever writes a document's text can influence its privacy class this way.",
+    "metadata": "Set metadata",
+    "suggest": {
+      "label": "Suggestion",
+      "none": "none",
+      "rules": "from learned rules (no AI)",
+      "ai": "with AI",
+      "model": "AI model"
+    },
+    "autoApprove": "Approve the revision automatically",
+    "autoApproveHint": "Only if the suggestion is fully valid, has no rule conflicts and sets correspondent and document type. Optionally only for these document types:",
+    "autoExport": "Transfer to Paperless automatically after every valid approval",
+    "separateHint": "Approval and transfer are separate: an approved revision is transferred only if the transfer is switched on too.",
+    "invalid": "Invalid",
+    "lastRun": "last triggered on {{date}}",
+    "up": "Move \"{{name}}\" up",
+    "down": "Move \"{{name}}\" down",
+    "confirmDelete": "Delete this automation?",
+    "unknownKey": "deleted key",
+    "text": {
+      "source": "arrives via {{value}}",
+      "api_key": "API key \"{{name}}\"",
+      "file_kind": "file kind {{value}}",
+      "class": "class {{value}}",
+      "instance": "instance {{name}}",
+      "metadata_one": "{{count}} metadata consequence",
+      "metadata_other": "{{count}} metadata consequences",
+      "rules": "suggestion from rules",
+      "ai": "AI suggestion with {{name}}",
+      "approve": "approve automatically",
+      "export": "transfer automatically"
+    },
+    "problem": {
+      "unknown_api_key": "The API key is not yours or is revoked.",
+      "model_unavailable": "The AI model does not exist or is switched off.",
+      "not_connected": "You have no connection to this instance.",
+      "metadata_unavailable": "The instance's metadata is still missing.",
+      "invalid_rule": "The rule is invalid."
+    },
+    "errors": {
+      "not_allowed": "Your account needs the \"automation\" permission for:",
+      "invalid_rule": "The rule contains invalid values.",
+      "too_many_rules": "You already have 50 automations.",
+      "conflict": "The rule was changed meanwhile; reload the page.",
+      "invalid_order": "The order is out of date; reload the page.",
+      "not_found": "Not found.",
+      "error": "That did not work."
+    },
+    "sensitive": {
+      "lower_class": "lowering the class",
+      "ai": "AI suggestion",
+      "approve": "automatic approval",
+      "export": "automatic transfer"
+    },
+    "test": {
+      "title": "Test",
+      "intro": "Shows what your automations would do with one of your documents. Nothing is changed, no AI is asked and nothing is transferred.",
+      "document": "Document",
+      "run": "Test",
+      "matched": "Matches: {{names}}",
+      "none": "No automation matches.",
+      "pending": "Decides after text recognition: {{names}}",
+      "class": "Privacy class: {{value}} (default {{base}})",
+      "suggest": {
+        "none": "No suggestion",
+        "rules": "Suggestion from rules",
+        "ai": "AI suggestion with {{model}}"
+      },
+      "modelBlocked": "– the model would not receive the document: {{reason}}",
+      "reason": {
+        "privacy_class": "the model's class is not sufficient",
+        "model_unclassified": "the model is not classified",
+        "model_unavailable": "the model is not available"
+      },
+      "approveYes": "The revision would be approved automatically (if the criteria are met)",
+      "approveNo": "The revision is approved by hand",
+      "exportYes": "It would be transferred automatically after approval",
+      "exportNo": "Transfer by hand",
+      "blocked": "\"{{name}}\": {{action}} lacks the permission",
+      "problems": "\"{{name}}\" has problems: {{problems}}"
     }
   }
 }

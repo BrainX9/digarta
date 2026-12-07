@@ -28,6 +28,9 @@ class User(UUIDPrimaryKey, Timestamps, Versioned, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16), default=Role.USER.value)
     is_active: Mapped[bool] = mapped_column(default=True)
+    # 0.7.0 (ADR-0019): set by an admin; needed for sensitive automation actions (lowering a
+    # privacy class, automatic AI, automatic approval, automatic export).
+    automation_allowed: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Personal settings validated by their owners' modules, e.g. {"invoice_columns": [...]}.
     preferences: Mapped[dict[str, object]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")

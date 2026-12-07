@@ -796,7 +796,8 @@
     "tabs": {
       "paperless": "Paperless-Instanzen",
       "invoices": "Rechnungen und Aufgaben",
-      "ai-providers": "KI-Anbieter"
+      "ai-providers": "KI-Anbieter",
+      "users": "Benutzer"
     }
   },
   "privacy": {
@@ -1108,6 +1109,136 @@
       "conflict": "Widerspruch bei {{field}}",
       "stale_one": "{{count}} veraltete Regel wird übersprungen.",
       "stale_other": "{{count}} veraltete Regeln werden übersprungen."
+    },
+    "pageTitle": "Regeln",
+    "tabs": {
+      "label": "Regelarten",
+      "learned": "Gelernte Regeln",
+      "automations": "Automatisierungen"
+    }
+  },
+  "adminUsers": {
+    "title": "Benutzer",
+    "intro": "Mit „Automatisierung erlaubt“ darf ein Benutzer Automatisierungen anlegen, die die Datenschutzklasse absenken, automatisch eine KI fragen, automatisch freigeben oder automatisch übermitteln. Konten werden weiterhin über die Kommandozeile angelegt. Regeln und Dokumente anderer Benutzer siehst du hier nicht.",
+    "loadError": "Die Benutzer konnten nicht geladen werden.",
+    "error": "Das hat nicht geklappt.",
+    "user": "Benutzer",
+    "role": "Rolle",
+    "automation": "Automatisierung erlaubt",
+    "automationFor": "Automatisierung erlauben für {{name}}",
+    "inactive": "deaktiviert",
+    "roles": {
+      "user": "Benutzer",
+      "admin": "Administrator"
+    }
+  },
+  "automations": {
+    "intro": "Automatisierungen wirken nur auf deine eigenen neuen Uploads, in der hier festgelegten Reihenfolge. Treffen mehrere zu, gilt die strengste Datenschutzklasse; bei anderen Werten gewinnt die weiter oben stehende Regel. Übernahme und Übermittlung sind getrennt schaltbar.",
+    "notAllowed": "Dein Konto hat keine Freigabe „Automatisierung“. Ohne sie gehen Metadaten, eine strengere Klasse und Vorschläge aus Regeln; Klasse absenken, KI, automatische Übernahme und Übermittlung brauchen die Freigabe einer Administratorin oder eines Administrators.",
+    "empty": "Noch keine Automatisierungen.",
+    "new": "Neue Automatisierung",
+    "name": "Name",
+    "conditionsHint": "Alle Bedingungen müssen zutreffen. Eingangsweg, API-Schlüssel und Dateiart stehen beim Upload fest; Inhaltsbedingungen werden nach der Texterkennung geprüft.",
+    "condition": {
+      "source": "Eingangsweg",
+      "api_key": "API-Schlüssel",
+      "file_kind": "Dateiart",
+      "title_contains": "Titel oder Dateiname enthält",
+      "text_contains": "Text enthält",
+      "sender": "E-Mail-Absender ist"
+    },
+    "source": {
+      "api": "API (z. B. Kurzbefehle)",
+      "web": "Weboberfläche"
+    },
+    "fileKind": {
+      "eml": "E-Mail"
+    },
+    "actions": "Aktionen",
+    "privacyClass": "Datenschutzklasse",
+    "unchanged": "unverändert",
+    "classOption": "Klasse {{value}}",
+    "noInstance": "keine",
+    "contentClassWarning": "Diese Regel hängt vom Inhalt ab: Wer den Text eines Dokuments bestimmt, kann so dessen Datenschutzklasse beeinflussen.",
+    "metadata": "Metadaten setzen",
+    "suggest": {
+      "label": "Vorschlag",
+      "none": "keiner",
+      "rules": "aus gelernten Regeln (ohne KI)",
+      "ai": "mit KI",
+      "model": "KI-Modell"
+    },
+    "autoApprove": "Revision automatisch übernehmen (freigeben)",
+    "autoApproveHint": "Nur wenn der Vorschlag vollständig gültig ist, keine Regelkonflikte hat und Korrespondent und Dokumenttyp gesetzt sind. Optional nur für diese Dokumenttypen:",
+    "autoExport": "Nach jeder gültigen Freigabe automatisch an Paperless übermitteln",
+    "separateHint": "Übernahme und Übermittlung sind getrennt: Eine übernommene Revision wird nur übermittelt, wenn auch die Übermittlung eingeschaltet ist.",
+    "invalid": "Ungültig",
+    "lastRun": "zuletzt ausgelöst am {{date}}",
+    "up": "„{{name}}“ nach oben",
+    "down": "„{{name}}“ nach unten",
+    "confirmDelete": "Diese Automatisierung löschen?",
+    "unknownKey": "gelöschter Schlüssel",
+    "text": {
+      "source": "Eingang über {{value}}",
+      "api_key": "API-Schlüssel „{{name}}“",
+      "file_kind": "Dateiart {{value}}",
+      "class": "Klasse {{value}}",
+      "instance": "Instanz {{name}}",
+      "metadata_one": "{{count}} Metadaten-Folge",
+      "metadata_other": "{{count}} Metadaten-Folgen",
+      "rules": "Vorschlag aus Regeln",
+      "ai": "KI-Vorschlag mit {{name}}",
+      "approve": "automatisch übernehmen",
+      "export": "automatisch übermitteln"
+    },
+    "problem": {
+      "unknown_api_key": "Der API-Schlüssel gehört nicht dir oder ist widerrufen.",
+      "model_unavailable": "Das KI-Modell gibt es nicht oder es ist abgeschaltet.",
+      "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+      "metadata_unavailable": "Die Metadaten der Instanz fehlen noch.",
+      "invalid_rule": "Die Regel ist ungültig."
+    },
+    "errors": {
+      "not_allowed": "Dafür braucht dein Konto die Freigabe „Automatisierung“:",
+      "invalid_rule": "Die Regel enthält ungültige Angaben.",
+      "too_many_rules": "Du hast bereits 50 Automatisierungen.",
+      "conflict": "Die Regel wurde inzwischen geändert; lade die Seite neu.",
+      "invalid_order": "Die Reihenfolge passt nicht mehr; lade die Seite neu.",
+      "not_found": "Nicht gefunden.",
+      "error": "Das hat nicht geklappt."
+    },
+    "sensitive": {
+      "lower_class": "Klasse absenken",
+      "ai": "KI-Vorschlag",
+      "approve": "automatische Übernahme",
+      "export": "automatische Übermittlung"
+    },
+    "test": {
+      "title": "Testen",
+      "intro": "Zeigt, was deine Automatisierungen mit einem deiner Dokumente tun würden. Es wird nichts geändert, keine KI gefragt und nichts übermittelt.",
+      "document": "Dokument",
+      "run": "Testen",
+      "matched": "Trifft zu: {{names}}",
+      "none": "Keine Automatisierung trifft zu.",
+      "pending": "Entscheidet nach der Texterkennung: {{names}}",
+      "class": "Datenschutzklasse: {{value}} (Standard {{base}})",
+      "suggest": {
+        "none": "Kein Vorschlag",
+        "rules": "Vorschlag aus Regeln",
+        "ai": "KI-Vorschlag mit {{model}}"
+      },
+      "modelBlocked": "– das Modell bekäme das Dokument nicht: {{reason}}",
+      "reason": {
+        "privacy_class": "die Klasse des Modells reicht nicht",
+        "model_unclassified": "das Modell ist nicht eingestuft",
+        "model_unavailable": "das Modell ist nicht verfügbar"
+      },
+      "approveYes": "Revision würde automatisch übernommen (wenn die Kriterien erfüllt sind)",
+      "approveNo": "Revision wird manuell übernommen",
+      "exportYes": "Nach der Freigabe würde automatisch übermittelt",
+      "exportNo": "Übermittlung manuell",
+      "blocked": "„{{name}}“: {{action}} fehlt die Freigabe",
+      "problems": "„{{name}}“ hat Probleme: {{problems}}"
     }
   }
 }

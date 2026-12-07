@@ -33,6 +33,9 @@ class Principal:
     auth_method: AuthMethod
     session_id: str | None = None
     scopes: frozenset[Scope] = ALL_SCOPES
+    # 0.7.0 (ADR-0019): the API key this request was authenticated with; set only by the
+    # API key authenticator, never from anything the client sends.
+    api_key_id: uuid.UUID | None = None
 
     @property
     def is_admin(self) -> bool:

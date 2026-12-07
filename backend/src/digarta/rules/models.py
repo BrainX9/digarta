@@ -67,3 +67,35 @@ class RevisionCorrection(UUIDPrimaryKey, Base):
     approved_revision: Mapped[int]
     changes: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
     created_at: Mapped[datetime]
+
+
+class AutomationRule(UUIDPrimaryKey, Timestamps, Versioned, Base):
+    """An automation rule configured by its owner (0.7.0, ADR-0019); ``body`` holds
+    ``rules.automation.AutomationBody`` data, validated on every write and read."""
+
+    __tablename__ = "automation_rules"
+    __table_args__ = (Index("ix_automation_rules_owner_position", "owner_id", "position"),)
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    body: Mapped[dict[str, object]] = mapped_column(JSONB)
+    last_run_at: Mapped[datetime | None]
+    last_status: Mapped[str | None] = mapped_column(String(32))
+
+
+class AutomationRun(UUIDPrimaryKey, Base):
+    """The one automation run of a document (unique: an upload is processed once). ``steps``
+    is the execution log: step, status, time, rule and version, reason; never content or
+    secrets."""
+
+    __tablename__ = "automation_runs"
+    __table_args__ = (UniqueConstraint("document_id"),)
+
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(16))
+    rules: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    steps: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]

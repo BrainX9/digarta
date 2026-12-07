@@ -1,6 +1,6 @@
 # Rules and automation
 
-DIGARTA can learn from your corrections (0.7.0). Automation rules follow in the same version and will be described here as well.
+DIGARTA can learn from your corrections and run configured automations (0.7.0).
 
 ## Learned rules
 
@@ -50,3 +50,44 @@ The page **Rules** lists your rules with their use count. You can search and fil
 ### Privacy
 
 A rule gets the privacy class of the document it was learned from. AI models only see rules they are allowed to see for both the rule and the document (ADR-0014), and only as names and IDs, never your keywords. Lowering a rule's protection needs a confirmation.
+
+## Automations
+
+Automations are rules you set up on purpose under **Rules → Automations**. They act only on your own **new** uploads, never on existing documents.
+
+### Conditions
+
+| Condition | Example |
+|---|---|
+| Way in | uploaded through the API (Apple Shortcuts) or the web interface |
+| API key | the key named "Scanner" (only your own keys; the secret is never stored in a rule) |
+| File kind | PDF or e-mail |
+| Keyword in title or text, e-mail sender | as for learned rules; decided after text recognition |
+
+### Actions
+
+- **Privacy class**: if several automations match, the strictest class wins.
+- **Paperless-ngx instance** and **metadata** (correspondent, document type, tags, fields, task).
+- **Suggestion**: none, from your learned rules (no AI), or with an AI model you choose. The privacy class still decides whether the model may see the document; if it may not, nothing is sent and no other model is used.
+- **Approve automatically**: only if the suggestion is fully valid, has no rule conflicts and sets correspondent and document type; optionally only for some document types.
+- **Transfer automatically** after every valid approval.
+
+Approval and transfer are separate: an automatically approved revision is transferred only if the transfer switch is on too.
+
+### Permission
+
+Lowering the privacy class, automatic AI, automatic approval and automatic transfer need the permission **automation allowed**, which an administrator sets under **Administration → Users**. Without it, automations can still set metadata, raise the class and make suggestions from rules.
+
+### Examples
+
+| Goal | Conditions | Actions |
+|---|---|---|
+| Scans from the office scanner are less sensitive and get a local AI suggestion | API key "Scanner" | class 2, suggestion with the local model |
+| Payslips always stay strictly protected | text contains "Lohnabrechnung" | class 1 |
+| Utility bills go through without clicks | API key "Scanner", text contains "Stadtwerke" | instance "Home", suggestion with the local model, approve automatically for "Invoice", transfer automatically |
+
+A rule that depends on the content can change a document's class based on its text: whoever writes the text could influence it. The editor warns about this.
+
+### Testing
+
+**Test** under the list shows for one of your documents which automations match, which class it would get, which model would be asked (and whether it may see the document), and whether it would be approved and transferred. Nothing is changed and nothing is sent.

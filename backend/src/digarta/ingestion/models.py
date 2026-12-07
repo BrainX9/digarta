@@ -95,6 +95,11 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
     # Privacy class (0.5.0, ADR-0014): set at creation, changed only by the owner. Everything
     # derived from this document (text, revisions, chat) follows its current class.
     privacy_class: Mapped[int] = mapped_column(SmallInteger, default=1, server_default=text("1"))
+    # 0.7.0 (ADR-0019): the API key an upload was authenticated with (from the authentication,
+    # never from the request); NULL for web uploads and once the key is deleted.
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL")
+    )
     # Number of failures so far (FR-51 retries).
     attempt: Mapped[int] = mapped_column(default=0, server_default="0")
     # Metadata revisions (#28): number of the current revision (0: none yet) and the valid

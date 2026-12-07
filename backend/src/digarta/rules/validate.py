@@ -6,10 +6,13 @@ applied at all (decided by the PO) and is shown as stale with the reasons. Nothi
 created again because of a rule.
 """
 
+from collections.abc import Sequence
+
 from digarta.documents.metadata import KnownMetadata, check_value
 from digarta.paperless.metadata import MetadataKind
 from digarta.rules.model import (
     AddTags,
+    Consequence,
     CorrespondentIs,
     DocumentTypeIs,
     RuleBody,
@@ -36,7 +39,21 @@ def problems(body: RuleBody, known: KnownMetadata, task_field: int | None) -> li
                 need(MetadataKind.DOCUMENT_TYPE, value, "unknown_document_type")
             case _:
                 pass
-    for consequence in body.consequences:
+    found.extend(consequence_problems(body.consequences, known, task_field))
+    return found
+
+
+def consequence_problems(
+    consequences: Sequence[Consequence], known: KnownMetadata, task_field: int | None
+) -> list[str]:
+    """Reasons why consequences cannot be applied with the user's current metadata."""
+    found: list[str] = []
+
+    def need(kind: MetadataKind, value: int, code: str) -> None:
+        if value not in known.ids.get(kind, set()):
+            found.append(f"{code}:{value}")
+
+    for consequence in consequences:
         match consequence:
             case SetCorrespondent(id=value):
                 need(MetadataKind.CORRESPONDENT, value, "unknown_correspondent")

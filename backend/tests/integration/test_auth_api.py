@@ -109,6 +109,7 @@ async def test_login_sets_hardened_cookies(client: TestClient, session_factory: 
         "username": user.username,
         "display_name": "",
         "role": "user",
+        "automation_allowed": False,  # 0.7.0: off unless an admin allows it
     }
     cookies = {c.split("=", 1)[0]: c.lower() for c in response.headers.get_list("set-cookie")}
     session_cookie, csrf_cookie = cookies[SESSION_COOKIE], cookies[CSRF_COOKIE]
