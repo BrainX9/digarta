@@ -1482,6 +1482,18 @@
             "description": "e.g. title, tags[2], custom_fields[0].value",
             "title": "Field",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for field 'task': why the AI marked it as a task",
+            "title": "Reason"
           }
         },
         "required": [
@@ -2606,6 +2618,18 @@
             },
             "title": "Tags",
             "type": "array"
+          },
+          "task_field": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The custom field that marks a document as a task (0.6.0), if it is visible",
+            "title": "Task Field"
           }
         },
         "required": [

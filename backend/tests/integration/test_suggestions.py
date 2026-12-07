@@ -20,9 +20,11 @@ from digarta.core.config import Settings, get_settings
 from digarta.documents.models import DocumentApproval, DocumentRevision
 from digarta.documents.suggestions import SuggestionRunner
 from digarta.ingestion.models import Document
+from digarta.invoices.models import InvoiceSettings
 from digarta.jobs.worker import run_workers
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import Allowlist
+from digarta.paperless.models import PaperlessMetadata
 from digarta.processing.models import DocumentText
 from digarta.users.models import Role
 from tests.integration.test_api_keys_api import _create, _signed_in
@@ -552,3 +554,44 @@ async def test_failure_after_a_concurrent_change_keeps_the_new_state(
     fake.complete_structured = discard_then_fail  # type: ignore[method-assign]
     await _run(session_factory, document_id, model_id, instance_id)
     assert web.get(f"{DOCS}/{document_id}").json()["state"] == "DISCARDED"
+
+
+async def test_suggestion_marks_a_task_with_a_reason(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine, fake: FakeProvider
+) -> None:
+    """With a task field the model may set it; its reason lands in the report (0.6.0)."""
+    document_id, instance_id = await _ready(web, session_factory, engine)
+    async with session_factory() as db:
+        connection_id = await db.scalar(select(PaperlessMetadata.connection_id))
+        db.add(
+            PaperlessMetadata(
+                connection_id=connection_id,
+                kind="custom_field",
+                paperless_id=20,
+                name="Task",
+                details={"data_type": "boolean"},
+            )
+        )
+        db.add(InvoiceSettings(instance_id=instance_id, task_field_id=20))
+        await db.commit()
+    model_id = await _model(session_factory)
+    _start(web, document_id, model_id)
+    fake.answers = [
+        {
+            "title": "Mahnung",
+            "created": None,
+            "correspondent": None,
+            "document_type": None,
+            "tags": [],
+            "custom_fields": {"20": True},
+            "task_reason": "Zahlung bis 15.12. fällig",
+        }
+    ]
+    await _run(session_factory, document_id, model_id, instance_id)
+    assert "20: Task (boolean) - the task flag" in fake.requests[0].user
+    assert "task_reason" in fake.requests[0].schema["required"]  # type: ignore[operator]
+    revision = web.get(f"{DOCS}/{document_id}/revisions").json()[0]
+    assert revision["content"]["custom_fields"] == [{"field": 20, "value": True}]
+    assert revision["report"] == [
+        {"field": "task", "code": "task", "reason": "Zahlung bis 15.12. fällig"}
+    ]

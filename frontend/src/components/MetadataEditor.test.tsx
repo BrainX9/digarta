@@ -661,6 +661,44 @@ describe("AI suggestions", () => {
     expect(screen.getByText(/AI suggestion: Rechnung März/)).toBeInTheDocument();
   });
 
+  it("shows why the AI marked a task and offers the task checkbox", async () => {
+    const suggested: RevisionInfo = {
+      ...revision(1),
+      source: "ai",
+      model_id: "m-local",
+      content: { ...revision(1).content, custom_fields: [{ field: 7, value: true }] },
+      report: [{ field: "task", code: "task", reason: "Zahlung bis 15.12. fällig" }],
+    };
+    const state = { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [suggested] };
+    const requests = api(state, {
+      "GET /api/v1/ai/models": () => json(MODELS),
+      [`GET /api/v1/paperless/instances/${INSTANCE}/metadata`]: () =>
+        json({
+          ...METADATA,
+          custom_fields: [
+            ...METADATA.custom_fields,
+            { id: 7, name: "Task", data_type: "boolean", select_options: [] },
+          ],
+          task_field: 7,
+        }),
+      [`POST ${DOC_URL}/revisions`]: () => json({ detail: "conflict" }, 409),
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText("The AI marked the document as a task")).toBeInTheDocument();
+    expect(screen.getByText(/Reason: Zahlung bis 15.12. fällig/)).toBeInTheDocument();
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+    const box = await screen.findByRole("checkbox", { name: /Task \(mark as to do/ });
+    expect(box).toBeChecked();
+    // Shown once as the checkbox, not again among the custom fields.
+    expect(within(screen.getByLabelText("Add field…")).queryByText("Task")).toBeNull();
+    const user = userEvent.setup();
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Save as new revision" }));
+    const post = requests.find((r) => r.method === "POST");
+    const body = (await post?.json()) as { content: { custom_fields: unknown } };
+    expect(body.content.custom_fields).toEqual([{ field: 7, value: false }]);
+  });
+
   it("asks for the instance with several connections and explains refusals", async () => {
     api(
       { doc: doc(), revisions: [] },

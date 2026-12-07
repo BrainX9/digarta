@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from digarta.audit.service import Outcome, record_event
@@ -32,7 +32,7 @@ from digarta.invoices.listing import (
     _sort_key_due,
     all_rows,
 )
-from digarta.invoices.models import InvoiceDocument
+from digarta.invoices.models import InvoiceDocument, InvoiceSettings
 from digarta.invoices.sync import parse_document
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
@@ -165,6 +165,13 @@ async def complete(
         )
     await db.commit()
     return changed
+
+
+async def task_field(db: AsyncSession, instance_id: uuid.UUID) -> int | None:
+    """The instance's task field (a boolean custom field), if an admin chose one."""
+    return await db.scalar(
+        select(InvoiceSettings.task_field_id).where(InvoiceSettings.instance_id == instance_id)
+    )
 
 
 SHOW_INVOICES_KEY = "tasks_show_invoices"

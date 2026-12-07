@@ -23,6 +23,7 @@ import {
   type ChangeResult,
 } from "@/api/revisions";
 import { ChatPanel } from "@/components/ChatPanel";
+import { TaskReason } from "@/components/TaskReason";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -247,8 +248,9 @@ function SuggestionPanel({
 /** What an AI suggestion left out, so the user checks those fields by hand. */
 function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
   const { t } = useTranslation();
-  const dropped = revision.report.filter((item) => item.field !== "text");
+  const dropped = revision.report.filter((item) => item.field !== "text" && item.field !== "task");
   const truncated = revision.report.some((item) => item.field === "text");
+  const task = revision.report.find((item) => item.field === "task");
   return (
     <div className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">
       <p className="font-medium">{t("metadata.suggest.notice", { number: revision.number })}</p>
@@ -256,6 +258,7 @@ function SuggestionNotice({ revision }: { revision: RevisionInfo }) {
         {t(revision.ai_external ? "metadata.suggest.madeExternal" : "metadata.suggest.madeLocal")}
       </p>
       {truncated && <p>{t("metadata.suggest.truncated")}</p>}
+      {task && <TaskReason reason={task.reason} />}
       {dropped.length > 0 && (
         <>
           <p>{t("metadata.suggest.dropped")}</p>
@@ -560,8 +563,21 @@ function MetadataForm({
               update({ tags });
             }}
           />
+          {data.task_field != null && (
+            <TaskCheckbox
+              fieldId={data.task_field}
+              values={draft.custom}
+              error={fieldError(
+                `custom_fields[${String(draft.custom.findIndex((v) => v.field === data.task_field))}]`,
+              )}
+              onChange={(custom) => {
+                update({ custom });
+              }}
+            />
+          )}
           <CustomFields
             fields={data.custom_fields}
+            hidden={data.task_field ?? null}
             values={draft.custom}
             errorFor={(index) => fieldError(`custom_fields[${String(index)}]`)}
             onChange={(custom) => {
@@ -755,25 +771,66 @@ function TagPicker({
   );
 }
 
+/** The task field as one checkbox (0.6.0, ADR-0015); unticking sets it to false. */
+function TaskCheckbox({
+  fieldId,
+  values,
+  error,
+  onChange,
+}: {
+  fieldId: number;
+  values: { field: number; value: unknown }[];
+  error: string | undefined;
+  onChange: (values: { field: number; value: unknown }[]) => void;
+}) {
+  const { t } = useTranslation();
+  const checked = values.some((v) => v.field === fieldId && v.value === true);
+  return (
+    <div>
+      <label className="flex items-center gap-2 text-sm font-medium text-slate-900">
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          checked={checked}
+          aria-invalid={error ? true : undefined}
+          onChange={(event) => {
+            const value = event.target.checked;
+            onChange(
+              values.some((v) => v.field === fieldId)
+                ? values.map((v) => (v.field === fieldId ? { ...v, value } : v))
+                : [...values, { field: fieldId, value }],
+            );
+          }}
+        />
+        {t("metadata.taskField")}
+      </label>
+      {error && <p className="mt-1 text-sm text-red-800">{error}</p>}
+    </div>
+  );
+}
+
 function CustomFields({
   fields,
+  hidden,
   values,
   errorFor,
   onChange,
 }: {
   fields: CustomField[];
+  hidden: number | null; // shown elsewhere (the task checkbox)
   values: { field: number; value: unknown }[];
   errorFor: (index: number) => string | undefined;
   onChange: (values: { field: number; value: unknown }[]) => void;
 }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState("");
-  const unused = fields.filter((f) => !values.some((v) => v.field === f.id));
-  if (fields.length === 0) return null;
+  const unused = fields.filter((f) => f.id !== hidden && !values.some((v) => v.field === f.id));
+  if (fields.every((f) => f.id === hidden)) return null;
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium text-slate-900">{t("metadata.customFields")}</legend>
       {values.map((item, index) => {
+        if (item.field === hidden) return null;
         const definition = fields.find((f) => f.id === item.field);
         return (
           <div key={item.field} className="flex items-end gap-2">

@@ -13,6 +13,7 @@ import {
 import type { DocumentInfo, PaperlessMetadataView } from "@/api/client";
 import { useAIModels, usePaperlessMetadata } from "@/api/revisions";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
+import { TaskReason } from "@/components/TaskReason";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -204,7 +205,10 @@ function ChatEntry({
     );
   }
   const changes = entry.proposal ? describe(t, entry.proposal, metadata) : [];
-  const dropped = (entry.report ?? []).filter((item) => item.field !== "text");
+  const dropped = (entry.report ?? []).filter(
+    (item) => item.field !== "text" && item.field !== "task",
+  );
+  const task = (entry.report ?? []).find((item) => item.field === "task");
 
   async function onApply() {
     setBusy(true);
@@ -238,6 +242,11 @@ function ChatEntry({
               </li>
             ))}
           </ul>
+          {task && (
+            <div className="mt-1 text-xs text-violet-900">
+              <TaskReason reason={task.reason} />
+            </div>
+          )}
           {dropped.length > 0 && (
             <p className="mt-1 text-xs text-violet-900">
               {t("chat.dropped", { fields: dropped.map((item) => item.field).join(", ") })}

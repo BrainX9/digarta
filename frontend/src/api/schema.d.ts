@@ -1560,6 +1560,11 @@ export interface components {
              * @description e.g. title, tags[2], custom_fields[0].value
              */
             field: string;
+            /**
+             * Reason
+             * @description Only for field 'task': why the AI marked it as a task
+             */
+            reason?: string | null;
         };
         /** FieldOption */
         FieldOption: {
@@ -1974,6 +1979,11 @@ export interface components {
             status: components["schemas"]["MetadataStatus"];
             /** Tags */
             tags: components["schemas"]["TagItem"][];
+            /**
+             * Task Field
+             * @description The custom field that marks a document as a task (0.6.0), if it is visible
+             */
+            task_field?: number | null;
         };
         /** PaperlessOverview */
         PaperlessOverview: {

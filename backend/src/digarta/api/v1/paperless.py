@@ -19,6 +19,7 @@ from digarta.core.config import Settings
 from digarta.core.crypto import SecretBox, SecretKeyError, load_secret_box
 from digarta.core.deps import get_app_settings
 from digarta.core.throttle import ThrottledError
+from digarta.invoices import tasklist
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
 from digarta.paperless import cache, connections, instances
@@ -423,6 +424,10 @@ class PaperlessMetadataView(BaseModel):
     document_types: list[NamedItem]
     tags: list[TagItem]
     custom_fields: list[CustomFieldItem]
+    task_field: int | None = Field(
+        default=None,
+        description="The custom field that marks a document as a task (0.6.0), if it is visible",
+    )
 
 
 def _details(item: PaperlessMetadata) -> dict[str, object]:
@@ -441,6 +446,7 @@ async def metadata(
         view = await cache.load(db, principal.user_id, instance_id)
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found") from None
+    task = await tasklist.task_field(db, instance_id)
     by_kind: dict[MetadataKind, list[dict[str, object]]] = {kind: [] for kind in MetadataKind}
     for item in view.items:
         by_kind[MetadataKind(item.kind)].append(_details(item))
@@ -455,6 +461,7 @@ async def metadata(
             CustomFieldItem.model_validate({"select_options": [], **i})
             for i in by_kind[MetadataKind.CUSTOM_FIELD]
         ],
+        task_field=task if task in {i["id"] for i in by_kind[MetadataKind.CUSTOM_FIELD]} else None,
     )
 
 

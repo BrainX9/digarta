@@ -40,6 +40,7 @@ from digarta.documents.service import DOCUMENT_LOCK, change_state
 from digarta.documents.state import ErrorCode
 from digarta.ingestion.models import Document, DocumentState
 from digarta.ingestion.throttle import register_attempt
+from digarta.invoices import tasklist
 from digarta.jobs.enqueue import defer_in_transaction
 from digarta.outbound.client import OutboundClient
 from digarta.paperless.metadata import MetadataKind
@@ -355,11 +356,13 @@ class SuggestionRunner:
         await connected_instance(db, document.owner_id, instance_id)
         entries = await load_entries(db, document.owner_id, instance_id)
         pages = await load_pages(db, document.id)
+        task_field = await tasklist.task_field(db, instance_id)
         prompt = build_prompt(
             pages,
             entries,
             context_tokens=model.context_tokens,
             max_output_tokens=model.max_output_tokens,
+            task_field=task_field,
         )
         # Checked again right before sending: a kill switch, a disabled provider/model or a
         # stricter privacy class takes effect even for suggestions already waiting (FR-32,
@@ -402,7 +405,15 @@ class SuggestionRunner:
         )
         known = await known_metadata(db, document.owner_id, instance_id)
         await self._store(
-            db, document, model, provider_record, instance_id, result.data, known, prompt.truncated
+            db,
+            document,
+            model,
+            provider_record,
+            instance_id,
+            result.data,
+            known,
+            prompt.truncated,
+            task_field,
         )
 
     async def _store(
@@ -415,6 +426,7 @@ class SuggestionRunner:
         answer: dict[str, object],
         known: KnownMetadata,
         truncated: bool,
+        task_field: int | None = None,
     ) -> None:
         locked = await db.scalar(
             select(Document)
@@ -438,7 +450,7 @@ class SuggestionRunner:
             if previous is not None
             else RevisionContent(instance_id=instance_id, title=filename_title(locked))
         )
-        suggestion = merge(answer, base, known)
+        suggestion = merge(answer, base, known, task_field)
         report = suggestion.report + ([{"field": "text", "code": "truncated"}] if truncated else [])
         now = self.now()
         revision = DocumentRevision(

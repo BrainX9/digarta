@@ -282,3 +282,24 @@ def test_filter_table(
     assert tasklist.kind(row, show_invoices=False) is hidden
     # A paid document that is no invoice any more is shown only as a task.
     assert tasklist.kind(_row(task=False, invoice=False, paid=False), show_invoices=True) is None
+
+
+async def test_metadata_names_the_task_field_only_when_visible(
+    web: TestClient, settings: Settings, paperless: TaskPaperless, session_factory: Factory
+) -> None:
+    instance_id = await _ready(web, settings, paperless, session_factory)
+    url = f"/api/v1/paperless/instances/{instance_id}/metadata"
+    assert web.get(url).json()["task_field"] is None  # the user's token does not see field 12
+    async with session_factory() as db:
+        connection_id = await db.scalar(select(PaperlessMetadata.connection_id))
+        db.add(
+            PaperlessMetadata(
+                connection_id=connection_id,
+                kind="custom_field",
+                paperless_id=TASK,
+                name="Task",
+                details={"data_type": "boolean"},
+            )
+        )
+        await db.commit()
+    assert web.get(url).json()["task_field"] == TASK
