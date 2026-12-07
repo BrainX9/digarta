@@ -196,23 +196,20 @@ async def _apply(
         return ItemOutcome.FAILED, "not_available"
     except editing.InvoiceEditError as exc:
         return ItemOutcome.FAILED, exc.reason
-    paid_field = ctx.settings.paid_field_id
+    paid_field = ctx.settings.paid_field_id if ctx.settings is not None else None
     if paid_field is None:
         return ItemOutcome.FAILED, "field_missing"
     try:
-        current, _ = await editing.fetch(client, ctx, item.paperless_id)
+        fetched = await editing.fetch_current(client, ctx, item.paperless_id)
     except editing.InvoiceEditError as exc:
         return ItemOutcome.FAILED, exc.reason
-    values: dict[int, object] = {}
-    existing = current["custom_fields"]
-    for entry in existing if isinstance(existing, list) else []:
-        values[int(str(entry["field"]))] = entry["value"]
-    if (values.get(paid_field) is True) == target:
+    current = fetched.item
+    if (editing.raw_fields(fetched.raw).get(paid_field) is True) == target:
         updated = current
         outcome = ItemOutcome.UNCHANGED
     else:
-        values[paid_field] = target
-        body = {"custom_fields": [{"field": k, "value": v} for k, v in sorted(values.items())]}
+        # Every other field goes back exactly as Paperless-ngx sent it (PATCH replaces the list).
+        body = {"custom_fields": editing.merged_fields(fetched.raw, {paid_field: target})}
         try:
             answer = await send_json(
                 client,

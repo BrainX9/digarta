@@ -27,4 +27,16 @@ describe("locales", () => {
       }
     }
   });
+
+  it("uses one word for tasks per language (0.6.5)", () => {
+    // German says "Aufgabe" / "Aufgaben", English "Task" / "Tasks"; never the other word.
+    const values = (locale: unknown) =>
+      keys(locale).map((path) =>
+        path
+          .split(".")
+          .reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], locale),
+      ) as string[];
+    expect(values(de).filter((v) => /\btasks?\b/i.test(v))).toEqual([]);
+    expect(values(en).filter((v) => /aufgabe/i.test(v))).toEqual([]);
+  });
 });

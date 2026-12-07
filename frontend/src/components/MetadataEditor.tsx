@@ -594,6 +594,9 @@ function MetadataForm({
               update({ tags });
             }}
           />
+          {data.task_field == null && (
+            <p className="text-xs text-slate-600">{t("metadata.taskFieldMissing")}</p>
+          )}
           {data.task_field != null && (
             <TaskCheckbox
               fieldId={data.task_field}

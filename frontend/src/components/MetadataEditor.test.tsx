@@ -699,6 +699,13 @@ describe("AI suggestions", () => {
     expect(body.content.custom_fields).toEqual([{ field: 7, value: false }]);
   });
 
+  it("explains a missing task field instead of hiding the task silently", async () => {
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [revision(1)] });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText(/no task field is set up/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Task \(mark as to do/ })).toBeNull();
+  });
+
   it("creates a proposed correspondent only after confirmation", async () => {
     const suggested: RevisionInfo = {
       ...revision(1),
