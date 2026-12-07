@@ -232,6 +232,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description All accounts with the automation permission (accounts are created on the command line).
+         */
+        get: operations["list_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/automation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Automation
+         * @description Allow or forbid the sensitive automation actions for one user; takes effect at once.
+         */
+        put: operations["set_automation_api_v1_admin_users__user_id__automation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/models": {
         parameters: {
             query?: never;
@@ -968,6 +1008,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Automations
+         * @description The user's automation rules in their order.
+         */
+        get: operations["list_automations_api_v1_rules_automations_get"];
+        put?: never;
+        /** Create Automation */
+        post: operations["create_automation_api_v1_rules_automations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/automations/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Automations */
+        put: operations["order_automations_api_v1_rules_automations_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/automations/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Automations */
+        post: operations["test_automations_api_v1_rules_automations_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/automations/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Automation */
+        put: operations["change_automation_api_v1_rules_automations__rule_id__put"];
+        post?: never;
+        /** Delete Automation */
+        delete: operations["delete_automation_api_v1_rules_automations__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/learned": {
         parameters: {
             query?: never;
@@ -1239,6 +1352,36 @@ export interface components {
             /** Updated By */
             updated_by?: string | null;
         };
+        /** Actions */
+        Actions: {
+            /**
+             * @default {
+             *       "document_types": [],
+             *       "enabled": false
+             *     }
+             */
+            auto_approve: components["schemas"]["ApproveAction"];
+            /**
+             * Auto Export
+             * @default false
+             */
+            auto_export: boolean;
+            /**
+             * Consequences
+             * @default []
+             */
+            consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
+            /** Instance Id */
+            instance_id?: string | null;
+            /** Privacy Class */
+            privacy_class?: number | null;
+            /**
+             * @default {
+             *       "mode": "none"
+             *     }
+             */
+            suggest: components["schemas"]["SuggestAction"];
+        };
         /** AddTags */
         AddTags: {
             /** Ids */
@@ -1311,10 +1454,43 @@ export interface components {
             status: components["schemas"]["ApiKeyStatus"];
         };
         /**
+         * ApiKeyIs
+         * @description The upload was authenticated with this API key of the rule's owner (internal ID).
+         */
+        ApiKeyIs: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "api_key";
+        };
+        /**
          * ApiKeyStatus
          * @enum {string}
          */
         ApiKeyStatus: "active" | "expired" | "revoked";
+        /**
+         * ApproveAction
+         * @description Approve the suggestion automatically (strict criteria, ADR-0019), optionally only for
+         *     these document types.
+         */
+        ApproveAction: {
+            /**
+             * Document Types
+             * @default []
+             */
+            document_types: number[];
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+        };
         /** ApproveRequest */
         ApproveRequest: {
             /**
@@ -1347,6 +1523,136 @@ export interface components {
              * @description Only PDF attachments can become documents (ADR-0010)
              */
             supported: boolean;
+        };
+        /** AutomationBody */
+        AutomationBody: {
+            actions: components["schemas"]["Actions"];
+            /** Conditions */
+            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[];
+            /** Name */
+            name: string;
+        };
+        /** AutomationInfo */
+        AutomationInfo: {
+            /** @description None if the stored rule is no longer valid */
+            actions: components["schemas"]["Actions"] | null;
+            /** Conditions */
+            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Status */
+            last_status: string | null;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid */
+            valid: boolean;
+            /** Version */
+            version: number;
+        };
+        /** AutomationPermission */
+        AutomationPermission: {
+            /** Allowed */
+            allowed: boolean;
+        };
+        /** AutomationProblem */
+        AutomationProblem: {
+            /** Detail */
+            detail: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+        };
+        /** AutomationTest */
+        AutomationTest: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+        };
+        /**
+         * AutomationTestInfo
+         * @description What would happen; nothing is changed, no AI is asked, nothing is transferred.
+         */
+        AutomationTestInfo: {
+            /**
+             * Allowed
+             * @description The user has the admin's permission for automation
+             */
+            allowed: boolean;
+            /** Auto Approve */
+            auto_approve: boolean;
+            /** Auto Export */
+            auto_export: boolean;
+            /** Base Class */
+            base_class: number;
+            /**
+             * Blocked
+             * @description Actions left out: rule, action, reason
+             */
+            blocked: {
+                [key: string]: string;
+            }[];
+            /** Consequences */
+            consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
+            /** Instance Id */
+            instance_id: string | null;
+            /** Matched */
+            matched: string[];
+            /** Model */
+            model: string | null;
+            /**
+             * Model Problem
+             * @description Why the model would not receive the document (privacy_class, …)
+             */
+            model_problem: string | null;
+            /**
+             * Pending
+             * @description Rules that need the document's text first
+             */
+            pending: string[];
+            /**
+             * Privacy Class
+             * @description The class the document would get
+             */
+            privacy_class: number;
+            /** Privacy Rules */
+            privacy_rules: string[];
+            /**
+             * Problems
+             * @description Problems of matching rules
+             */
+            problems: {
+                [key: string]: string[];
+            };
+            /**
+             * Suggest
+             * @description none, ai or rules
+             */
+            suggest: string;
+            /** Tags */
+            tags: number[];
         };
         /** AvailableModel */
         AvailableModel: {
@@ -1419,6 +1725,18 @@ export interface components {
             unchanged: number;
             /** Updated */
             updated: number;
+        };
+        /** ChangeAutomation */
+        ChangeAutomation: {
+            actions?: components["schemas"]["Actions"] | null;
+            /** Conditions */
+            conditions?: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version: number;
         };
         /** ChangeLearnedRule */
         ChangeLearnedRule: {
@@ -1711,6 +2029,12 @@ export interface components {
         };
         /** CurrentUser */
         CurrentUser: {
+            /**
+             * Automation Allowed
+             * @description An admin allowed the sensitive automation actions (0.7.0)
+             * @default false
+             */
+            automation_allowed: boolean;
             /** Display Name */
             display_name: string;
             /**
@@ -1965,6 +2289,19 @@ export interface components {
          * @enum {string}
          */
         FileKind: "pdf" | "eml";
+        /** FileKindIs */
+        FileKindIs: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "file_kind";
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "pdf" | "eml";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2404,6 +2741,14 @@ export interface components {
             count: number;
             /** Currency */
             currency: string;
+        };
+        /** Order */
+        Order: {
+            /**
+             * Ids
+             * @description All of the user's rules, in order
+             */
+            ids: string[];
         };
         /** PageText */
         PageText: {
@@ -2869,6 +3214,19 @@ export interface components {
          * @enum {string}
          */
         SortOrder: "created" | "due";
+        /** SourceIs */
+        SourceIs: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "source";
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "web" | "api";
+        };
         /**
          * Stage
          * @description Processing stage a failure belongs to; a retry re-enters this stage.
@@ -2901,6 +3259,20 @@ export interface components {
          * @enum {string}
          */
         StructuredOutput: "json_schema" | "json_object";
+        /**
+         * SuggestAction
+         * @description ``ai``: ask the chosen model (privacy checks apply); ``rules``: learned rules only.
+         */
+        SuggestAction: {
+            /**
+             * Mode
+             * @default none
+             * @enum {string}
+             */
+            mode: "none" | "ai" | "rules";
+            /** Model Id */
+            model_id?: string | null;
+        };
         /** SuggestionRequest */
         SuggestionRequest: {
             /**
@@ -3180,6 +3552,23 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
             state: components["schemas"]["DocumentState"];
+        };
+        /** UserInfo */
+        UserInfo: {
+            /** Automation Allowed */
+            automation_allowed: boolean;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            role: components["schemas"]["Role"];
+            /** Username */
+            username: string;
         };
         /** UserInstanceInfo */
         UserInstanceInfo: {
@@ -4015,6 +4404,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserInfo"][];
+                };
+            };
+        };
+    };
+    set_automation_api_v1_admin_users__user_id__automation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationPermission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserInfo"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5946,6 +6397,278 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_automations_api_v1_rules_automations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationInfo"][];
+                };
+            };
+        };
+    };
+    create_automation_api_v1_rules_automations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationInfo"];
+                };
+            };
+            /** @description not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_rules, conflict, invalid_order */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+        };
+    };
+    order_automations_api_v1_rules_automations_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationInfo"][];
+                };
+            };
+            /** @description not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_rules, conflict, invalid_order */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+        };
+    };
+    test_automations_api_v1_rules_automations_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationTest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationTestInfo"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_automation_api_v1_rules_automations__rule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeAutomation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationInfo"];
+                };
+            };
+            /** @description not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_rules, conflict, invalid_order */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+        };
+    };
+    delete_automation_api_v1_rules_automations__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

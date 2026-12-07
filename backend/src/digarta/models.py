@@ -26,7 +26,7 @@ from digarta.paperless.models import (
     PaperlessMetadata,
 )
 from digarta.processing.models import DocumentText
-from digarta.rules.models import LearnedRule, RevisionCorrection
+from digarta.rules.models import AutomationRule, AutomationRun, LearnedRule, RevisionCorrection
 from digarta.users.models import User
 
 __all__ = [
@@ -34,6 +34,8 @@ __all__ = [
     "AIProviderRecord",
     "ApiKey",
     "AuditEvent",
+    "AutomationRule",
+    "AutomationRun",
     "Base",
     "Document",
     "DocumentApproval",

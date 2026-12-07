@@ -44,6 +44,91 @@
         "title": "AISettings",
         "type": "object"
       },
+      "Actions": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_approve": {
+            "$ref": "#/components/schemas/ApproveAction",
+            "default": {
+              "document_types": [],
+              "enabled": false
+            }
+          },
+          "auto_export": {
+            "default": false,
+            "title": "Auto Export",
+            "type": "boolean"
+          },
+          "consequences": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_tags": "#/components/schemas/AddTags",
+                  "set_correspondent": "#/components/schemas/SetCorrespondent",
+                  "set_custom_field": "#/components/schemas/SetCustomField",
+                  "set_document_type": "#/components/schemas/SetDocumentType",
+                  "set_task": "#/components/schemas/SetTask"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetCorrespondent"
+                },
+                {
+                  "$ref": "#/components/schemas/SetDocumentType"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTags"
+                },
+                {
+                  "$ref": "#/components/schemas/SetCustomField"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTask"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "title": "Consequences",
+            "type": "array"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "privacy_class": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Class"
+          },
+          "suggest": {
+            "$ref": "#/components/schemas/SuggestAction",
+            "default": {
+              "mode": "none"
+            }
+          }
+        },
+        "title": "Actions",
+        "type": "object"
+      },
       "AddTags": {
         "additionalProperties": false,
         "properties": {
@@ -207,6 +292,28 @@
         "title": "ApiKeyInfo",
         "type": "object"
       },
+      "ApiKeyIs": {
+        "additionalProperties": false,
+        "description": "The upload was authenticated with this API key of the rule's owner (internal ID).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "api_key",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ApiKeyIs",
+        "type": "object"
+      },
       "ApiKeyStatus": {
         "enum": [
           "active",
@@ -215,6 +322,30 @@
         ],
         "title": "ApiKeyStatus",
         "type": "string"
+      },
+      "ApproveAction": {
+        "additionalProperties": false,
+        "description": "Approve the suggestion automatically (strict criteria, ADR-0019), optionally only for\nthese document types.",
+        "properties": {
+          "document_types": {
+            "default": [],
+            "items": {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Document Types",
+            "type": "array"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "title": "ApproveAction",
+        "type": "object"
       },
       "ApproveRequest": {
         "properties": {
@@ -308,6 +439,412 @@
           "child_document_id"
         ],
         "title": "AttachmentInfo",
+        "type": "object"
+      },
+      "AutomationBody": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/Actions"
+          },
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "api_key": "#/components/schemas/ApiKeyIs",
+                  "file_kind": "#/components/schemas/FileKindIs",
+                  "sender": "#/components/schemas/SenderIs",
+                  "source": "#/components/schemas/SourceIs",
+                  "text_contains": "#/components/schemas/TextContains",
+                  "title_contains": "#/components/schemas/TitleContains"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TitleContains"
+                },
+                {
+                  "$ref": "#/components/schemas/TextContains"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderIs"
+                },
+                {
+                  "$ref": "#/components/schemas/SourceIs"
+                },
+                {
+                  "$ref": "#/components/schemas/ApiKeyIs"
+                },
+                {
+                  "$ref": "#/components/schemas/FileKindIs"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "conditions",
+          "actions"
+        ],
+        "title": "AutomationBody",
+        "type": "object"
+      },
+      "AutomationInfo": {
+        "properties": {
+          "actions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Actions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None if the stored rule is no longer valid"
+          },
+          "conditions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "api_key": "#/components/schemas/ApiKeyIs",
+                  "file_kind": "#/components/schemas/FileKindIs",
+                  "sender": "#/components/schemas/SenderIs",
+                  "source": "#/components/schemas/SourceIs",
+                  "text_contains": "#/components/schemas/TextContains",
+                  "title_contains": "#/components/schemas/TitleContains"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TitleContains"
+                },
+                {
+                  "$ref": "#/components/schemas/TextContains"
+                },
+                {
+                  "$ref": "#/components/schemas/SenderIs"
+                },
+                {
+                  "$ref": "#/components/schemas/SourceIs"
+                },
+                {
+                  "$ref": "#/components/schemas/ApiKeyIs"
+                },
+                {
+                  "$ref": "#/components/schemas/FileKindIs"
+                }
+              ]
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "enabled",
+          "name",
+          "conditions",
+          "actions",
+          "valid",
+          "last_run_at",
+          "last_status",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "AutomationInfo",
+        "type": "object"
+      },
+      "AutomationPermission": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "AutomationPermission",
+        "type": "object"
+      },
+      "AutomationProblem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "AutomationProblem",
+        "type": "object"
+      },
+      "AutomationTest": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "AutomationTest",
+        "type": "object"
+      },
+      "AutomationTestInfo": {
+        "description": "What would happen; nothing is changed, no AI is asked, nothing is transferred.",
+        "properties": {
+          "allowed": {
+            "description": "The user has the admin's permission for automation",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "auto_approve": {
+            "title": "Auto Approve",
+            "type": "boolean"
+          },
+          "auto_export": {
+            "title": "Auto Export",
+            "type": "boolean"
+          },
+          "base_class": {
+            "title": "Base Class",
+            "type": "integer"
+          },
+          "blocked": {
+            "description": "Actions left out: rule, action, reason",
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Blocked",
+            "type": "array"
+          },
+          "consequences": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_tags": "#/components/schemas/AddTags",
+                  "set_correspondent": "#/components/schemas/SetCorrespondent",
+                  "set_custom_field": "#/components/schemas/SetCustomField",
+                  "set_document_type": "#/components/schemas/SetDocumentType",
+                  "set_task": "#/components/schemas/SetTask"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SetCorrespondent"
+                },
+                {
+                  "$ref": "#/components/schemas/SetDocumentType"
+                },
+                {
+                  "$ref": "#/components/schemas/AddTags"
+                },
+                {
+                  "$ref": "#/components/schemas/SetCustomField"
+                },
+                {
+                  "$ref": "#/components/schemas/SetTask"
+                }
+              ]
+            },
+            "title": "Consequences",
+            "type": "array"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "matched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the model would not receive the document (privacy_class, …)",
+            "title": "Model Problem"
+          },
+          "pending": {
+            "description": "Rules that need the document's text first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "privacy_class": {
+            "description": "The class the document would get",
+            "title": "Privacy Class",
+            "type": "integer"
+          },
+          "privacy_rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privacy Rules",
+            "type": "array"
+          },
+          "problems": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Problems of matching rules",
+            "title": "Problems",
+            "type": "object"
+          },
+          "suggest": {
+            "description": "none, ai or rules",
+            "title": "Suggest",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matched",
+          "pending",
+          "base_class",
+          "privacy_class",
+          "privacy_rules",
+          "instance_id",
+          "consequences",
+          "tags",
+          "suggest",
+          "model",
+          "model_problem",
+          "auto_approve",
+          "auto_export",
+          "allowed",
+          "blocked",
+          "problems"
+        ],
+        "title": "AutomationTestInfo",
         "type": "object"
       },
       "AvailableModel": {
@@ -491,6 +1028,96 @@
           "failed_items"
         ],
         "title": "BulkOperationInfo",
+        "type": "object"
+      },
+      "ChangeAutomation": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Actions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "api_key": "#/components/schemas/ApiKeyIs",
+                      "file_kind": "#/components/schemas/FileKindIs",
+                      "sender": "#/components/schemas/SenderIs",
+                      "source": "#/components/schemas/SourceIs",
+                      "text_contains": "#/components/schemas/TextContains",
+                      "title_contains": "#/components/schemas/TitleContains"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TitleContains"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TextContains"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SenderIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SourceIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiKeyIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FileKindIs"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ChangeAutomation",
         "type": "object"
       },
       "ChangeLearnedRule": {
@@ -1396,6 +2023,12 @@
       },
       "CurrentUser": {
         "properties": {
+          "automation_allowed": {
+            "default": false,
+            "description": "An admin allowed the sensitive automation actions (0.7.0)",
+            "title": "Automation Allowed",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -2011,6 +2644,30 @@
         ],
         "title": "FileKind",
         "type": "string"
+      },
+      "FileKindIs": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "file_kind",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "pdf",
+              "eml"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "FileKindIs",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3247,6 +3904,26 @@
         "title": "OpenTotal",
         "type": "object"
       },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "All of the user's rules, in order",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
       "PageText": {
         "properties": {
           "page": {
@@ -4340,6 +5017,30 @@
         "title": "SortOrder",
         "type": "string"
       },
+      "SourceIs": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "source",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "web",
+              "api"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "SourceIs",
+        "type": "object"
+      },
       "Stage": {
         "description": "Processing stage a failure belongs to; a retry re-enters this stage.",
         "enum": [
@@ -4413,6 +5114,36 @@
         ],
         "title": "StructuredOutput",
         "type": "string"
+      },
+      "SuggestAction": {
+        "additionalProperties": false,
+        "description": "``ai``: ask the chosen model (privacy checks apply); ``rules``: learned rules only.",
+        "properties": {
+          "mode": {
+            "default": "none",
+            "enum": [
+              "none",
+              "ai",
+              "rules"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          }
+        },
+        "title": "SuggestAction",
+        "type": "object"
       },
       "SuggestionRequest": {
         "properties": {
@@ -5180,6 +5911,44 @@
           "created_at"
         ],
         "title": "UploadedDocument",
+        "type": "object"
+      },
+      "UserInfo": {
+        "properties": {
+          "automation_allowed": {
+            "title": "Automation Allowed",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "is_active",
+          "automation_allowed"
+        ],
+        "title": "UserInfo",
         "type": "object"
       },
       "UserInstanceInfo": {
@@ -6098,6 +6867,89 @@
         "summary": "Update Status",
         "tags": [
           "meta",
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "description": "All accounts with the automation permission (accounts are created on the command line).",
+        "operationId": "list_users_api_v1_admin_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserInfo"
+                  },
+                  "title": "Response List Users Api V1 Admin Users Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/automation": {
+      "put": {
+        "description": "Allow or forbid the sensitive automation actions for one user; takes effect at once.",
+        "operationId": "set_automation_api_v1_admin_users__user_id__automation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationPermission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Automation",
+        "tags": [
           "admin"
         ]
       }
@@ -8447,6 +9299,319 @@
         "summary": "Refresh Metadata",
         "tags": [
           "paperless"
+        ]
+      }
+    },
+    "/api/v1/rules/automations": {
+      "get": {
+        "description": "The user's automation rules in their order.",
+        "operationId": "list_automations_api_v1_rules_automations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationInfo"
+                  },
+                  "title": "Response List Automations Api V1 Rules Automations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Automations",
+        "tags": [
+          "rules"
+        ]
+      },
+      "post": {
+        "operationId": "create_automation_api_v1_rules_automations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export)"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "too_many_rules, conflict, invalid_order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Create Automation",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/automations/order": {
+      "put": {
+        "operationId": "order_automations_api_v1_rules_automations_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Order"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationInfo"
+                  },
+                  "title": "Response Order Automations Api V1 Rules Automations Order Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export)"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "too_many_rules, conflict, invalid_order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Order Automations",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/automations/test": {
+      "post": {
+        "operationId": "test_automations_api_v1_rules_automations_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationTestInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Automations",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/automations/{rule_id}": {
+      "delete": {
+        "operationId": "delete_automation_api_v1_rules_automations__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Automation",
+        "tags": [
+          "rules"
+        ]
+      },
+      "put": {
+        "operationId": "change_automation_api_v1_rules_automations__rule_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAutomation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "not_allowed: sensitive actions need the admin's permission (problems: lower_class, ai, approve, export)"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "too_many_rules, conflict, invalid_order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationProblem"
+                }
+              }
+            },
+            "description": "invalid_rule with problems"
+          }
+        },
+        "summary": "Change Automation",
+        "tags": [
+          "rules"
         ]
       }
     },

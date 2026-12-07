@@ -10,6 +10,7 @@ from digarta.api import health
 from digarta.api.v1 import ai as ai_api
 from digarta.api.v1 import api_keys as api_keys_api
 from digarta.api.v1 import auth as auth_api
+from digarta.api.v1 import automations as automations_api
 from digarta.api.v1 import chat as chat_api
 from digarta.api.v1 import documents as documents_api
 from digarta.api.v1 import invoices as invoices_api
@@ -65,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invoices_api.router)
     app.include_router(invoices_api.bulk_router)
     app.include_router(tasks_api.router)
+    app.include_router(automations_api.router)
+    app.include_router(automations_api.admin_router)
     app.include_router(rules_api.router)
     app.include_router(tasks_api.settings_router)
     app.include_router(ai_api.router)

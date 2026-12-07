@@ -12,6 +12,7 @@ text can change which rules exist or what they do.
 """
 
 import re
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -19,16 +20,20 @@ from typing import Final
 
 from digarta.rules.model import (
     AddTags,
+    ApiKeyIs,
+    AutomationCondition,
     Condition,
     Consequence,
     CorrespondentIs,
     DocumentTypeIs,
+    FileKindIs,
     RuleBody,
     SenderIs,
     SetCorrespondent,
     SetCustomField,
     SetDocumentType,
     SetTask,
+    SourceIs,
     TextContains,
     TitleContains,
     normalise,
@@ -62,6 +67,11 @@ class Facts:
     sender: str | None = None
     correspondent: int | None = None
     document_type: int | None = None
+    # How the document arrived (automation rules, ADR-0019); from the authenticated upload.
+    source: str | None = None
+    api_key_id: uuid.UUID | None = None
+    file_kind: str | None = None
+    has_text: bool = False  # False at upload: content conditions cannot be decided yet
 
     @classmethod
     def of(
@@ -72,7 +82,11 @@ class Facts:
         sender: str | None = None,
         correspondent: int | None = None,
         document_type: int | None = None,
+        source: str | None = None,
+        api_key_id: uuid.UUID | None = None,
+        file_kind: str | None = None,
     ) -> Facts:
+        pages = list(pages)
         text = "\n".join(pages)[:MAX_TEXT_CHARS]
         return cls(
             title=normalise(title),
@@ -80,11 +94,21 @@ class Facts:
             sender=sender.lower() if sender else None,
             correspondent=correspondent,
             document_type=document_type,
+            source=source,
+            api_key_id=api_key_id,
+            file_kind=file_kind,
+            has_text=bool(pages),
         )
 
 
-def holds(condition: Condition, facts: Facts) -> bool:
+def holds(condition: Condition | AutomationCondition, facts: Facts) -> bool:
     match condition:
+        case SourceIs(value=value):
+            return facts.source == value
+        case ApiKeyIs(id=value):
+            return facts.api_key_id is not None and facts.api_key_id == value
+        case FileKindIs(value=value):
+            return facts.file_kind == value
         case CorrespondentIs(id=value):
             return facts.correspondent == value
         case DocumentTypeIs(id=value):

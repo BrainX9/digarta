@@ -20,6 +20,7 @@ from digarta.ingestion.filenames import sanitize_filename
 from digarta.ingestion.models import Document, DocumentState, UploadSource
 from digarta.ingestion.multipart import FileUpload, MalformedUploadError
 from digarta.ingestion.throttle import register_attempt
+from digarta.rules import automations
 from digarta.storage.files import (
     FileTooLargeError,
     StorageFullError,
@@ -162,6 +163,8 @@ async def _accept(
             source=(UploadSource.API if principal.auth_method == "api_key" else UploadSource.WEB),
             # Fixed before any AI processing can start (0.5.0, ADR-0014).
             privacy_class=await default_document_class(db),
+            # From the authentication only (0.7.0, ADR-0019); NULL for web uploads.
+            api_key_id=principal.api_key_id,
         )
         db.add(document)
         await record_event(
@@ -178,6 +181,11 @@ async def _accept(
             },
         )
         try:
+            # Automation rules that decide at upload may set the privacy class, before
+            # anything can reach an AI (0.7.0, ADR-0019). Without autoflush, so the document
+            # is still written once, in its final state, by the commit below.
+            with db.no_autoflush:
+                await automations.intake(db, document, now=now)
             # Same transaction: the document leaves RECEIVED and its processing job is
             # enqueued; both become visible together or not at all (ADR-0002).
             await start_processing(db, document, now=now)

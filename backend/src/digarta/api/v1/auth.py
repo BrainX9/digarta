@@ -31,11 +31,18 @@ class CurrentUser(BaseModel):
     username: str
     display_name: str
     role: Role
+    automation_allowed: bool = Field(
+        default=False, description="An admin allowed the sensitive automation actions (0.7.0)"
+    )
 
     @classmethod
     def of(cls, user: User) -> CurrentUser:
         return cls(
-            id=user.id, username=user.username, display_name=user.display_name, role=Role(user.role)
+            id=user.id,
+            username=user.username,
+            display_name=user.display_name,
+            role=Role(user.role),
+            automation_allowed=user.automation_allowed,
         )
 
 

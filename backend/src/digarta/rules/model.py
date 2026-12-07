@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import unicodedata
+import uuid
 from collections.abc import Sequence
 from typing import Annotated, Final, Literal
 
@@ -96,6 +97,35 @@ Condition = Annotated[
 ]
 
 
+# Conditions on how a document arrived (automation rules only, 0.7.0, ADR-0019). They come from
+# the authenticated upload, never from the document or anything a client claims.
+class SourceIs(BaseModel):
+    model_config = _STRICT
+    kind: Literal["source"]
+    value: Literal["web", "api"]
+
+
+class ApiKeyIs(BaseModel):
+    """The upload was authenticated with this API key of the rule's owner (internal ID)."""
+
+    model_config = _STRICT
+    kind: Literal["api_key"]
+    id: uuid.UUID
+
+
+class FileKindIs(BaseModel):
+    model_config = _STRICT
+    kind: Literal["file_kind"]
+    value: Literal["pdf", "eml"]
+
+
+AutomationCondition = Annotated[
+    TitleContains | TextContains | SenderIs | SourceIs | ApiKeyIs | FileKindIs,
+    Field(discriminator="kind"),
+]
+INTAKE_KINDS: Final = frozenset({"source", "api_key", "file_kind"})
+
+
 class SetCorrespondent(BaseModel):
     model_config = _STRICT
     kind: Literal["set_correspondent"]
@@ -174,7 +204,7 @@ class RuleBody(BaseModel):
         return self
 
 
-def _condition_key(condition: Condition) -> str:
+def _condition_key(condition: Condition | AutomationCondition) -> str:
     return json.dumps(condition.model_dump(mode="json"), sort_keys=True)
 
 
