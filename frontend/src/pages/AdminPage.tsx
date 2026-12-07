@@ -3,6 +3,7 @@ import { NavLink, Navigate, useParams } from "react-router";
 
 import { useCurrentUser } from "@/api/queries";
 import { AdminInvoices } from "@/components/AdminInvoices";
+import { AdminTaskSettings } from "@/components/AdminTaskSettings";
 import { AIProvidersPage } from "@/pages/AIProvidersPage";
 import { AdminInstances } from "@/pages/PaperlessPage";
 
@@ -35,7 +36,12 @@ export function AdminPage() {
         ))}
       </nav>
       {section === "paperless" && <AdminInstances />}
-      {section === "invoices" && <AdminInvoices />}
+      {section === "invoices" && (
+        <>
+          <AdminInvoices />
+          <AdminTaskSettings />
+        </>
+      )}
       {section === "ai-providers" && <AIProvidersPage />}
     </div>
   );

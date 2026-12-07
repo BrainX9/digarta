@@ -2791,6 +2791,14 @@
         "title": "PaperlessOverview",
         "type": "object"
       },
+      "Preview": {
+        "enum": [
+          "thumbnail",
+          "link"
+        ],
+        "title": "Preview",
+        "type": "string"
+      },
       "PrivacyClass": {
         "enum": [
           1,
@@ -3183,6 +3191,107 @@
         "title": "SaveRevisionRequest",
         "type": "object"
       },
+      "SaveTask": {
+        "additionalProperties": false,
+        "description": "The whole form; only fields that differ from Paperless-ngx are written.",
+        "properties": {
+          "archive_serial_number": {
+            "anyOf": [
+              {
+                "maximum": 4294967295.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Serial Number"
+          },
+          "correspondent": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "custom_fields": {
+            "items": {
+              "$ref": "#/components/schemas/CustomFieldValue"
+            },
+            "maxItems": 100,
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "modified": {
+            "maxLength": 64,
+            "title": "Modified",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Tags",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false: done, true: reopen, null: leave the task field alone",
+            "title": "Task"
+          },
+          "title": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "modified",
+          "title"
+        ],
+        "title": "SaveTask",
+        "type": "object"
+      },
       "SavedRevisionInfo": {
         "properties": {
           "created": {
@@ -3203,6 +3312,24 @@
           "created"
         ],
         "title": "SavedRevisionInfo",
+        "type": "object"
+      },
+      "SavedTask": {
+        "properties": {
+          "changed": {
+            "description": "Number of changed fields; 0: nothing was written",
+            "title": "Changed",
+            "type": "integer"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskDetailInfo"
+          }
+        },
+        "required": [
+          "task",
+          "changed"
+        ],
+        "title": "SavedTask",
         "type": "object"
       },
       "Scope": {
@@ -3424,6 +3551,177 @@
         "title": "TagItem",
         "type": "object"
       },
+      "TaskDetailInfo": {
+        "properties": {
+          "added": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added"
+          },
+          "archive_serial_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Serial Number"
+          },
+          "correspondent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correspondent"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "custom_fields": {
+            "description": "Values DIGARTA can show; send them all back (a missing one is removed)",
+            "items": {
+              "$ref": "#/components/schemas/FieldValueInfo"
+            },
+            "title": "Custom Fields",
+            "type": "array"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "due_field": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The due date (shared with invoices)",
+            "title": "Due Field"
+          },
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "instance_name": {
+            "title": "Instance Name",
+            "type": "string"
+          },
+          "is_invoice": {
+            "description": "The document type is an invoice type",
+            "title": "Is Invoice",
+            "type": "boolean"
+          },
+          "is_open": {
+            "description": "Marked as a task (task field true)",
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "locked_fields": {
+            "description": "Custom fields with a value DIGARTA cannot show; always kept unchanged",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Locked Fields",
+            "type": "array"
+          },
+          "modified": {
+            "description": "Send it back when saving (conflict check)",
+            "title": "Modified",
+            "type": "string"
+          },
+          "paperless_id": {
+            "title": "Paperless Id",
+            "type": "integer"
+          },
+          "paperless_url": {
+            "title": "Paperless Url",
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/Preview",
+            "description": "thumbnail or link (admin setting)"
+          },
+          "tags": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "task_field": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: no task field for this instance",
+            "title": "Task Field"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "instance_name",
+          "paperless_id",
+          "paperless_url",
+          "modified",
+          "title",
+          "created",
+          "correspondent",
+          "document_type",
+          "tags",
+          "archive_serial_number",
+          "added",
+          "custom_fields",
+          "locked_fields",
+          "task_field",
+          "due_field",
+          "is_invoice",
+          "is_open",
+          "preview"
+        ],
+        "title": "TaskDetailInfo",
+        "type": "object"
+      },
       "TaskItem": {
         "properties": {
           "correspondent": {
@@ -3468,7 +3766,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only for open invoices",
+            "description": "Due date (invoices and tasks)",
             "title": "Due On"
           },
           "due_state": {
@@ -3584,6 +3882,20 @@
           "syncs"
         ],
         "title": "TaskList",
+        "type": "object"
+      },
+      "TaskSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "preview": {
+            "$ref": "#/components/schemas/Preview",
+            "description": "thumbnail: DIGARTA shows the Paperless-ngx thumbnail; link: only a link"
+          }
+        },
+        "required": [
+          "preview"
+        ],
+        "title": "TaskSettings",
         "type": "object"
       },
       "TaskView": {
@@ -4721,6 +5033,67 @@
           }
         },
         "summary": "Update Ai Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/tasks": {
+      "get": {
+        "operationId": "get_task_settings_api_v1_admin_settings_tasks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Task Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "How the task detail view shows the document (for all users).",
+        "operationId": "update_task_settings_api_v1_admin_settings_tasks_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Task Settings",
         "tags": [
           "admin"
         ]
@@ -7170,6 +7543,132 @@
         ]
       }
     },
+    "/api/v1/tasks/{instance_id}/{paperless_id}": {
+      "get": {
+        "description": "The document as Paperless-ngx has it now (live, with the user's own token).",
+        "operationId": "get_task_api_v1_tasks__instance_id___paperless_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetailInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "put": {
+        "description": "Write the form to Paperless-ngx; with ``task`` also done/reopen, all in one PATCH.",
+        "operationId": "save_task_api_v1_tasks__instance_id___paperless_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedTask"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/{instance_id}/{paperless_id}/complete": {
       "post": {
         "description": "Set only the task field to false in Paperless-ngx (with the user's own token).",
@@ -7224,6 +7723,63 @@
           }
         },
         "summary": "Complete Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{instance_id}/{paperless_id}/thumbnail": {
+      "get": {
+        "description": "The Paperless-ngx thumbnail (only if admins chose thumbnails); never cached.",
+        "operationId": "get_task_thumbnail_api_v1_tasks__instance_id___paperless_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {},
+              "image/png": {},
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not a synced or transferred document of the user"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task Thumbnail",
         "tags": [
           "tasks"
         ]

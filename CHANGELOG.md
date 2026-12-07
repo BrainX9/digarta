@@ -6,11 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Task detail view** (ADR-0017): a task opens in DIGARTA instead of Paperless-ngx. Edit title, date, ASN, correspondent, document type, tags and custom fields, set "Due on", mark it "Done" or "Reopen" it; pending changes and "Done" are saved together in one write, only changed values are sent, and a document changed meanwhile in Paperless-ngx is never overwritten. Unsaved changes are protected when leaving the page. `GET`/`PUT /api/v1/tasks/{instance_id}/{paperless_id}`.
+- **"Edit" for transferred documents:** the document page links a completed transfer to the task detail view, so the task flag and other metadata can be changed after the transfer.
+- **Preview setting** for admins (Administration → Invoices and tasks): Paperless-ngx thumbnail through DIGARTA (default, `GET …/thumbnail`, nothing stored) or only a link to Paperless-ngx. Migration 0027.
+
 ### Changed
 
 - **Consistent wording for tasks:** the German interface says "Aufgabe"/"Aufgaben" everywhere (no more "Task-Feld"), the English one "Task"/"Tasks"; a test keeps it that way. API paths, database columns and the Paperless-ngx field name "Task" are unchanged.
 - **One write path to Paperless-ngx** (ADR-0017): the invoice editor sends only changed values and nothing at all when nothing changed.
 - The review form says when an instance has no task field instead of hiding the task checkbox silently.
+- **Task list:** the title opens the task detail view, Paperless-ngx is a small icon link, and filters, sort order and page are kept in the URL (so "back" returns to the same list). "Due on" is now shown for tasks too, not only for open invoices.
+- The administration tab "Invoices" is now "Invoices and tasks".
 
 ### Fixed
 

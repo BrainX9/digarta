@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invoices_api.router)
     app.include_router(invoices_api.bulk_router)
     app.include_router(tasks_api.router)
+    app.include_router(tasks_api.settings_router)
     app.include_router(ai_api.router)
     app.include_router(ai_api.admin_router)
     app.include_router(ai_api.settings_router)

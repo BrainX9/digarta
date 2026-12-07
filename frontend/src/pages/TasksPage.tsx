@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { invoicesQueryKey, PAGE_SIZES, syncInvoices, type PageSize } from "@/api/invoices";
 import {
@@ -35,14 +35,44 @@ function itemKey(item: TaskItem) {
   return `${item.instance_id}-${String(item.paperless_id)}`;
 }
 
+function positive(value: string | null): number | undefined {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : undefined;
+}
+
+/** Filters, sort order and page live in the URL (0.6.5), so "back" from a task keeps them. */
+function useListState() {
+  const [params, setParams] = useSearchParams();
+  const filter: TaskFilter = {
+    correspondent: positive(params.get("correspondent")),
+    document_type: positive(params.get("document_type")),
+    instance: params.get("instance") ?? undefined,
+  };
+  const sort: "created" | "due" = params.get("sort") === "due" ? "due" : "created";
+  const page = positive(params.get("page")) ?? 1;
+  function write(next: { filter?: TaskFilter; sort?: "created" | "due"; page?: number }) {
+    const merged = { ...filter, ...next.filter };
+    const query = new URLSearchParams();
+    if (merged.correspondent !== undefined)
+      query.set("correspondent", String(merged.correspondent));
+    if (merged.document_type !== undefined)
+      query.set("document_type", String(merged.document_type));
+    if (merged.instance) query.set("instance", merged.instance);
+    if ((next.sort ?? sort) === "due") query.set("sort", "due");
+    const nextPage = next.page ?? 1;
+    if (nextPage > 1) query.set("page", String(nextPage));
+    setParams(query, { replace: true });
+  }
+  return { filter, sort, page, write };
+}
+
 /** Documents that still need an action: marked tasks and, if wanted, open invoices
  * (0.6.0, ADR-0015). "Done" sets only the task field to false, without a dialog. */
 export function TasksPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  const [filter, setFilterState] = useState<TaskFilter>({});
-  const [sort, setSort] = useState<"created" | "due">("created");
-  const [page, setPage] = useState(1);
+  const location = useLocation();
+  const { filter, sort, page, write } = useListState();
   const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
   const tasks = useTasks({ ...filter, sort, page, page_size: pageSize });
   const [busy, setBusy] = useState<string | null>(null);
@@ -52,8 +82,11 @@ export function TasksPage() {
   const formatDate = (value: string) => date.format(new Date(value));
 
   function setFilter(next: TaskFilter) {
-    setFilterState(next);
-    setPage(1);
+    write({ filter: next });
+  }
+
+  function setPage(next: number) {
+    write({ page: next });
   }
 
   async function refresh() {
@@ -218,8 +251,7 @@ export function TasksPage() {
                     className="inline-flex items-center gap-1 underline decoration-dotted"
                     title={t(sort === "due" ? "invoices.sort.byCreated" : "invoices.sort.byDue")}
                     onClick={() => {
-                      setSort(sort === "due" ? "created" : "due");
-                      setPage(1);
+                      write({ sort: sort === "due" ? "created" : "due" });
                     }}
                   >
                     {t("invoices.columns.due")}
@@ -243,15 +275,26 @@ export function TasksPage() {
                   className={`border-b border-slate-100 ${item.due_state === "overdue" ? "bg-red-50" : ""}`}
                 >
                   <td className="py-2 pr-4">
-                    <a
-                      className="text-blue-900 underline"
-                      href={item.paperless_url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      {item.title}
-                      <span className="sr-only"> ({t("tasks.opensPaperless")})</span>
-                    </a>
+                    <span className="inline-flex items-baseline gap-1.5">
+                      <Link
+                        className="text-blue-900 underline"
+                        to={`/tasks/${item.instance_id}/${String(item.paperless_id)}`}
+                        state={{ search: location.search }}
+                        aria-label={t("tasks.openFor", { title: item.title })}
+                      >
+                        {item.title}
+                      </Link>
+                      <a
+                        className="text-slate-500 hover:text-blue-900"
+                        href={item.paperless_url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        title={t("tasks.opensPaperless")}
+                        aria-label={t("tasks.openPaperlessFor", { title: item.title })}
+                      >
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </span>
                   </td>
                   <td className="py-2 pr-4">
                     <span

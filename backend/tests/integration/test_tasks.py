@@ -202,7 +202,12 @@ async def test_complete_changes_only_the_task_field(
     assert 5 not in _kinds(web.get("/api/v1/tasks").json())
     async with session_factory() as db:
         events = list(
-            await db.scalars(select(AuditEvent).where(AuditEvent.action == "task.complete"))
+            await db.scalars(
+                select(AuditEvent).where(
+                    AuditEvent.action == "task.complete",
+                    AuditEvent.object_id.startswith(f"{instance_id}:"),
+                )
+            )
         )
     assert sorted(str(e.object_id) for e in events) == [f"{instance_id}:1", f"{instance_id}:5"]
 
@@ -355,3 +360,34 @@ async def test_same_id_on_two_instances_stays_two_tasks(
     assert [(i["instance_name"], i["paperless_id"]) for i in left if i["paperless_id"] == 5] == [
         ("Büro", 5)
     ]
+
+
+async def test_tasks_show_their_due_date(
+    web: TestClient,
+    settings: Settings,
+    paperless: TaskPaperless,
+    session_factory: Factory,
+) -> None:
+    """0.6.5: "due on" is shared by invoices and tasks, so a letter shows it too."""
+    due_field = 15
+    paperless.documents[4]["custom_fields"].append({"field": due_field, "value": "2026-12-01"})
+    paperless.documents[4]["custom_fields"][0]["value"] = True  # "paid" means nothing here
+    await _ready(web, settings, paperless, session_factory)
+    async with session_factory() as db:
+        await db.execute(update(InvoiceSettings).values(due_on_field_id=due_field))
+        await db.commit()
+    letter = next(
+        i
+        for i in web.get("/api/v1/tasks?today=2026-12-04").json()["items"]
+        if i["paperless_id"] == 5
+    )
+    assert (letter["kind"], letter["due_on"], letter["due_state"]) == ("task", "2026-12-01", "none")
+
+    paperless.documents[4]["custom_fields"][0]["value"] = False
+    await _run(session_factory, settings, paperless)
+    letter = next(
+        i
+        for i in web.get("/api/v1/tasks?today=2026-12-04").json()["items"]
+        if i["paperless_id"] == 5
+    )
+    assert letter["due_state"] == "overdue"

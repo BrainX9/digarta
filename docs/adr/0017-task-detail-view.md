@@ -1,6 +1,6 @@
 # ADR-0017: Task detail view and editing Paperless-ngx documents
 
-- Status: accepted (sprint 1 of 0.6.5; extended in later sprints)
+- Status: accepted (sprints 1 and 2a of 0.6.5; notes follow in sprint 2b)
 - Date: 2026-12-07
 - Version: 0.6.5
 
@@ -23,7 +23,18 @@ Facts checked in the Paperless-ngx source (3.5.1): notes have `GET`, `POST` and 
 3. **Terminology.** The UI says "Aufgabe"/"Aufgaben" in German and "Task"/"Tasks" in English; a test keeps the other word out of each locale. Technical names (API paths, database columns, the Paperless-ngx field name "Task" created by DIGARTA) stay unchanged.
 4. **Task flag.** Before the transfer it is the existing checkbox of the review form (saved with "Save"); if the instance has no task field, the form says so. After the transfer it is edited in the task detail view.
 
+5. **Task detail view (sprint 2a).** `GET`/`PUT /api/v1/tasks/{instance_id}/{paperless_id}` (session and CSRF only, no API keys) read the document live and write the whole form through `save_document`:
+   - The request model is a strict allowlist (`extra="forbid"`): title, created, correspondent, document type, tags, ASN, custom fields, `modified` and `task`. Owner, permissions, content and storage path cannot be sent.
+   - The custom fields of the form replace the ones DIGARTA can show (a missing one was removed by the user); values DIGARTA cannot show are listed as `locked_fields`, never removed and never offered to add.
+   - `task: false` is "Done", `task: true` "Reopen", `null` leaves the task field alone. Pending form changes and the task field go out in **one** PATCH, so there is no partial success. Without a task field "Done" is refused with `not_configured`.
+   - "Due on" is the invoice due date field (`due_on_field_id`) for every document; the task list now shows it for tasks too. For invoices the view says that it is also the payment due date.
+   - A transferred document that becomes a task is not yet in the cache; DIGARTA requests a sync of that connection so the task list shows it.
+6. **Preview** is an admin setting in `system_settings.task_preview` (migration 0027, `GET`/`PUT /api/v1/admin/settings/tasks`): `thumbnail` (default) or `link`. With `thumbnail`, `GET …/thumbnail` fetches `/api/documents/{id}/thumb/` with the user's own token through the outbound client (SSRF protection), at most 2 MB, passes it on only if its first bytes are PNG, JPEG or WebP (the type sent to the browser is the detected one), and answers with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and a sandbox CSP. Nothing is stored. With `link` the endpoint answers 404 and the view shows only "Open in Paperless-ngx", which is always present as a secondary action.
+7. **Navigation.** The title in the task list opens the detail view; filters, sort order and page are kept in the URL, so "back to tasks" returns to the same list. Paperless-ngx is a small icon link. Leaving the view with unsaved changes asks first (router blocker and `beforeunload`).
+
 ## Consequences
 
 - Saving without a change makes no write request; the invoice editor behaves the same.
 - A conflict asks the user to reload instead of overwriting newer changes made in Paperless-ngx.
+- Owner and permissions are not shown: Paperless-ngx returns only a user ID, and resolving names needs extra rights the user's token may not have.
+- With the thumbnail preview, a small rendering of the document passes through DIGARTA (in memory only); admins who do not want that choose `link`.

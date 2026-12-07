@@ -26,6 +26,7 @@ from digarta.documents import export as export_module
 from digarta.ingestion.models import Document
 from digarta.main import create_app
 from digarta.paperless import cache
+from digarta.paperless.api import get_image, image_type
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
 from digarta.paperless.upload import upload as real_upload
 from digarta.storage.layout import StorageLayout
@@ -230,6 +231,15 @@ async def test_export_applies_the_approved_metadata(
     values = {item["field"]: item["value"] for item in stored["custom_fields"]}
     assert values == {ids["amount"]: "EUR12.50", ids["status"]: ids["open"]}
     assert stored["original_file_name"].endswith(".pdf")
+
+    # 0.6.5: the task detail view's thumbnail request works against the real API.
+    thumbnail = await get_image(
+        paperless.client(),
+        paperless.base_url,
+        f"documents/{document.paperless_document_id}/thumb/",
+        paperless.token,
+    )
+    assert image_type(thumbnail) in {"image/webp", "image/png", "image/jpeg"}
 
 
 async def test_duplicate_is_completed_as_already_present(

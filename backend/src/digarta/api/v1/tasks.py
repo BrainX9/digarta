@@ -4,15 +4,22 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 
-from digarta.api.v1.invoices import InvoiceSyncInfo, NamedRef, _edit_error, _syncs
+from digarta.api.v1.invoices import (
+    FieldValueInfo,
+    InvoiceSyncInfo,
+    NamedRef,
+    _edit_error,
+    _syncs,
+)
 from digarta.api.v1.paperless import get_outbound_client, get_secret_box
-from digarta.auth.dependencies import CurrentPrincipal, DbSession
+from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
-from digarta.invoices import editing, listing, tasklist
+from digarta.documents.metadata import CustomFieldValue
+from digarta.invoices import editing, listing, taskdetail, tasklist
 from digarta.outbound.client import OutboundClient
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
@@ -30,7 +37,7 @@ class TaskItem(BaseModel):
     kind: tasklist.TaskKind = Field(
         description="task (marked), invoice (open invoice only) or both"
     )
-    due_on: dt.date | None = Field(default=None, description="Only for open invoices")
+    due_on: dt.date | None = Field(default=None, description="Due date (invoices and tasks)")
     due_state: listing.DueState = listing.DueState.NONE
 
 
@@ -95,10 +102,11 @@ async def list_tasks(
                 else None,
                 created=r.created,
                 kind=kind,
-                due_on=r.due_on if kind is not tasklist.TaskKind.TASK else None,
-                due_state=r.due_state
-                if kind is not tasklist.TaskKind.TASK
-                else listing.DueState.NONE,
+                # 0.6.5: the due date is shared by invoices and tasks ("due on").
+                due_on=r.due_on,
+                due_state=listing.DueState.NONE
+                if kind is tasklist.TaskKind.TASK and r.due_state is listing.DueState.PAID
+                else r.due_state,
             )
             for r, kind in result.items
         ],
@@ -159,3 +167,217 @@ async def complete_task(
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
     return CompleteResult(changed=changed)
+
+
+# --- Task detail view (0.6.5, ADR-0017) -------------------------------------------------------
+
+
+class TaskDetailInfo(BaseModel):
+    instance_id: uuid.UUID
+    instance_name: str
+    paperless_id: int
+    paperless_url: str
+    modified: str = Field(description="Send it back when saving (conflict check)")
+    title: str
+    created: dt.date | None
+    correspondent: int | None
+    document_type: int | None
+    tags: list[int]
+    archive_serial_number: int | None
+    added: dt.datetime | None
+    custom_fields: list[FieldValueInfo] = Field(
+        description="Values DIGARTA can show; send them all back (a missing one is removed)"
+    )
+    locked_fields: list[int] = Field(
+        description="Custom fields with a value DIGARTA cannot show; always kept unchanged"
+    )
+    task_field: int | None = Field(description="None: no task field for this instance")
+    due_field: int | None = Field(description="The due date (shared with invoices)")
+    is_invoice: bool = Field(description="The document type is an invoice type")
+    is_open: bool = Field(description="Marked as a task (task field true)")
+    preview: taskdetail.Preview = Field(description="thumbnail or link (admin setting)")
+
+    @classmethod
+    def of(cls, d: taskdetail.TaskDetail) -> TaskDetailInfo:
+        return cls(
+            instance_id=d.instance.id,
+            instance_name=d.instance.name,
+            paperless_id=d.paperless_id,
+            paperless_url=f"{d.instance.base_url.rstrip('/')}/documents/{d.paperless_id}/details",
+            modified=d.modified,
+            title=d.title,
+            created=d.created,
+            correspondent=d.correspondent,
+            document_type=d.document_type,
+            tags=d.tags,
+            archive_serial_number=d.archive_serial_number,
+            added=d.added,
+            custom_fields=[
+                FieldValueInfo(field=int(str(f["field"])), value=f.get("value"))
+                for f in d.custom_fields
+            ],
+            locked_fields=d.locked_fields,
+            task_field=d.task_field,
+            due_field=d.due_field,
+            is_invoice=d.is_invoice,
+            is_open=d.is_open,
+            preview=d.preview,
+        )
+
+
+class SaveTask(BaseModel):
+    """The whole form; only fields that differ from Paperless-ngx are written."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    modified: str = Field(max_length=64)
+    title: str = Field(min_length=1, max_length=128)
+    created: dt.date | None = None
+    correspondent: int | None = Field(default=None, ge=1)
+    document_type: int | None = Field(default=None, ge=1)
+    tags: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=100)
+    archive_serial_number: int | None = Field(default=None, ge=0, le=4_294_967_295)
+    custom_fields: list[CustomFieldValue] = Field(default_factory=list, max_length=100)
+    task: bool | None = Field(
+        default=None, description="false: done, true: reopen, null: leave the task field alone"
+    )
+
+
+class SavedTask(BaseModel):
+    task: TaskDetailInfo
+    changed: int = Field(description="Number of changed fields; 0: nothing was written")
+
+
+_DETAIL_ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"description": "Not a synced or transferred document of the user"},
+    409: {
+        "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with "
+        "errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, "
+        "token_unreadable, or a Paperless-ngx code"
+    },
+}
+
+
+@router.get(
+    "/{instance_id}/{paperless_id}", response_model=TaskDetailInfo, responses=_DETAIL_ERRORS
+)
+async def get_task(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> TaskDetailInfo:
+    """The document as Paperless-ngx has it now (live, with the user's own token)."""
+    try:
+        detail = await taskdetail.load(
+            db, principal, instance_id, paperless_id, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return TaskDetailInfo.of(detail)
+
+
+@router.put("/{instance_id}/{paperless_id}", response_model=SavedTask, responses=_DETAIL_ERRORS)
+async def save_task(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    body: SaveTask,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> SavedTask:
+    """Write the form to Paperless-ngx; with ``task`` also done/reopen, all in one PATCH."""
+    try:
+        detail, changed = await taskdetail.save(
+            db,
+            principal,
+            instance_id,
+            paperless_id,
+            taskdetail.TaskChanges(
+                title=body.title,
+                created=body.created,
+                correspondent=body.correspondent,
+                document_type=body.document_type,
+                tags=body.tags,
+                archive_serial_number=body.archive_serial_number,
+                custom_fields=body.custom_fields,
+                task=body.task,
+            ),
+            modified=body.modified,
+            box=box,
+            client=client,
+            now=now,
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return SavedTask(task=TaskDetailInfo.of(detail), changed=changed)
+
+
+@router.get(
+    "/{instance_id}/{paperless_id}/thumbnail",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/webp": {}, "image/png": {}, "image/jpeg": {}}},
+        **_DETAIL_ERRORS,
+    },
+)
+async def get_task_thumbnail(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> Response:
+    """The Paperless-ngx thumbnail (only if admins chose thumbnails); never cached."""
+    try:
+        image = await taskdetail.thumbnail(
+            db, principal, instance_id, paperless_id, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "thumbnail not found") from None
+    except editing.InvoiceEditError as exc:
+        raise _edit_error(exc) from None
+    return Response(
+        content=image.body,
+        media_type=image.media_type,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
+
+
+settings_router = APIRouter(prefix="/api/v1/admin/settings", tags=["admin"])
+
+
+class TaskSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preview: taskdetail.Preview = Field(
+        description="thumbnail: DIGARTA shows the Paperless-ngx thumbnail; link: only a link"
+    )
+
+
+@settings_router.get("/tasks", response_model=TaskSettings)
+async def get_task_settings(_: AdminPrincipal, db: DbSession) -> TaskSettings:
+    return TaskSettings(preview=await taskdetail.preview_mode(db))
+
+
+@settings_router.put("/tasks", response_model=TaskSettings)
+async def update_task_settings(
+    body: TaskSettings, principal: AdminPrincipal, db: DbSession, now: Now
+) -> TaskSettings:
+    """How the task detail view shows the document (for all users)."""
+    return TaskSettings(
+        preview=await taskdetail.set_preview_mode(db, principal, body.preview, now=now)
+    )

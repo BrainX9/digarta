@@ -36,6 +36,8 @@ class PaperlessErrorCode(StrEnum):
     # The next page repeated entries already read: page parameters do not reach Paperless-ngx
     # (seen behind a reverse proxy that drops the query string).
     PAGINATION_IGNORED = "pagination_ignored"
+    # 404: the document (or its thumbnail) does not exist (any more) for this token.
+    NOT_FOUND = "not_found"
 
 
 class PaperlessError(Exception):
@@ -176,3 +178,49 @@ def _username(ui_settings: object) -> str | None:
     if not isinstance(username, str):
         return None
     return clean_text(username, _MAX_USERNAME_LENGTH) or None
+
+
+# Thumbnails (0.6.5): only these image formats, recognised by their first bytes.
+MAX_IMAGE_BYTES: Final = 2 * 1024 * 1024
+_IMAGE_SIGNATURES: Final = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+)
+
+
+def image_type(body: bytes) -> str | None:
+    """The media type of a PNG, JPEG or WebP image, judged by its content, else ``None``."""
+    if len(body) >= 12 and body[:4] == b"RIFF" and body[8:12] == b"WEBP":
+        return "image/webp"
+    for signature, media_type in _IMAGE_SIGNATURES:
+        if body.startswith(signature):
+            return media_type
+    return None
+
+
+async def get_image(client: OutboundClient, base_url: str, path: str, token: str) -> bytes:
+    """GET an image (a thumbnail), at most ``MAX_IMAGE_BYTES``; check ``image_type`` before use.
+
+    Raises ``PaperlessError`` like ``get_json``; 404 becomes ``not_found``.
+    """
+    try:
+        response = await client.request(
+            "GET",
+            api_url(base_url, path),
+            headers={"Authorization": f"Token {token}", "Accept": ACCEPT},
+            max_bytes=MAX_IMAGE_BYTES,
+        )
+    except OutboundError as exc:
+        raise PaperlessError(exc.code.value) from None
+    if response.status_code in {401, 403, 404, 406}:
+        raise PaperlessError(
+            {
+                401: PaperlessErrorCode.TOKEN_REJECTED,
+                403: PaperlessErrorCode.PERMISSION_DENIED,
+                404: PaperlessErrorCode.NOT_FOUND,
+                406: PaperlessErrorCode.UNSUPPORTED_VERSION,
+            }[response.status_code]
+        )
+    if response.status_code != 200:
+        raise PaperlessError(OutboundErrorCode.INVALID_RESPONSE)
+    return response.body

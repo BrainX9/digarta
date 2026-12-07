@@ -56,6 +56,7 @@ function api(state: () => PaperlessOverview, extra: Handlers = {}, me: object = 
     "GET /api/v1/auth/me": () => json(me),
     "GET /api/v1/meta": () => json(META),
     "GET /api/v1/paperless/instances": () => json(state()),
+    "GET /api/v1/admin/settings/tasks": () => json({ preview: "thumbnail" }),
     ...extra,
   });
 }
@@ -484,7 +485,9 @@ describe("administration", () => {
     expect(await screen.findByRole("heading", { name: "Administration" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/admin/paperless");
     const sections = screen.getByRole("navigation", { name: "Administration sections" });
-    await userEvent.setup().click(within(sections).getByRole("link", { name: "Invoices" }));
+    await userEvent
+      .setup()
+      .click(within(sections).getByRole("link", { name: "Invoices and tasks" }));
     expect(await screen.findByText(/Add an instance under/)).toBeInTheDocument();
   });
 });

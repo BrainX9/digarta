@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import type {
   DocumentInfo,
@@ -49,7 +50,7 @@ interface Draft {
   custom: { field: number; value: unknown }[];
 }
 
-const SELECT_CLASS =
+export const SELECT_CLASS =
   "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700";
 
 function titleFrom(filename: string | null | undefined): string {
@@ -87,7 +88,7 @@ function contentOf(draft: Draft, instanceId: string): RevisionContent {
   };
 }
 
-function errorText(t: TFunction, code: string): string {
+export function errorText(t: TFunction, code: string): string {
   return t(`metadata.fieldErrors.${code}`, { defaultValue: t("metadata.fieldErrors.invalid") });
 }
 
@@ -117,6 +118,7 @@ export function MetadataEditor({ document }: { document: DocumentInfo }) {
       {document.approved_revision && document.approved_at && (
         <ApprovalBanner
           document={document}
+          instanceId={current?.instance_id}
           instanceUrl={overview.data.instances.find((i) => i.id === current?.instance_id)?.base_url}
         />
       )}
@@ -314,9 +316,11 @@ const TRANSFERRING: ReadonlySet<DocumentInfo["state"]> = new Set([
 
 function ApprovalBanner({
   document,
+  instanceId,
   instanceUrl,
 }: {
   document: DocumentInfo;
+  instanceId: string | undefined;
   instanceUrl: string | undefined;
 }) {
   const { t, i18n } = useTranslation();
@@ -391,6 +395,15 @@ function ApprovalBanner({
             <span className="block text-slate-700">{t("metadata.export.foundByChecksum")}</span>
           )}
         </p>
+      )}
+      {document.state === "COMPLETED" && paperlessId && instanceId && (
+        // 0.6.5: the one place to change a transferred document (task flag, due date, metadata).
+        <Link
+          className="mt-2 inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          to={`/tasks/${instanceId}/${String(paperlessId)}`}
+        >
+          {t("metadata.export.edit")}
+        </Link>
       )}
       {message && (
         <p role="alert" className="mt-2 text-red-800">
@@ -611,7 +624,7 @@ function MetadataForm({
           )}
           <CustomFields
             fields={data.custom_fields}
-            hidden={data.task_field ?? null}
+            hidden={data.task_field == null ? [] : [data.task_field]}
             values={draft.custom}
             errorFor={(index) => fieldError(`custom_fields[${String(index)}]`)}
             onChange={(custom) => {
@@ -666,7 +679,7 @@ function MetadataForm({
   );
 }
 
-function TextField({
+export function TextField({
   id,
   label,
   value,
@@ -709,7 +722,7 @@ function TextField({
   );
 }
 
-function SelectField({
+export function SelectField({
   id,
   label,
   value,
@@ -749,7 +762,7 @@ function SelectField({
   );
 }
 
-function TagPicker({
+export function TagPicker({
   tags,
   selected,
   error,
@@ -843,28 +856,33 @@ function TaskCheckbox({
   );
 }
 
-function CustomFields({
+export function CustomFields({
   fields,
   hidden,
+  locked = [],
   values,
   errorFor,
   onChange,
 }: {
   fields: CustomField[];
-  hidden: number | null; // shown elsewhere (the task checkbox)
+  hidden: readonly number[]; // shown elsewhere (task checkbox, due date)
+  locked?: readonly number[]; // set in Paperless-ngx but not shown: never offered to add
   values: { field: number; value: unknown }[];
   errorFor: (index: number) => string | undefined;
   onChange: (values: { field: number; value: unknown }[]) => void;
 }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState("");
-  const unused = fields.filter((f) => f.id !== hidden && !values.some((v) => v.field === f.id));
-  if (fields.every((f) => f.id === hidden)) return null;
+  const unused = fields.filter(
+    (f) =>
+      !hidden.includes(f.id) && !locked.includes(f.id) && !values.some((v) => v.field === f.id),
+  );
+  if (fields.every((f) => hidden.includes(f.id))) return null;
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium text-slate-900">{t("metadata.customFields")}</legend>
       {values.map((item, index) => {
-        if (item.field === hidden) return null;
+        if (hidden.includes(item.field)) return null;
         const definition = fields.find((f) => f.id === item.field);
         return (
           <div key={item.field} className="flex items-end gap-2">
