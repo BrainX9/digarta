@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-07
+
+Update: back up as usual, set `DIGARTA_VERSION=0.6.5` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migration 0027 runs automatically and sets the task preview to "thumbnail"; admins who do not want document thumbnails to pass through DIGARTA switch it to "link" under Administration → Invoices and tasks. Markdown notes are shown formatted in Paperless-ngx 3.5 and later.
+
 ### Added
 
 - **Task detail view** (ADR-0017): a task opens in DIGARTA instead of Paperless-ngx. Edit title, date, ASN, correspondent, document type, tags and custom fields, set "Due on", mark it "Done" or "Reopen" it; pending changes and "Done" are saved together in one write, only changed values are sent, and a document changed meanwhile in Paperless-ngx is never overwritten. Unsaved changes are protected when leaving the page. `GET`/`PUT /api/v1/tasks/{instance_id}/{paperless_id}`.

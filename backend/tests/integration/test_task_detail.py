@@ -123,8 +123,10 @@ async def test_detail_shows_the_live_document(
     web: TestClient, settings: Settings, paperless: Paperless, session_factory: Factory
 ) -> None:
     instance_id = await _ready(web, settings, paperless, session_factory)
+    before = len(paperless.requests)
     response = web.get(_url(instance_id))
     assert response.status_code == 200, response.text
+    assert len(paperless.requests) == before + 1  # one request to Paperless-ngx, nothing more
     detail = response.json()
     assert (detail["title"], detail["tags"], detail["created"]) == (
         "Rechnung 1",
