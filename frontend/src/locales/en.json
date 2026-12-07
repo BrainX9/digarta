@@ -184,7 +184,10 @@
       "ai_rejected": "The AI provider refused the request (key, model or limit).",
       "ai_invalid_output": "The AI model did not give a usable answer.",
       "ai_output_truncated": "The AI model's answer was cut off at the output limit. Reasoning models often need many more output tokens: an administrator can raise the limits under Administration → AI providers.",
-      "ai_privacy_blocked": "The chosen AI model is not allowed for this document's privacy class; nothing was sent."
+      "ai_privacy_blocked": "The chosen AI model is not allowed for this document's privacy class; nothing was sent.",
+      "default_tag_forbidden": "The default tag is missing in Paperless-ngx and your account may not create tags. Nothing was sent. Create the tag (or have it created) and retry.",
+      "default_tag_ambiguous": "Paperless-ngx has several tags with the default tag's name. Nothing was sent. Clean up the tags and retry.",
+      "default_tag_invalid": "The default tag of this instance has no valid name. Nothing was sent."
     },
     "stages": {
       "ocr": "processing (text and OCR)",
@@ -1239,6 +1242,67 @@
       "exportNo": "Transfer by hand",
       "blocked": "\"{{name}}\": {{action}} lacks the permission",
       "problems": "\"{{name}}\" has problems: {{problems}}"
+    }
+  },
+  "automationLog": {
+    "title": "Automation",
+    "status": {
+      "waiting": "waiting for text recognition",
+      "suggesting": "suggestion running",
+      "ready": "suggestion ready",
+      "approval_wait": "waiting for your approval, then it is transferred",
+      "done": "finished",
+      "stopped": "stopped"
+    },
+    "step": {
+      "intake": "Upload",
+      "plan": "Rules evaluated",
+      "suggest": "Suggestion",
+      "approve": "Approval",
+      "export": "Transfer"
+    },
+    "result": {
+      "done": "done",
+      "started": "started",
+      "skipped": "skipped",
+      "stopped": "stopped"
+    },
+    "class": "class {{value}}",
+    "reason": {
+      "privacy_class": "the model may not see documents of this class",
+      "model_unclassified": "the model is not classified",
+      "model_unavailable": "the model is not available",
+      "external_disabled": "external AI is switched off",
+      "not_allowed": "no \"automation\" permission",
+      "missing_fields": "correspondent or document type missing",
+      "incomplete_suggestion": "the suggestion was incomplete",
+      "text_truncated": "the text was too long for the model",
+      "rule_conflict": "rules disagree",
+      "correspondent_unresolved": "a correspondent must be created first",
+      "document_type_not_allowed": "document type not meant for automatic approval",
+      "invalid_metadata": "invalid metadata",
+      "instance_unavailable": "no matching Paperless-ngx instance",
+      "not_connected": "no connection to the instance",
+      "metadata_unavailable": "metadata still missing",
+      "ai_timeout": "the AI did not answer in time",
+      "ai_unavailable": "the AI was not reachable",
+      "ai_rejected": "the AI refused",
+      "ai_invalid_output": "the AI's answer was unusable",
+      "ai_output_truncated": "the AI's answer was too long",
+      "wrong_state": "the state changed"
+    }
+  },
+  "defaultTag": {
+    "title": "Default tag",
+    "intro": "Every transfer to this instance also gets this tag. If it is missing, DIGARTA creates it with the user's account at the first transfer (without owner, without automatic matching). If it cannot be found or created, the transfer is stopped.",
+    "enabled": "Use a default tag",
+    "name": "Tag name",
+    "hint": "Case does not matter when looking it up.",
+    "save": "Save",
+    "saved": "Saved.",
+    "errors": {
+      "name_required": "Please enter a name.",
+      "error": "That did not work."
     }
   }
 }

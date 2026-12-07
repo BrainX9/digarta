@@ -48,6 +48,7 @@ from digarta.paperless.metadata import MetadataKind
 from digarta.paperless.models import PaperlessConnection, PaperlessMetadata
 from digarta.processing.models import DocumentText
 from digarta.rules import learned
+from digarta.rules import runner as automation_runner
 from digarta.rules.evaluate import resolve
 from digarta.rules.examples import ExampleQuery, collect, render
 from digarta.rules.examples import budget as example_budget
@@ -354,6 +355,9 @@ class SuggestionRunner:
         if document.state == S.AI_PROCESSING:
             change_state(document, S.FAILED, now=self.now(), error_code=code)
             await db.commit()
+            await automation_runner.after_suggestion_failed(
+                self.factory, document_id, code.value, self.now()
+            )
 
     async def _suggest(
         self,
@@ -494,6 +498,12 @@ class SuggestionRunner:
         checked = await learned.usable(db, locked.owner_id, instance_id, known, task_field)
         resolution = resolve(as_rules(checked), await facts_for(db, locked, merged, pages))
         ruled = apply_resolution(merged, start, resolution, task_field)
+        # 0.7.0 (ADR-0019): if an automation started this suggestion, its metadata comes on top.
+        overlaid = await automation_runner.overlay_for(
+            db, locked.id, ruled.content, ruled.provenance, known, task_field
+        )
+        if overlaid is not None:
+            ruled.content, ruled.provenance = overlaid
         content = RevisionContent.model_validate(ruled.content)
         report = (
             suggestion.report
@@ -518,6 +528,7 @@ class SuggestionRunner:
         db.add(revision)
         locked.revision_count = revision.number
         change_state(locked, S.REVIEW_REQUIRED, now=now)
+        await automation_runner.after_suggestion(db, locked.id, now)
         await record_event(
             db,
             action="document.suggest",

@@ -35,6 +35,7 @@ from digarta.paperless.api import (
     send_json,
 )
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+from digarta.paperless.tags import ensure_tag
 from digarta.paperless.upload import upload as real_upload
 from digarta.storage.layout import StorageLayout
 from tests.integration.test_api_keys_api import _signed_in
@@ -264,6 +265,25 @@ async def test_export_applies_the_approved_metadata(
     assert [n.id for n in parse_notes(listed, None)] == [note.id]
     left = await send_json(client, base, "DELETE", path, token, None, params={"id": note.id})
     assert parse_notes(left, None) == []
+
+    # 0.7.0: the default tag is created once, without owner and automatic matching, then reused.
+    async with session_factory() as db:
+        first = await ensure_tag(
+            db, client, instance_id=uuid.uuid4(), base_url=base, token=token, name="DIGARTA Test"
+        )
+        await db.commit()
+    async with session_factory() as db:
+        again = await ensure_tag(
+            db, client, instance_id=uuid.uuid4(), base_url=base, token=token, name="digarta test"
+        )
+        await db.commit()
+    assert again == first
+    created = paperless.api("GET", f"tags/{first}/")
+    assert (created["name"], created["owner"], created["matching_algorithm"]) == (
+        "DIGARTA Test",
+        None,
+        0,
+    )
 
 
 async def test_duplicate_is_completed_as_already_present(

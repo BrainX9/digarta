@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Navigate, useParams } from "react-router";
 
 import { useCurrentUser } from "@/api/queries";
+import { AdminDefaultTag } from "@/components/AdminDefaultTag";
 import { AdminInvoices } from "@/components/AdminInvoices";
 import { AdminTaskSettings } from "@/components/AdminTaskSettings";
 import { AdminUsers } from "@/components/AdminUsers";
@@ -36,7 +37,12 @@ export function AdminPage() {
           </NavLink>
         ))}
       </nav>
-      {section === "paperless" && <AdminInstances />}
+      {section === "paperless" && (
+        <>
+          <AdminInstances />
+          <AdminDefaultTag />
+        </>
+      )}
       {section === "invoices" && (
         <>
           <AdminInvoices />

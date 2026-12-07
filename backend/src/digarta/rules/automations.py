@@ -280,6 +280,7 @@ async def intake(db: AsyncSession, document: Document, *, now: datetime) -> Auto
         INTAKE_STEP,
         now,
         status="done",
+        base_class=base,
         matched=result.matched,
         pending=result.pending,
         blocked=result.blocked,

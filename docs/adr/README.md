@@ -23,3 +23,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0017](0017-task-detail-view.md) | Task detail view and editing Paperless-ngx documents | accepted |
 | [0018](0018-learned-rules.md) | Learned rules, provenance and preparation for RAG | accepted |
 | [0019](0019-automation-rules.md) | Automation rules | accepted |
+| [0020](0020-default-tag.md) | Default tag per Paperless-ngx instance | accepted |

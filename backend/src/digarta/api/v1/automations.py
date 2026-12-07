@@ -17,7 +17,8 @@ from sqlalchemy import select
 from digarta.audit.service import Outcome, record_event
 from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSession
 from digarta.auth.permissions import ObjectNotFoundError
-from digarta.rules import automations
+from digarta.ingestion.models import Document
+from digarta.rules import automations, runner
 from digarta.rules.automation import Actions, AutomationBody
 from digarta.rules.model import AutomationCondition, Consequence
 from digarta.rules.models import AutomationRule
@@ -229,6 +230,35 @@ async def test_automations(
         allowed=report.allowed,
         blocked=plan.blocked,
         problems=report.problems,
+    )
+
+
+class AutomationRunInfo(BaseModel):
+    """The automation log of one document: steps with status, time and reason; no content."""
+
+    status: str = Field(description="waiting, suggesting, ready, approval_wait, done, stopped")
+    steps: list[dict[str, Any]]
+    created_at: datetime
+    updated_at: datetime
+
+
+@router.get(
+    "/runs/{document_id}",
+    response_model=AutomationRunInfo | None,
+    responses={404: _ERRORS[404]},
+)
+async def automation_run(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> AutomationRunInfo | None:
+    """``null`` if no automation acted on this document."""
+    owner = await db.scalar(select(Document.owner_id).where(Document.id == document_id))
+    if owner is None or owner != principal.user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found")
+    run = await runner.run_of(db, document_id)
+    if run is None:
+        return None
+    return AutomationRunInfo(
+        status=run.status, steps=run.steps, created_at=run.created_at, updated_at=run.updated_at
     )
 
 

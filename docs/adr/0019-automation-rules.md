@@ -1,6 +1,6 @@
 # ADR-0019: Automation rules
 
-- Status: accepted (0.7.0 sprint 2a: model, management, privacy class at upload; sprint 2b adds the automatic processing)
+- Status: accepted (0.7.0 sprints 2a and 2b)
 - Date: 2026-12-07
 - Version: 0.7.0
 
@@ -68,6 +68,35 @@ Decided by the Product Owner on 2026-12-07.
 
    Nothing is changed, no AI is asked, nothing is transferred.
 
+9. **Execution after text recognition (sprint 2b).** The transaction that makes a document `READY_FOR_ANALYSIS` starts a waiting run (job `automate_document`; queueing lock per document). Run states:
+
+   | State | Meaning |
+   |---|---|
+   | `waiting` | intake done, waiting for text recognition |
+   | `suggesting` | the automation started an AI suggestion |
+   | `ready` | the automation's suggestion is stored; approval is decided next |
+   | `approval_wait` | automatic export is on; the user approves by hand |
+   | `done` / `stopped` | finished / a step could not run (reason in the log) |
+
+   The job evaluates all rules again, now including content conditions, against the rules and permission of **now**. It then sets the final class (strictest; lowering only with the permission; audited) and starts the suggestion:
+   - **AI:** `ai_denial` decides with the class just set; a refusal stops the run. No other model is tried and the class is not changed to make it pass.
+   - **Learned rules or only the automation's metadata:** the suggestion is a local revision with source `rules`; nothing leaves DIGARTA.
+
+   The automation's metadata is applied on top of the suggestion (automation before learned rule before AI, provenance `automation`). If one of its references is stale, nothing of it is applied.
+
+10. **Automatic approval** (job `continue_automation`) only if the owner still has the permission and all of these hold:
+    - the current revision is the suggestion;
+    - its report has no dropped field, truncated text, rule conflict or correspondent still to be created;
+    - correspondent **and** document type are set;
+    - the document type is allowed by the rule, if limited;
+    - all IDs are valid.
+
+    The AI's own confidence is never used. The approval is the normal `approve()` (file hash, revision binding) with the worker acting for the owner (`auth_method = "automation"`), audited as `automation.approve`. Otherwise the step is logged as skipped with its reason, and the document waits for the user.
+
+11. **Automatic export** only after a valid approval, automatic or manual (variants B and C are independent switches), and only with the permission at that moment. It is the normal `start_export()` with its state machine and reconciliation (ADR-0007), audited as `automation.export`. An approval alone never exports; a failed AI call stops the run; a manual retry of the AI stage does not restart the automation.
+
+12. **Idempotency and concurrency.** Every step locks the document and the run row, acts only if both are in the expected state, and records itself in the log. Repeated or parallel jobs therefore change nothing (tested with parallel calls: one approval, one export job). Export duplicates are prevented by the existing reconciliation; DIGARTA does not promise exactly-once delivery beyond what Paperless-ngx allows.
+
 ## Threat model (additions)
 
 | Threat | Control |
@@ -77,7 +106,9 @@ Decided by the Product Owner on 2026-12-07.
 | Unauthorised lowering of the class, automatic AI, approval or export | `automation_allowed` checked at save and at execution; the class rule is fail-safe (strictest wins); ADR-0014 policy unchanged |
 | Mass assignment or unknown actions | Strict models (`extra="forbid"`), fixed action list |
 | A document's text influences its own class through a content condition | **Accepted residual risk (PO decision 2026-12-07):** content conditions may also lower the class. Mitigations: only with the admin's permission, a warning in the editor, the strictest matching class wins, every change is audited with the rule IDs |
-| Endless or repeated processing | One run per document (unique constraint); automations act only on new uploads |
+| Endless or repeated processing | One run per document (unique constraint); state checks under row locks; a manual retry never restarts the automation; automations act only on new uploads |
+| Automatic approval of a poor suggestion | Strict criteria (no dropped fields, no conflicts, correspondent and type set, IDs valid), never AI confidence |
+| Automatic export without approval, or approval implying export | Separate switches; export only from `APPROVED` with a valid approval, checked by the normal export path |
 | Rules of another user | Owner in every query; foreign IDs answer 404 |
 
 ## Consequences

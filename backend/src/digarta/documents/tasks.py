@@ -34,6 +34,7 @@ from digarta.jobs.enqueue import defer_in_transaction
 from digarta.jobs.maintenance import session_factory
 from digarta.processing.models import DocumentText, TextSource
 from digarta.processing.runner import Extraction, ExtractionError, extract_text, limits_for
+from digarta.rules import runner as automation_runner
 from digarta.storage.files import (
     OriginalModifiedError,
     delete_document_files,
@@ -140,6 +141,8 @@ async def _process(factory: Factory, document_id: uuid.UUID) -> None:
             if kind is FileKind.EML:
                 await _replace_attachments(db, document_id, extraction)
             change_state(document, DocumentState.READY_FOR_ANALYSIS, now=_now())
+            # 0.7.0 (ADR-0019): a waiting automation continues, in the same transaction.
+            await automation_runner.on_text_ready(db, document)
             await db.commit()
 
 

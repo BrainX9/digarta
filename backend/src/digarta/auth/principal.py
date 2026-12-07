@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from digarta.core.config import Settings
 from digarta.users.models import Role
 
-type AuthMethod = Literal["session", "api_key"]
+# "automation": an action the worker takes for the owner because of their automation rule
+# (0.7.0, ADR-0019); never the result of a request.
+type AuthMethod = Literal["session", "api_key", "automation"]
 
 
 class Scope(StrEnum):
