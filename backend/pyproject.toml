@@ -1,6 +1,6 @@
 [project]
 name = "digarta"
-version = "0.6.0"
+version = "0.6.5"
 description = "Prepares documents for Paperless-ngx with local OCR, AI metadata suggestions and explicit user approval."
 readme = "README.md"
 license = "AGPL-3.0-only"
