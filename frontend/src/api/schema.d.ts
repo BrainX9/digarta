@@ -191,6 +191,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Settings */
+        get: operations["get_task_settings_api_v1_admin_settings_tasks_get"];
+        /**
+         * Update Task Settings
+         * @description How the task detail view shows the document (for all users).
+         */
+        put: operations["update_task_settings_api_v1_admin_settings_tasks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/update": {
         parameters: {
             query?: never;
@@ -947,6 +968,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{instance_id}/{paperless_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task
+         * @description The document as Paperless-ngx has it now (live, with the user's own token).
+         */
+        get: operations["get_task_api_v1_tasks__instance_id___paperless_id__get"];
+        /**
+         * Save Task
+         * @description Write the form to Paperless-ngx; with ``task`` also done/reopen, all in one PATCH.
+         */
+        put: operations["save_task_api_v1_tasks__instance_id___paperless_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{instance_id}/{paperless_id}/complete": {
         parameters: {
             query?: never;
@@ -961,6 +1006,26 @@ export interface paths {
          * @description Set only the task field to false in Paperless-ngx (with the user's own token).
          */
         post: operations["complete_task_api_v1_tasks__instance_id___paperless_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{instance_id}/{paperless_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task Thumbnail
+         * @description The Paperless-ngx thumbnail (only if admins chose thumbnails); never cached.
+         */
+        get: operations["get_task_thumbnail_api_v1_tasks__instance_id___paperless_id__thumbnail_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2078,6 +2143,11 @@ export interface components {
             instances: components["schemas"]["UserInstanceInfo"][];
         };
         /**
+         * Preview
+         * @enum {string}
+         */
+        Preview: "thumbnail" | "link";
+        /**
          * PrivacyClass
          * @enum {integer}
          */
@@ -2240,6 +2310,33 @@ export interface components {
             base_revision: number;
             content: components["schemas"]["RevisionContent"];
         };
+        /**
+         * SaveTask
+         * @description The whole form; only fields that differ from Paperless-ngx are written.
+         */
+        SaveTask: {
+            /** Archive Serial Number */
+            archive_serial_number?: number | null;
+            /** Correspondent */
+            correspondent?: number | null;
+            /** Created */
+            created?: string | null;
+            /** Custom Fields */
+            custom_fields?: components["schemas"]["CustomFieldValue"][];
+            /** Document Type */
+            document_type?: number | null;
+            /** Modified */
+            modified: string;
+            /** Tags */
+            tags?: number[];
+            /**
+             * Task
+             * @description false: done, true: reopen, null: leave the task field alone
+             */
+            task?: boolean | null;
+            /** Title */
+            title: string;
+        };
         /** SavedRevisionInfo */
         SavedRevisionInfo: {
             /**
@@ -2249,6 +2346,15 @@ export interface components {
             created: boolean;
             document: components["schemas"]["DocumentInfo"];
             revision: components["schemas"]["RevisionInfo"];
+        };
+        /** SavedTask */
+        SavedTask: {
+            /**
+             * Changed
+             * @description Number of changed fields; 0: nothing was written
+             */
+            changed: number;
+            task: components["schemas"]["TaskDetailInfo"];
         };
         /**
          * Scope
@@ -2343,6 +2449,71 @@ export interface components {
             /** Parent */
             parent: number | null;
         };
+        /** TaskDetailInfo */
+        TaskDetailInfo: {
+            /** Added */
+            added: string | null;
+            /** Archive Serial Number */
+            archive_serial_number: number | null;
+            /** Correspondent */
+            correspondent: number | null;
+            /** Created */
+            created: string | null;
+            /**
+             * Custom Fields
+             * @description Values DIGARTA can show; send them all back (a missing one is removed)
+             */
+            custom_fields: components["schemas"]["FieldValueInfo"][];
+            /** Document Type */
+            document_type: number | null;
+            /**
+             * Due Field
+             * @description The due date (shared with invoices)
+             */
+            due_field: number | null;
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Instance Name */
+            instance_name: string;
+            /**
+             * Is Invoice
+             * @description The document type is an invoice type
+             */
+            is_invoice: boolean;
+            /**
+             * Is Open
+             * @description Marked as a task (task field true)
+             */
+            is_open: boolean;
+            /**
+             * Locked Fields
+             * @description Custom fields with a value DIGARTA cannot show; always kept unchanged
+             */
+            locked_fields: number[];
+            /**
+             * Modified
+             * @description Send it back when saving (conflict check)
+             */
+            modified: string;
+            /** Paperless Id */
+            paperless_id: number;
+            /** Paperless Url */
+            paperless_url: string;
+            /** @description thumbnail or link (admin setting) */
+            preview: components["schemas"]["Preview"];
+            /** Tags */
+            tags: number[];
+            /**
+             * Task Field
+             * @description None: no task field for this instance
+             */
+            task_field: number | null;
+            /** Title */
+            title: string;
+        };
         /** TaskItem */
         TaskItem: {
             correspondent: components["schemas"]["NamedRef"] | null;
@@ -2351,7 +2522,7 @@ export interface components {
             document_type: components["schemas"]["NamedRef"] | null;
             /**
              * Due On
-             * @description Only for open invoices
+             * @description Due date (invoices and tasks)
              */
             due_on?: string | null;
             /** @default none */
@@ -2401,6 +2572,11 @@ export interface components {
             syncs: components["schemas"]["InvoiceSyncInfo"][];
             /** Total */
             total: number;
+        };
+        /** TaskSettings */
+        TaskSettings: {
+            /** @description thumbnail: DIGARTA shows the Paperless-ngx thumbnail; link: only a link */
+            preview: components["schemas"]["Preview"];
         };
         /** TaskView */
         TaskView: {
@@ -3256,6 +3432,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AISettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_settings_api_v1_admin_settings_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSettings"];
+                };
+            };
+        };
+    };
+    update_task_settings_api_v1_admin_settings_tasks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSettings"];
                 };
             };
             /** @description Validation Error */
@@ -5204,6 +5433,102 @@ export interface operations {
             };
         };
     };
+    get_task_api_v1_tasks__instance_id___paperless_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailInfo"];
+                };
+            };
+            /** @description Not a synced or transferred document of the user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_task_api_v1_tasks__instance_id___paperless_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTask"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTask"];
+                };
+            };
+            /** @description Not a synced or transferred document of the user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     complete_task_api_v1_tasks__instance_id___paperless_id__complete_post: {
         parameters: {
             query?: never;
@@ -5233,6 +5558,54 @@ export interface operations {
                 content?: never;
             };
             /** @description not_configured, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, unavailable, …): nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_thumbnail_api_v1_tasks__instance_id___paperless_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Not a synced or transferred document of the user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_configured, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
             409: {
                 headers: {
                     [name: string]: unknown;

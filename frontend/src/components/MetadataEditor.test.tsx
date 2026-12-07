@@ -541,6 +541,11 @@ describe("transfer to Paperless-ngx", () => {
     await renderApp(`/documents/${ID}`);
     const link = await screen.findByRole("link", { name: "In Paperless-ngx as document #42." });
     expect(link).toHaveAttribute("href", "http://paperless:8000/documents/42/details");
+    // 0.6.5: edit the transferred document in the task detail view.
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      `/tasks/${INSTANCE}/42`,
+    );
     if (note) expect(screen.getByText(note)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Transfer to Paperless-ngx" }),

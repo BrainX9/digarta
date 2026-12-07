@@ -199,7 +199,10 @@ async def test_sends_only_changes_and_keeps_every_other_field(
     async with session_factory() as db:
         row = await db.scalar(select(InvoiceDocument).where(InvoiceDocument.paperless_id == 1))
         event = await db.scalar(
-            select(AuditEvent).where(AuditEvent.action == "paperless_document.update")
+            select(AuditEvent).where(
+                AuditEvent.action == "paperless_document.update",
+                AuditEvent.object_id == f"{instance_id}:1",
+            )
         )
     assert row is not None
     assert (row.document_type_id, row.created) == (6, date(2026, 12, 1))

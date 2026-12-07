@@ -273,6 +273,9 @@ class DocumentChanges:
     values: Mapping[str, object] = field(default_factory=dict)
     custom_fields: Sequence[CustomFieldValue] = ()
     removed_fields: frozenset[int] = frozenset()
+    # True: ``custom_fields`` is the whole form; a field DIGARTA can show that is missing there
+    # was removed by the user. Values DIGARTA cannot show are never removed this way.
+    replace_fields: bool = False
 
 
 @dataclass(frozen=True)
@@ -363,7 +366,14 @@ async def save_document(
         if entry.field not in old_values or old_values[entry.field] != entry.value:
             set_values[entry.field] = entry.value
             changed_indexes.add(index)
-    removed = frozenset(f for f in changes.removed_fields if f in old_values) - set(set_values)
+    to_remove = set(changes.removed_fields)
+    if changes.replace_fields:
+        shown = current.item["custom_fields"]
+        sent = {entry.field for entry in changes.custom_fields}
+        to_remove |= {
+            int(str(f["field"])) for f in (shown if isinstance(shown, list) else [])
+        } - sent
+    removed = frozenset(f for f in to_remove if f in old_values) - set(set_values)
 
     title = changes.values.get("title")
     tags = list(changes.values.get("tags") or [])  # type: ignore[call-overload]

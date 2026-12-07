@@ -417,7 +417,8 @@
       "reconciling": "Checking with Paperless-ngx whether the transfer arrived…",
       "done": "In Paperless-ngx as document #{{id}}.",
       "alreadyPresent": "Paperless-ngx already had this file; the existing document was kept unchanged.",
-      "foundByChecksum": "The transfer was confirmed by finding the file in Paperless-ngx."
+      "foundByChecksum": "The transfer was confirmed by finding the file in Paperless-ngx.",
+      "edit": "Edit"
     },
     "suggest": {
       "title": "Suggestion by an AI model",
@@ -775,7 +776,7 @@
     "onlyAdmins": "Only administrators can open this area.",
     "tabs": {
       "paperless": "Paperless-ngx instances",
-      "invoices": "Invoices",
+      "invoices": "Invoices and tasks",
       "ai-providers": "AI providers"
     }
   },
@@ -837,6 +838,61 @@
       "token_rejected": "Paperless-ngx rejected your token. The task is still open.",
       "not_connected": "You have no connection to this instance.",
       "error": "That did not work. The task is still open."
+    },
+    "detail": {
+      "back": "Back to tasks",
+      "meta": "{{instance}} · Paperless document {{id}}",
+      "added": "added on {{date}}",
+      "open": "Open",
+      "done": "Done",
+      "invoice": "Invoice",
+      "reopen": "Reopen",
+      "openInPaperless": "Open in Paperless-ngx",
+      "noTaskField": "No task field is set up for this instance, so \"Done\" is not available. An administrator sets it up in the invoice settings.",
+      "doneSavesForm": "\"Done\" also saves your unsaved changes.",
+      "due": "Due on",
+      "dueIsInvoiceDue": "Also the payment due date of the invoice.",
+      "noDueField": "No field for \"Due on\" is set up for this instance (invoice settings, field \"Due date\").",
+      "metadata": "Metadata",
+      "lockedFields": "Some fields have values DIGARTA cannot show (very long texts or lists). They stay unchanged.",
+      "preview": "Preview",
+      "previewLink": "The preview is turned off. Open the document in Paperless-ngx.",
+      "previewFailed": "The thumbnail could not be loaded. Open the document in Paperless-ngx.",
+      "thumbnailAlt": "Thumbnail of \"{{title}}\"",
+      "saved": "Saved.",
+      "unchanged": "Nothing changed; Paperless-ngx was not modified.",
+      "doneSaved": "Saved as done.",
+      "reopened": "Reopened.",
+      "reload": "Reload",
+      "unsaved": "You have unsaved changes. They are lost if you leave this page.",
+      "stay": "Stay",
+      "leave": "Discard and leave",
+      "errors": {
+        "not_found": "This document is not among your tasks or transferred documents; sync with Paperless.",
+        "conflict": "The document was changed in Paperless-ngx meanwhile. Reload it and repeat your change.",
+        "invalid_metadata": "Some values are not valid; check the marked fields.",
+        "not_configured": "No task field is set up for this instance.",
+        "metadata_unavailable": "The metadata from Paperless-ngx is still missing; refresh it on the Paperless page.",
+        "not_connected": "You have no connection to this instance.",
+        "token_rejected": "Paperless-ngx rejected your token.",
+        "permission_denied": "Your Paperless-ngx account may not change this document.",
+        "rejected": "Paperless-ngx rejected the values.",
+        "token_unreadable": "Your stored token cannot be decrypted.",
+        "encryption_unavailable": "The server has no key for stored tokens.",
+        "error": "That did not work; nothing was changed in Paperless-ngx."
+      }
+    },
+    "openFor": "Open \"{{title}}\"",
+    "openPaperlessFor": "Open \"{{title}}\" in Paperless-ngx (new tab)",
+    "settings": {
+      "title": "Tasks",
+      "intro": "How the task detail view shows the document, for all users.",
+      "preview": "Preview",
+      "thumbnail": "Thumbnail (DIGARTA loads it from Paperless-ngx with the user's token; nothing is stored)",
+      "link": "Link to Paperless-ngx only (no document content through DIGARTA)",
+      "saved": "Saved.",
+      "error": "The setting could not be saved.",
+      "loadError": "The setting could not be loaded."
     }
   },
   "correspondent": {

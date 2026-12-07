@@ -75,6 +75,7 @@ class SystemSettings(Base):
     __table_args__ = (
         CheckConstraint("id = 1", name="single_row"),
         CheckConstraint("default_document_class BETWEEN 1 AND 3", name="default_class_valid"),
+        CheckConstraint("task_preview IN ('thumbnail', 'link')", name="task_preview_valid"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, default=1)
@@ -84,6 +85,11 @@ class SystemSettings(Base):
     # Privacy class of new uploads (0.5.0, ADR-0014); class 1 unless an admin chose otherwise.
     default_document_class: Mapped[int] = mapped_column(
         SmallInteger, default=1, server_default=text("1")
+    )
+    # Task detail view (0.6.5, ADR-0017): show the Paperless-ngx thumbnail through DIGARTA
+    # ("thumbnail") or only a link to the document in Paperless-ngx ("link").
+    task_preview: Mapped[str] = mapped_column(
+        String(16), default="thumbnail", server_default=text("'thumbnail'")
     )
     updated_at: Mapped[datetime | None]
     updated_by: Mapped[uuid.UUID | None] = mapped_column(

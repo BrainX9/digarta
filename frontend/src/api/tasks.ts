@@ -70,3 +70,89 @@ export async function completeTask(item: TaskItem): Promise<CompleteResult> {
     return { kind: "error", code: "error" };
   }
 }
+
+// --- Task detail view (0.6.5, ADR-0017) ---------------------------------------------------
+
+export type TaskDetail = components["schemas"]["TaskDetailInfo"];
+export type SaveTaskBody = components["schemas"]["SaveTask"];
+export type TaskPreview = TaskDetail["preview"];
+
+export function taskQueryKey(instanceId: string, paperlessId: string) {
+  return [...tasksQueryKey, "detail", instanceId, paperlessId] as const;
+}
+
+/** One document as Paperless-ngx has it now (live, with the user's own token). */
+export function useTask(instanceId: string, paperlessId: string) {
+  return useQuery({
+    queryKey: taskQueryKey(instanceId, paperlessId),
+    queryFn: async (): Promise<TaskDetail | { error: string }> => {
+      const { data, error, response } = await api.GET(
+        "/api/v1/tasks/{instance_id}/{paperless_id}",
+        { params: { path: { instance_id: instanceId, paperless_id: Number(paperlessId) } } },
+      );
+      if (data) return data;
+      if (response.status === 404) return { error: "not_found" };
+      const detail = (error as { detail?: unknown } | undefined)?.detail;
+      return { error: typeof detail === "string" ? detail : "error" };
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export type SaveTaskResult =
+  | { kind: "ok"; task: TaskDetail; changed: number }
+  | { kind: "invalid"; errors: { field: string; code: string }[] }
+  | { kind: "error"; code: string };
+
+/** Write the form; ``task`` false = done, true = reopen, all in one request. */
+export async function saveTask(
+  instanceId: string,
+  paperlessId: number,
+  body: SaveTaskBody,
+): Promise<SaveTaskResult> {
+  try {
+    const { data, error, response } = await api.PUT("/api/v1/tasks/{instance_id}/{paperless_id}", {
+      params: { path: { instance_id: instanceId, paperless_id: paperlessId } },
+      body,
+    });
+    if (data) return { kind: "ok", task: data.task, changed: data.changed };
+    if (response.status === 404) return { kind: "error", code: "not_found" };
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    if (detail && typeof detail === "object" && "errors" in detail) {
+      return {
+        kind: "invalid",
+        errors: (detail as { errors: { field: string; code: string }[] }).errors,
+      };
+    }
+    return { kind: "error", code: typeof detail === "string" ? detail : "error" };
+  } catch {
+    return { kind: "error", code: "error" };
+  }
+}
+
+export function thumbnailUrl(instanceId: string, paperlessId: number): string {
+  return `/api/v1/tasks/${encodeURIComponent(instanceId)}/${String(paperlessId)}/thumbnail`;
+}
+
+export const taskSettingsQueryKey = ["admin", "task-settings"] as const;
+
+export function useTaskSettings() {
+  return useQuery({
+    queryKey: taskSettingsQueryKey,
+    queryFn: async () => {
+      const { data, response } = await api.GET("/api/v1/admin/settings/tasks");
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export async function saveTaskPreview(preview: TaskPreview): Promise<TaskPreview | null> {
+  try {
+    const { data } = await api.PUT("/api/v1/admin/settings/tasks", { body: { preview } });
+    return data?.preview ?? null;
+  } catch {
+    return null;
+  }
+}

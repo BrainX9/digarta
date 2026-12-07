@@ -88,10 +88,14 @@ describe("tasks page", () => {
     expect(within(task).getByText("Task")).toBeInTheDocument();
     expect(within(task).getByRole("button", { name: 'Mark "Dokument 1" as done' })).toBeEnabled();
     expect(within(task).queryByRole("link", { name: /Edit invoice/ })).toBeNull();
-    expect(within(task).getByRole("link", { name: /Dokument 1/ })).toHaveAttribute(
+    // 0.6.5: the title opens the detail view; Paperless-ngx is a secondary icon link.
+    expect(within(task).getByRole("link", { name: 'Open "Dokument 1"' })).toHaveAttribute(
       "href",
-      "http://paperless/documents/1/details",
+      `/tasks/${HOME}/1`,
     );
+    expect(
+      within(task).getByRole("link", { name: 'Open "Dokument 1" in Paperless-ngx (new tab)' }),
+    ).toHaveAttribute("href", "http://paperless/documents/1/details");
     expect(within(both).getByText("Task · open invoice")).toBeInTheDocument();
     expect(within(both).getByText(/Overdue/)).toBeInTheDocument();
     expect(within(both).getByRole("button", { name: /as done/ })).toBeInTheDocument();
@@ -152,5 +156,38 @@ describe("tasks page", () => {
     await renderApp("/tasks");
     expect(await screen.findByText(/No task field and no invoice type/)).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("keeps filters, sort order and page in the URL (0.6.5)", async () => {
+    const state: State = { showInvoices: true, items: [item(1, "task")] };
+    const requests = api(state, () => json({ changed: true }));
+    const { router } = await renderApp("/tasks");
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Correspondent"), "1");
+    await user.click(screen.getByRole("button", { name: /Due/ }));
+    expect(router.state.location.search).toBe("?correspondent=1&sort=due");
+    const last = new URL(
+      requests.filter((r) => r.url.includes("/api/v1/tasks?")).at(-1)?.url ?? "",
+    );
+    expect(last.searchParams.get("correspondent")).toBe("1");
+    expect(last.searchParams.get("sort")).toBe("due");
+
+    await user.click(screen.getByRole("link", { name: 'Open "Dokument 1"' }));
+    expect(router.state.location.pathname).toBe(`/tasks/${HOME}/1`);
+    expect(router.state.location.state).toEqual({ search: "?correspondent=1&sort=due" });
+  });
+
+  it("reads filters from the URL", async () => {
+    const state: State = { showInvoices: true, items: [item(1, "task")] };
+    const requests = api(state, () => json({ changed: true }));
+    const { router } = await renderApp("/");
+    await router.navigate("/tasks?document_type=2&page=3&correspondent=x");
+    expect(await screen.findByLabelText("Document type")).toHaveValue("2");
+    const last = new URL(
+      requests.filter((r) => r.url.includes("/api/v1/tasks?")).at(-1)?.url ?? "",
+    );
+    expect(last.searchParams.get("document_type")).toBe("2");
+    expect(last.searchParams.get("page")).toBe("3");
+    expect(last.searchParams.has("correspondent")).toBe(false); // invalid values are ignored
   });
 });

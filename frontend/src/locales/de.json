@@ -417,7 +417,8 @@
       "reconciling": "Es wird mit Paperless-ngx abgeglichen, ob die Übertragung angekommen ist…",
       "done": "In Paperless-ngx als Dokument #{{id}}.",
       "alreadyPresent": "Paperless-ngx hatte diese Datei schon; das vorhandene Dokument blieb unverändert.",
-      "foundByChecksum": "Die Übertragung wurde bestätigt, indem die Datei in Paperless-ngx gefunden wurde."
+      "foundByChecksum": "Die Übertragung wurde bestätigt, indem die Datei in Paperless-ngx gefunden wurde.",
+      "edit": "Bearbeiten"
     },
     "suggest": {
       "title": "Vorschlag durch ein KI-Modell",
@@ -775,7 +776,7 @@
     "onlyAdmins": "Nur Administratoren haben Zugriff auf diesen Bereich.",
     "tabs": {
       "paperless": "Paperless-Instanzen",
-      "invoices": "Rechnungen",
+      "invoices": "Rechnungen und Aufgaben",
       "ai-providers": "KI-Anbieter"
     }
   },
@@ -837,6 +838,61 @@
       "token_rejected": "Paperless-ngx hat dein Token abgelehnt. Die Aufgabe ist weiterhin offen.",
       "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
       "error": "Das hat nicht geklappt. Die Aufgabe ist weiterhin offen."
+    },
+    "detail": {
+      "back": "Zurück zu den Aufgaben",
+      "meta": "{{instance}} · Paperless-Dokument {{id}}",
+      "added": "hinzugefügt am {{date}}",
+      "open": "Offen",
+      "done": "Erledigt",
+      "invoice": "Rechnung",
+      "reopen": "Wieder öffnen",
+      "openInPaperless": "In Paperless-ngx öffnen",
+      "noTaskField": "Für diese Instanz ist kein Aufgabenfeld eingerichtet; „Erledigt“ ist daher nicht möglich. Das richtet eine Administratorin oder ein Administrator in den Rechnungseinstellungen ein.",
+      "doneSavesForm": "„Erledigt“ speichert auch deine ungespeicherten Änderungen.",
+      "due": "Fällig am",
+      "dueIsInvoiceDue": "Gilt auch als Zahlungsziel der Rechnung.",
+      "noDueField": "Für diese Instanz ist kein Feld für „Fällig am“ eingerichtet (Rechnungseinstellungen, Feld „Zahlungsziel“).",
+      "metadata": "Metadaten",
+      "lockedFields": "Einige Felder haben Werte, die DIGARTA nicht anzeigen kann (sehr lange Texte oder Listen). Sie bleiben unverändert.",
+      "preview": "Vorschau",
+      "previewLink": "Die Vorschau ist abgeschaltet. Öffne das Dokument in Paperless-ngx.",
+      "previewFailed": "Das Vorschaubild konnte nicht geladen werden. Öffne das Dokument in Paperless-ngx.",
+      "thumbnailAlt": "Vorschaubild von „{{title}}“",
+      "saved": "Gespeichert.",
+      "unchanged": "Nichts geändert; Paperless-ngx wurde nicht verändert.",
+      "doneSaved": "Als erledigt gespeichert.",
+      "reopened": "Wieder geöffnet.",
+      "reload": "Neu laden",
+      "unsaved": "Du hast ungespeicherte Änderungen. Wenn du die Seite verlässt, gehen sie verloren.",
+      "stay": "Bleiben",
+      "leave": "Verwerfen und verlassen",
+      "errors": {
+        "not_found": "Dieses Dokument ist nicht unter deinen Aufgaben oder übertragenen Dokumenten; gleiche mit Paperless ab.",
+        "conflict": "Das Dokument wurde inzwischen in Paperless-ngx geändert. Lade es neu und wiederhole deine Änderung.",
+        "invalid_metadata": "Einige Werte sind nicht gültig; sieh dir die markierten Felder an.",
+        "not_configured": "Für diese Instanz ist kein Aufgabenfeld eingerichtet.",
+        "metadata_unavailable": "Die Metadaten aus Paperless-ngx fehlen noch; aktualisiere sie auf der Paperless-Seite.",
+        "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+        "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
+        "permission_denied": "Dein Paperless-ngx-Konto darf dieses Dokument nicht ändern.",
+        "rejected": "Paperless-ngx hat die Werte abgelehnt.",
+        "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden.",
+        "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
+        "error": "Das hat nicht geklappt; in Paperless-ngx wurde nichts geändert."
+      }
+    },
+    "openFor": "„{{title}}“ öffnen",
+    "openPaperlessFor": "„{{title}}“ in Paperless-ngx öffnen (neuer Tab)",
+    "settings": {
+      "title": "Aufgaben",
+      "intro": "So zeigt die Aufgabendetailansicht das Dokument, für alle Benutzerinnen und Benutzer.",
+      "preview": "Vorschau",
+      "thumbnail": "Vorschaubild (DIGARTA lädt es mit dem Token der Benutzerin oder des Benutzers aus Paperless-ngx; nichts wird gespeichert)",
+      "link": "Nur Link zu Paperless-ngx (keine Dokumentinhalte über DIGARTA)",
+      "saved": "Gespeichert.",
+      "error": "Die Einstellung konnte nicht gespeichert werden.",
+      "loadError": "Die Einstellung konnte nicht geladen werden."
     }
   },
   "correspondent": {

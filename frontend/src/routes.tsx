@@ -12,6 +12,7 @@ import { InvoiceEditPage } from "@/pages/InvoiceEditPage";
 import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { PaperlessPage } from "@/pages/PaperlessPage";
+import { TaskDetailPage } from "@/pages/TaskDetailPage";
 import { TasksPage } from "@/pages/TasksPage";
 
 export const routes: RouteObject[] = [
@@ -40,6 +41,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <TasksPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/tasks/:instanceId/:paperlessId",
+        element: (
+          <RequireAuth>
+            <TaskDetailPage />
           </RequireAuth>
         ),
       },
