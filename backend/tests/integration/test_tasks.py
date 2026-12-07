@@ -19,7 +19,7 @@ from digarta.invoices import tasklist
 from digarta.invoices.listing import InvoiceRow
 from digarta.invoices.models import InvoiceDocument, InvoiceSettings
 from digarta.invoices.tasklist import TaskKind
-from digarta.paperless.models import PaperlessMetadata
+from digarta.paperless.models import PaperlessConnection, PaperlessInstance, PaperlessMetadata
 from tests.integration.test_api_keys_api import _signed_in
 from tests.integration.test_auth_api import _csrf
 from tests.integration.test_invoice_edit import EditablePaperless
@@ -303,3 +303,55 @@ async def test_metadata_names_the_task_field_only_when_visible(
         )
         await db.commit()
     assert web.get(url).json()["task_field"] == TASK
+
+
+async def test_same_id_on_two_instances_stays_two_tasks(
+    web: TestClient, settings: Settings, paperless: TaskPaperless, session_factory: Factory
+) -> None:
+    """Document 5 on another instance is a different document (cache key: connection + ID)."""
+    home = await _ready(web, settings, paperless, session_factory)
+    async with session_factory() as db:
+        first = await db.scalar(select(PaperlessConnection))
+        assert first is not None
+        office = PaperlessInstance(id=uuid.uuid7(), name="Büro", base_url="http://paperless:8001")
+        db.add(office)
+        await db.flush()
+        second = PaperlessConnection(
+            id=uuid.uuid7(),
+            user_id=first.user_id,
+            instance_id=office.id,
+            token_ciphertext=first.token_ciphertext,
+            key_id=first.key_id,
+            metadata_refreshed_at=first.metadata_refreshed_at,
+        )
+        db.add(second)
+        await db.flush()
+        db.add(InvoiceSettings(instance_id=office.id, task_field_id=TASK))
+        db.add(
+            InvoiceDocument(
+                connection_id=second.id,
+                paperless_id=5,
+                title="Büro-Brief",
+                custom_fields=[{"field": TASK, "value": True}],
+            )
+        )
+        await db.commit()
+        office_id = str(office.id)
+
+    listing = web.get("/api/v1/tasks?show_invoices=false").json()
+    fives = sorted(
+        (i["instance_name"], i["title"]) for i in listing["items"] if i["paperless_id"] == 5
+    )
+    assert fives == [("Büro", "Büro-Brief"), ("Heim", "Dokument 5")]
+    assert {s["instance_name"] for s in listing["syncs"]} == {"Heim", "Büro"}
+    only_office = web.get(f"/api/v1/tasks?instance={office_id}").json()
+    assert [i["title"] for i in only_office["items"]] == ["Büro-Brief"]
+
+    # Completing it on one instance leaves the other one's task alone.
+    assert web.post(f"/api/v1/tasks/{home}/5/complete", headers=_csrf(web)).json() == {
+        "changed": True
+    }
+    left = web.get("/api/v1/tasks?show_invoices=false").json()["items"]
+    assert [(i["instance_name"], i["paperless_id"]) for i in left if i["paperless_id"] == 5] == [
+        ("Büro", 5)
+    ]

@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -13,15 +13,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from digarta.api.v1.paperless import get_secret_box
 from digarta.audit.models import AuditEvent
 from digarta.core.config import Settings
 from digarta.core.crypto import generate_key
 from digarta.documents import revisions
+from digarta.documents.correspondents import _find
 from digarta.ingestion.models import Document
 from digarta.paperless.models import PaperlessConnection, PaperlessMetadata
 from tests.integration.test_api_keys_api import _create, _signed_in
 from tests.integration.test_auth_api import _csrf
-from tests.integration.test_invoices import Paperless, _client, _setup
+from tests.integration.test_invoices import Paperless, _client, _outbound, _setup
 from tests.integration.test_upload_api import UPLOAD, synthetic_pdf
 
 pytestmark = pytest.mark.integration
@@ -266,3 +268,84 @@ async def test_created_but_not_applied(
         assert await db.scalar(
             select(AuditEvent).where(AuditEvent.action == "correspondent.create")
         )
+
+
+async def test_rare_conditions_create_nothing(
+    web: TestClient,
+    settings: Settings,
+    paperless: CorrespondentPaperless,
+    session_factory: Factory,
+) -> None:
+    """Every refusal before Paperless-ngx is asked leaves Paperless-ngx untouched."""
+    document_id = await _document(web, settings, paperless, session_factory)
+    doc_uuid = uuid.UUID(document_id)
+
+    def detail(name: str = "Neu") -> str:
+        return str(_create_correspondent(web, document_id, name).json()["detail"])
+
+    async with session_factory() as db:  # the transfer is running: no changes
+        await db.execute(update(Document).where(Document.id == doc_uuid).values(state="EXPORTING"))
+        await db.commit()
+    assert detail() == "wrong_state"
+    async with session_factory() as db:
+        await db.execute(
+            update(Document)
+            .where(Document.id == doc_uuid)
+            .values(state="REVIEW_REQUIRED", revision_count=0)
+        )
+        await db.commit()
+    assert (
+        web.post(
+            f"{DOCS}/{document_id}/correspondents",
+            json={"name": "Neu", "base_revision": 0},
+            headers=_csrf(web),
+        ).status_code
+        == 422
+    )  # base_revision >= 1
+    async with session_factory() as db:  # a revision number without its revision
+        await db.execute(update(Document).where(Document.id == doc_uuid).values(revision_count=2))
+        await db.commit()
+    assert _create_correspondent(web, document_id, "Neu", base=2).json()["detail"] == "no_revision"
+    async with session_factory() as db:
+        await db.execute(update(Document).where(Document.id == doc_uuid).values(revision_count=1))
+        await db.execute(update(PaperlessConnection).values(token_ciphertext=b"x" * 40))
+        await db.commit()
+    assert detail() == "token_unreadable"
+    web.app.dependency_overrides[get_secret_box] = lambda: None  # type: ignore[attr-defined]
+    assert detail() == "encryption_unavailable"
+    async with session_factory() as db:
+        await db.execute(text("DELETE FROM paperless_connections"))
+        await db.commit()
+    assert detail() == "not_connected"
+    assert paperless.posts() == []
+    assert [r for r in paperless.requests if r.url.path == "/api/correspondents/"] == []
+
+
+async def test_invalid_answer_from_paperless(
+    web: TestClient,
+    settings: Settings,
+    paperless: CorrespondentPaperless,
+    session_factory: Factory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document_id = await _document(web, settings, paperless, session_factory)
+    original = paperless.__call__
+
+    def broken(request: httpx2.Request) -> httpx2.Response:
+        answer = original(request)
+        if request.method == "POST" and request.url.path == "/api/correspondents/":
+            return httpx2.Response(201, content=b'{"id": "x"}')
+        return answer
+
+    monkeypatch.setattr(CorrespondentPaperless, "__call__", lambda _, r: broken(r))
+    result = _create_correspondent(web, document_id, "Kaputt")
+    assert (result.status_code, result.json()["detail"]) == (409, "invalid_response")
+    assert web.get(f"{DOCS}/{document_id}/revisions").json()[0]["number"] == 1
+    # A lookup answer that is no list is read as "not found".
+    assert await _find_tolerates_garbage(settings)
+
+
+async def _find_tolerates_garbage(settings: Settings) -> bool:
+    garbage = cast(Paperless, lambda _: httpx2.Response(200, content=b'{"results": 3}'))
+    found = await _find(_outbound(settings, garbage), "http://paperless:8000", "t", "x")
+    return found is None
