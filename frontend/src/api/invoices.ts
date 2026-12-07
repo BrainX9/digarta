@@ -6,13 +6,21 @@ import type { components } from "./schema";
 export type InvoiceSettingsInfo = components["schemas"]["InvoiceSettingsInfo"];
 export type InvoiceFields = components["schemas"]["InvoiceFields"];
 export type FieldRole = keyof InvoiceFields;
-export const FIELD_ROLES: FieldRole[] = ["paid", "payment_method", "amount", "paid_on", "due_on"];
+export const FIELD_ROLES: FieldRole[] = [
+  "paid",
+  "payment_method",
+  "amount",
+  "paid_on",
+  "due_on",
+  "task",
+];
 export const FIELD_TYPES: Record<FieldRole, string> = {
   paid: "boolean",
   payment_method: "select",
   amount: "monetary",
   paid_on: "date",
   due_on: "date",
+  task: "boolean",
 };
 
 export const invoiceSettingsQueryKey = (instanceId: string) =>

@@ -18,3 +18,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0012](0012-backup-and-recovery.md) | Backup and recovery | accepted |
 | [0013](0013-invoice-management.md) | Invoice management | accepted |
 | [0014](0014-privacy-classes.md) | Privacy classes for documents and AI models | accepted |
+| [0015](0015-tasks.md) | Tasks | accepted |

@@ -885,6 +885,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description One page of the user's tasks from the own connections (cached; see POST /invoices/sync).
+         */
+        get: operations["list_tasks_api_v1_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Task View
+         * @description Store whether the current user's task list includes open invoices.
+         */
+        put: operations["save_task_view_api_v1_tasks_view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{instance_id}/{paperless_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Task
+         * @description Set only the task field to false in Paperless-ngx (with the user's own token).
+         */
+        post: operations["complete_task_api_v1_tasks__instance_id___paperless_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -1170,6 +1230,14 @@ export interface components {
              * Format: uuid
              */
             model_id: string;
+        };
+        /** CompleteResult */
+        CompleteResult: {
+            /**
+             * Changed
+             * @description false: the task was already done in Paperless-ngx
+             */
+            changed: boolean;
         };
         /** ConnectionInfo */
         ConnectionInfo: {
@@ -1506,7 +1574,7 @@ export interface components {
          * FieldRole
          * @enum {string}
          */
-        FieldRole: "paid" | "payment_method" | "amount" | "paid_on" | "due_on";
+        FieldRole: "paid" | "payment_method" | "amount" | "paid_on" | "due_on" | "task";
         /** FieldValueInfo */
         FieldValueInfo: {
             /** Field */
@@ -1590,6 +1658,11 @@ export interface components {
             paid_on?: number | null;
             /** Payment Method */
             payment_method?: number | null;
+            /**
+             * Task
+             * @description Boolean field marking tasks (0.6.0)
+             */
+            task?: number | null;
         };
         /** InvoiceItem */
         InvoiceItem: {
@@ -2177,6 +2250,70 @@ export interface components {
             name: string;
             /** Parent */
             parent: number | null;
+        };
+        /** TaskItem */
+        TaskItem: {
+            correspondent: components["schemas"]["NamedRef"] | null;
+            /** Created */
+            created: string | null;
+            document_type: components["schemas"]["NamedRef"] | null;
+            /**
+             * Due On
+             * @description Only for open invoices
+             */
+            due_on?: string | null;
+            /** @default none */
+            due_state: components["schemas"]["DueState"];
+            /**
+             * Instance Id
+             * Format: uuid
+             */
+            instance_id: string;
+            /** Instance Name */
+            instance_name: string;
+            /** @description task (marked), invoice (open invoice only) or both */
+            kind: components["schemas"]["TaskKind"];
+            /** Paperless Id */
+            paperless_id: number;
+            /** Paperless Url */
+            paperless_url: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TaskKind
+         * @enum {string}
+         */
+        TaskKind: "task" | "invoice" | "both";
+        /** TaskList */
+        TaskList: {
+            /** Correspondents */
+            correspondents: components["schemas"]["NamedRef"][];
+            /** Document Types */
+            document_types: components["schemas"]["NamedRef"][];
+            /**
+             * Items
+             * @description Only the requested page
+             */
+            items: components["schemas"]["TaskItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Show Invoices
+             * @description Open invoices are included (the user's choice)
+             */
+            show_invoices: boolean;
+            /** Syncs */
+            syncs: components["schemas"]["InvoiceSyncInfo"][];
+            /** Total */
+            total: number;
+        };
+        /** TaskView */
+        TaskView: {
+            /** Show Invoices */
+            show_invoices: boolean;
         };
         /**
          * TextSource
@@ -2874,7 +3011,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2923,7 +3060,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2969,7 +3106,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4840,6 +4977,126 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_tasks_api_v1_tasks_get: {
+        parameters: {
+            query?: {
+                /** @description Omitted: the user's stored choice (default true) */
+                show_invoices?: boolean | null;
+                correspondent?: number | null;
+                document_type?: number | null;
+                instance?: string | null;
+                sort?: components["schemas"]["SortOrder"];
+                page?: number;
+                /** @description 25, 50 or 100 */
+                page_size?: number;
+                /** @description The user's calendar day */
+                today?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_task_view_api_v1_tasks_view_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_task_api_v1_tasks__instance_id___paperless_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteResult"];
+                };
+            };
+            /** @description Not a synced document of the user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_configured, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, unavailable, …): nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

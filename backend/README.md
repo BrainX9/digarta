@@ -141,11 +141,17 @@ Admins manage AI providers and models (ADR-0008, #31); session and CSRF only.
 
 ## Invoices (ADR-0013)
 
-- Admins: `GET/PUT /api/v1/admin/paperless-instances/{id}/invoice-settings` and `POST …/fields/{paid|payment_method|amount|paid_on}` (creates the field with the admin's own connection).
+- Admins: `GET/PUT /api/v1/admin/paperless-instances/{id}/invoice-settings` and `POST …/fields/{paid|payment_method|amount|paid_on|due_on|task}` (creates the field with the admin's own connection; `field_exists` if a field of that name exists).
 - Users:
   - `GET /api/v1/invoices` (filters `paid`, `correspondent`, `document_type`, `instance`) and `POST /api/v1/invoices/sync` (worker job `sync_invoices`; `sync_stale_invoices` every 15 min);
   - `GET/PUT /api/v1/invoices/{instance}/{paperless_id}`: load live, then save with the `modified` value; 409 `conflict` if Paperless-ngx changed the document meanwhile.
 - Everything goes through the user's own connection; only an explicit save writes to Paperless-ngx.
+
+## Tasks (ADR-0015)
+
+- `GET /api/v1/tasks` (`show_invoices`, `correspondent`, `document_type`, `instance`, `sort`, `page`, `page_size`): documents with the task field true and, if wanted, open invoices, each once, with `kind` `task`, `invoice` or `both`. Synced by `POST /api/v1/invoices/sync`.
+- `PUT /api/v1/tasks/view` stores `show_invoices` for the user.
+- `POST /api/v1/tasks/{instance}/{paperless_id}/complete` sets only the task field to false (409 `not_configured` or a Paperless-ngx code; nothing changes then).
 
 ## Retention
 

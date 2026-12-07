@@ -585,7 +585,8 @@
       "payment_method": "Payment method",
       "amount": "Amount",
       "paid_on": "Paid on",
-      "due_on": "Due date"
+      "due_on": "Due date",
+      "task": "Task (marks documents that need an action)"
     },
     "settings": {
       "title": "Configure invoices",
@@ -603,6 +604,7 @@
         "not_connected": "You need your own connection to this instance for this.",
         "unknown_document_type": "A chosen document type no longer exists in Paperless-ngx.",
         "wrong_field": "A chosen field is missing or has the wrong type.",
+        "field_exists": "A custom field with this name already exists in Paperless-ngx. Choose it in the list instead of creating a second one.",
         "permission_denied": "Your Paperless-ngx account may not create custom fields.",
         "rejected": "Paperless-ngx refused the field (does the name exist already?).",
         "token_rejected": "Paperless-ngx rejected your token.",
@@ -610,7 +612,7 @@
         "encryption_unavailable": "The server has no key for stored tokens.",
         "error": "That did not work."
       },
-      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount, Paid on and Due date. The choices use your own connection to the instance.",
+      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount, Paid on and Due date, and which boolean field marks tasks. The choices use your own connection to the instance.",
       "noInstances": "Add an instance under “Paperless-ngx instances” first."
     },
     "sync": "Sync with Paperless",

@@ -585,7 +585,8 @@
       "payment_method": "Zahlungsart",
       "amount": "Betrag",
       "paid_on": "Bezahlt am",
-      "due_on": "Zahlungsziel"
+      "due_on": "Zahlungsziel",
+      "task": "Task (markiert Dokumente, die noch bearbeitet werden müssen)"
     },
     "settings": {
       "title": "Rechnungen konfigurieren",
@@ -603,6 +604,7 @@
         "not_connected": "Dafür brauchst du eine eigene Verbindung zu dieser Instanz.",
         "unknown_document_type": "Ein gewählter Dokumenttyp ist in Paperless-ngx nicht mehr vorhanden.",
         "wrong_field": "Ein gewähltes Feld fehlt oder hat den falschen Typ.",
+        "field_exists": "In Paperless-ngx gibt es schon ein Feld mit diesem Namen. Wähle es in der Liste aus, statt ein zweites anzulegen.",
         "permission_denied": "Dein Paperless-ngx-Konto darf keine benutzerdefinierten Felder anlegen.",
         "rejected": "Paperless-ngx hat das Feld abgelehnt (gibt es den Namen schon?).",
         "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
@@ -610,7 +612,7 @@
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
         "error": "Das hat nicht geklappt."
       },
-      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnung zählen und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag, Bezahlt am und Zahlungsziel sind. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
+      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnung zählen und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag, Bezahlt am und Zahlungsziel sind und welches Ja/Nein-Feld Aufgaben markiert. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
       "noInstances": "Lege zuerst unter „Paperless-Instanzen“ eine Instanz an."
     },
     "sync": "Mit Paperless abgleichen",

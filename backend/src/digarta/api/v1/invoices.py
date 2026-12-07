@@ -43,6 +43,7 @@ class InvoiceFields(BaseModel):
     amount: int | None = None
     paid_on: int | None = None
     due_on: int | None = None
+    task: int | None = Field(default=None, description="Boolean field marking tasks (0.6.0)")
 
 
 class InvoiceSettingsInfo(BaseModel):
@@ -80,7 +81,7 @@ class InvoiceSettingsInfo(BaseModel):
 _ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"description": "Unknown instance"},
     409: {
-        "description": "not_connected, unknown_document_type, wrong_field, "
+        "description": "not_connected, unknown_document_type, wrong_field, field_exists, "
         "encryption_unavailable, token_unreadable, or a Paperless-ngx error code "
         "(permission_denied, rejected, token_rejected, …)"
     },

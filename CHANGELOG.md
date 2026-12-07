@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks** (ADR-0015, backend): admins map or create a boolean "Task" custom field per Paperless-ngx instance. The invoice sync also fetches documents marked as tasks; `GET /api/v1/tasks` lists them once together with open invoices (can be hidden, stored per user), and `POST …/complete` sets only the task field to false. Migration 0026.
+
+### Changed
+
+- Creating an invoice field is refused with `field_exists` when a custom field of that name already exists, so no duplicates are created.
+
 ## [0.5.1] - 2026-12-06
 
 Update: back up as usual, set `DIGARTA_VERSION=0.5.1` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migration; `compose.yaml` is unchanged.
