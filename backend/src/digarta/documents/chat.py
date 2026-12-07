@@ -56,6 +56,7 @@ from digarta.ingestion.models import Document, DocumentState
 from digarta.ingestion.throttle import register_attempt
 from digarta.invoices import tasklist
 from digarta.outbound.client import OutboundClient
+from digarta.paperless.metadata import MetadataKind
 
 log = structlog.get_logger(__name__)
 
@@ -265,9 +266,10 @@ class ChatRunner:
                 )
             ]
             task_field = await tasklist.task_field(db, turn.instance_id)
+            entries = await load_entries(db, turn.owner_id, turn.instance_id)
             prompt = build_chat_prompt(
                 await load_pages(db, document.id),
-                await load_entries(db, turn.owner_id, turn.instance_id),
+                entries,
                 base,
                 history,
                 turn.message.content,
@@ -332,7 +334,11 @@ class ChatRunner:
             metadata = result.data.get("metadata")
             known = await known_metadata(db, turn.owner_id, turn.instance_id)
             suggestion = merge(
-                metadata if isinstance(metadata, dict) else {}, base, known, task_field
+                metadata if isinstance(metadata, dict) else {},
+                base,
+                known,
+                task_field,
+                [(e.paperless_id, e.name) for e in entries if e.kind is MetadataKind.CORRESPONDENT],
             )
             changes = proposal(base, suggestion.content)
             fields = changes.get("custom_fields")

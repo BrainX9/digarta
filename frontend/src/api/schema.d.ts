@@ -483,6 +483,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/correspondents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Correspondent
+         * @description Create the correspondent in Paperless-ngx with the user's own token (or use the one of
+         *     that name) and set it in a new revision (0.6.0, ADR-0016). The export needs its own
+         *     approval.
+         */
+        post: operations["create_correspondent_api_v1_documents__document_id__correspondents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/export": {
         parameters: {
             query?: never;
@@ -1199,6 +1221,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Instance Id
+             * @description The Paperless-ngx instance the answer refers to
+             */
+            instance_id?: string | null;
             /** Model Id */
             model_id?: string | null;
             /**
@@ -1259,6 +1286,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CorrespondentProblem */
+        CorrespondentProblem: {
+            /**
+             * Correspondent
+             * @description created_not_applied: the correspondent that was created
+             */
+            correspondent?: number | null;
+            /** Detail */
+            detail: string;
+        };
         /** CreateApiKeyRequest */
         CreateApiKeyRequest: {
             /**
@@ -1276,6 +1313,19 @@ export interface components {
              *     ]
              */
             scopes: components["schemas"]["Scope"][];
+        };
+        /** CreateCorrespondentRequest */
+        CreateCorrespondentRequest: {
+            /**
+             * Base Revision
+             * @description The revision the user saw
+             */
+            base_revision: number;
+            /**
+             * Name
+             * @description The name to create; the user may have edited the AI's proposal
+             */
+            name: string;
         };
         /** CreateInstanceRequest */
         CreateInstanceRequest: {
@@ -1361,6 +1411,28 @@ export interface components {
             /** Scopes */
             scopes: components["schemas"]["Scope"][];
             status: components["schemas"]["ApiKeyStatus"];
+        };
+        /** CreatedCorrespondentInfo */
+        CreatedCorrespondentInfo: {
+            /**
+             * Correspondent
+             * @description Paperless-ngx ID of the correspondent
+             */
+            correspondent: number;
+            /**
+             * Correspondent Created
+             * @description False if Paperless-ngx already had a correspondent of this name
+             */
+            correspondent_created: boolean;
+            /** Correspondent Name */
+            correspondent_name: string;
+            /**
+             * Created
+             * @description False if the content equals the current revision
+             */
+            created: boolean;
+            document: components["schemas"]["DocumentInfo"];
+            revision: components["schemas"]["RevisionInfo"];
         };
         /** CurrentUser */
         CurrentUser: {
@@ -1553,6 +1625,11 @@ export interface components {
         };
         /** FieldErrorInfo */
         FieldErrorInfo: {
+            /**
+             * Candidates
+             * @description Only for code 'new_correspondent': similar existing correspondents
+             */
+            candidates?: number[] | null;
             /** Code */
             code: string;
             /**
@@ -1560,6 +1637,11 @@ export interface components {
              * @description e.g. title, tags[2], custom_fields[0].value
              */
             field: string;
+            /**
+             * Name
+             * @description Only for code 'new_correspondent': the name the AI proposes (ADR-0016)
+             */
+            name?: string | null;
             /**
              * Reason
              * @description Only for field 'task': why the AI marked it as a task
@@ -3942,6 +4024,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_correspondent_api_v1_documents__document_id__correspondents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCorrespondentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCorrespondentInfo"];
+                };
+            };
+            /** @description session_required: only in a signed-in session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description wrong_state, revision_outdated, no_revision, not_connected, a Paperless-ngx code (nothing created), or created_not_applied (created, but the revision was not saved) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrespondentProblem"];
                 };
             };
             /** @description Validation Error */

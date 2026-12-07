@@ -699,6 +699,63 @@ describe("AI suggestions", () => {
     expect(body.content.custom_fields).toEqual([{ field: 7, value: false }]);
   });
 
+  it("creates a proposed correspondent only after confirmation", async () => {
+    const suggested: RevisionInfo = {
+      ...revision(1),
+      source: "ai",
+      model_id: "m-local",
+      report: [
+        { field: "correspondent", code: "new_correspondent", name: "ACME GmbH", candidates: [1] },
+      ],
+    };
+    const state = { doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [suggested] };
+    const bodies: unknown[] = [];
+    let answer: () => Response = () =>
+      json({ detail: "created_not_applied", correspondent: 9 }, 409);
+    const requests = api(state, {
+      "GET /api/v1/ai/models": () => json(MODELS),
+      [`POST ${DOC_URL}/correspondents`]: async (request: Request) => {
+        bodies.push(await request.json());
+        return answer();
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    expect(await screen.findByText("New correspondent proposed")).toBeInTheDocument();
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+    expect(requests.some((r) => r.url.endsWith("/correspondents"))).toBe(false);
+    const user = userEvent.setup();
+    const name = screen.getByLabelText("Name of the new correspondent");
+    expect(name).toHaveValue("ACME GmbH");
+    await user.clear(name);
+    await user.type(name, "ACME Nord GmbH");
+    await user.click(screen.getByRole("button", { name: "Create and apply" }));
+    expect(bodies).toEqual([{ name: "ACME Nord GmbH", base_revision: 1 }]);
+    expect(
+      await screen.findByText(/"ACME Nord GmbH" was created in Paperless-ngx but not applied/),
+    ).toBeInTheDocument();
+
+    // A similar existing one: chosen by name, Paperless-ngx finds it, nothing new is created.
+    answer = () =>
+      json(
+        {
+          document: doc({ state: "REVIEW_REQUIRED", revision: 2 }),
+          revision: { ...revision(2), content: { ...revision(2).content, correspondent: 1 } },
+          created: true,
+          correspondent: 1,
+          correspondent_name: "ACME",
+          correspondent_created: false,
+        },
+        201,
+      );
+    await user.click(screen.getByRole("button", { name: 'Use "ACME"' }));
+    expect(bodies.at(-1)).toEqual({ name: "ACME", base_revision: 1 });
+    expect(
+      await screen.findByText('"ACME" already existed in Paperless-ngx; it was applied.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reject" }));
+    expect(screen.queryByText("New correspondent proposed")).not.toBeInTheDocument();
+  });
+
   it("asks for the instance with several connections and explains refusals", async () => {
     api(
       { doc: doc(), revisions: [] },

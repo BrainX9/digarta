@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tasks** (ADR-0015, backend): admins map or create a boolean "Task" custom field per Paperless-ngx instance. The invoice sync also fetches documents marked as tasks; `GET /api/v1/tasks` lists them once together with open invoices (can be hidden, stored per user), and `POST …/complete` sets only the task field to false. Migration 0026.
 - **Task page** "Tasks" in the navigation: marked documents and open invoices, filters, "show open invoices" (stored per user), "Done" without a dialog and a link to the invoice editor for open invoices.
 - **Task checkbox** in the metadata editor when the instance has a task field.
+- **New correspondents from the AI** (ADR-0016): suggestions and the chat may propose a missing correspondent by name. DIGARTA shows similar existing ones and creates it in Paperless-ngx with your own token only after "Create and apply", then sets it in a new revision (`POST /api/v1/documents/{id}/correspondents`). The export still needs your approval.
 - **AI task detection:** suggestions and the chat may mark a document as a task with a short reason, shown with the suggestion; the user reviews it before the export.
 
 ### Changed

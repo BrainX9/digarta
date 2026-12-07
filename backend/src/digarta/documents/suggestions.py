@@ -6,7 +6,7 @@ job asks the chosen model and stores the valid parts as a new revision with sour
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -414,6 +414,7 @@ class SuggestionRunner:
             known,
             prompt.truncated,
             task_field,
+            [(e.paperless_id, e.name) for e in entries if e.kind is MetadataKind.CORRESPONDENT],
         )
 
     async def _store(
@@ -427,6 +428,7 @@ class SuggestionRunner:
         known: KnownMetadata,
         truncated: bool,
         task_field: int | None = None,
+        correspondents: Sequence[tuple[int, str]] = (),
     ) -> None:
         locked = await db.scalar(
             select(Document)
@@ -450,7 +452,7 @@ class SuggestionRunner:
             if previous is not None
             else RevisionContent(instance_id=instance_id, title=filename_title(locked))
         )
-        suggestion = merge(answer, base, known, task_field)
+        suggestion = merge(answer, base, known, task_field, correspondents)
         report = suggestion.report + ([{"field": "text", "code": "truncated"}] if truncated else [])
         now = self.now()
         revision = DocumentRevision(

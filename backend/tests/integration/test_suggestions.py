@@ -595,3 +595,35 @@ async def test_suggestion_marks_a_task_with_a_reason(
     assert revision["report"] == [
         {"field": "task", "code": "task", "reason": "Zahlung bis 15.12. fällig"}
     ]
+
+
+async def test_suggestion_proposes_a_new_correspondent(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine, fake: FakeProvider
+) -> None:
+    """Only a name and similar existing ones land in the report; nothing is created (0.6.0)."""
+    document_id, instance_id = await _ready(web, session_factory, engine)
+    model_id = await _model(session_factory)
+    _start(web, document_id, model_id)
+    fake.answers = [
+        {
+            "title": "Brief",
+            "created": None,
+            "correspondent": None,
+            "new_correspondent": "Acme GmbH",
+            "document_type": None,
+            "tags": [],
+            "custom_fields": {},
+        }
+    ]
+    await _run(session_factory, document_id, model_id, instance_id)
+    assert "new_correspondent" in fake.requests[0].system
+    revision = web.get(f"{DOCS}/{document_id}/revisions").json()[0]
+    assert revision["content"]["correspondent"] is None
+    assert revision["report"] == [
+        {
+            "field": "correspondent",
+            "code": "new_correspondent",
+            "name": "Acme GmbH",
+            "candidates": [1],
+        }
+    ]
