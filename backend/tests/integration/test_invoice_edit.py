@@ -209,9 +209,9 @@ async def test_conflict_and_validation(
     }
 
     paperless.patch_status = 400
-    rejected = web.put(
+    rejected = web.put(  # a real change: nothing unchanged is ever sent (0.6.5)
         _url(instance_id),
-        json={"modified": "2026-12-04T08:00:00Z", "correspondent": 1, "custom_fields": []},
+        json={"modified": "2026-12-04T08:00:00Z", "correspondent": 5, "custom_fields": []},
         headers=_csrf(web),
     )
     assert rejected.json()["detail"] == "rejected"
@@ -260,7 +260,7 @@ async def test_access_and_errors(
     monkeypatch.setattr(editing, "send_json", broken_patch)
     bad = web.put(
         _url(instance_id),
-        json={"modified": detail["modified"], "correspondent": 1, "custom_fields": []},
+        json={"modified": detail["modified"], "correspondent": 5, "custom_fields": []},
         headers=_csrf(web),
     )
     assert bad.json()["detail"] == "invalid_response"

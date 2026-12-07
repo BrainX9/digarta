@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Consistent wording for tasks:** the German interface says "Aufgabe"/"Aufgaben" everywhere (no more "Task-Feld"), the English one "Task"/"Tasks"; a test keeps it that way. API paths, database columns and the Paperless-ngx field name "Task" are unchanged.
+- **One write path to Paperless-ngx** (ADR-0017): the invoice editor sends only changed values and nothing at all when nothing changed.
+- The review form says when an instance has no task field instead of hiding the task checkbox silently.
+
+### Fixed
+
+- Editing an invoice, "Done" in the task list and the bulk paid status could drop custom field values DIGARTA cannot display (very long texts, long document link lists) from the document in Paperless-ngx; every field DIGARTA does not change now goes back exactly as Paperless-ngx sent it.
+
 ## [0.6.0] - 2026-12-07
 
 Update: back up as usual, set `DIGARTA_VERSION=0.6.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migration 0026 runs automatically. To use tasks, an administrator maps or creates the "Task" field in the invoice settings of each Paperless-ngx instance.

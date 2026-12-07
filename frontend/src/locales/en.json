@@ -443,7 +443,8 @@
     },
     "tagsLabel": "Tags",
     "instanceGone": "The Paperless-ngx instance of this document is no longer available to you. Choose another one; nothing is reassigned automatically.",
-    "taskField": "Task (mark as to do in Paperless-ngx)"
+    "taskField": "Task (mark as to do in Paperless-ngx)",
+    "taskFieldMissing": "Task: no task field is set up for this Paperless-ngx instance, or your account cannot see it. An administrator chooses it in the invoice settings."
   },
   "ai": {
     "title": "AI providers",

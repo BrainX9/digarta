@@ -443,7 +443,8 @@
     },
     "tagsLabel": "Tags",
     "instanceGone": "Die Paperless-ngx-Instanz dieses Dokuments steht dir nicht mehr zur Verfügung. Wähle eine andere; nichts wird automatisch umgehängt.",
-    "taskField": "Aufgabe (in Paperless-ngx als zu erledigen markieren)"
+    "taskField": "Aufgabe (in Paperless-ngx als zu erledigen markieren)",
+    "taskFieldMissing": "Aufgabe: Für diese Paperless-ngx-Instanz ist kein Aufgabenfeld eingerichtet, oder dein Konto sieht es nicht. Eine Administratorin oder ein Administrator ordnet es in den Rechnungseinstellungen zu."
   },
   "ai": {
     "title": "KI-Anbieter",
@@ -590,7 +591,7 @@
       "amount": "Betrag",
       "paid_on": "Bezahlt am",
       "due_on": "Zahlungsziel",
-      "task": "Task (markiert Dokumente, die noch bearbeitet werden müssen)"
+      "task": "Aufgabe (markiert Dokumente, die noch bearbeitet werden müssen)"
     },
     "settings": {
       "title": "Rechnungen konfigurieren",
@@ -808,9 +809,9 @@
   },
   "tasks": {
     "title": "Aufgaben",
-    "intro": "Dokumente, die in Paperless-ngx als Aufgabe markiert sind, und auf Wunsch offene Rechnungen. „Erledigt“ setzt nur das Task-Feld auf nein.",
+    "intro": "Dokumente, die in Paperless-ngx als Aufgabe markiert sind, und auf Wunsch offene Rechnungen. „Erledigt“ setzt nur das Aufgabenfeld auf nein.",
     "loadError": "Die Aufgaben konnten nicht geladen werden.",
-    "notConfigured": "Für deine Paperless-ngx-Instanzen ist noch kein Task-Feld und keine Rechnungsart eingerichtet. Das erledigt eine Administratorin oder ein Administrator in den Rechnungseinstellungen.",
+    "notConfigured": "Für deine Paperless-ngx-Instanzen ist noch kein Aufgabenfeld und keine Rechnungsart eingerichtet. Das erledigt eine Administratorin oder ein Administrator in den Rechnungseinstellungen.",
     "empty": "Keine offenen Aufgaben.",
     "showInvoices": "Offene Rechnungen anzeigen",
     "columns": {
@@ -830,7 +831,7 @@
     "saving": "Speichert …",
     "errors": {
       "not_found": "„{{title}}“ ist nicht mehr in deiner Liste; gleiche mit Paperless ab.",
-      "not_configured": "Für diese Instanz ist kein Task-Feld mehr eingerichtet.",
+      "not_configured": "Für diese Instanz ist kein Aufgabenfeld mehr eingerichtet.",
       "conflict": "„{{title}}“ wurde inzwischen in Paperless-ngx geändert. Lade die Liste neu.",
       "permission_denied": "Dein Paperless-ngx-Konto darf „{{title}}“ nicht ändern. Die Aufgabe ist weiterhin offen.",
       "token_rejected": "Paperless-ngx hat dein Token abgelehnt. Die Aufgabe ist weiterhin offen.",

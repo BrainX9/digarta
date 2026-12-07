@@ -124,19 +124,15 @@ async def complete(
     cache changes only after Paperless-ngx confirmed the change.
     """
     ctx = await editing.context(db, principal.user_id, instance_id, paperless_id, box)
-    task_field = ctx.settings.task_field_id
+    task_field = ctx.settings.task_field_id if ctx.settings is not None else None
     if task_field is None:
         raise InvoiceEditError("not_configured")
-    current, _ = await editing.fetch(client, ctx, paperless_id)
-    values: dict[int, object] = {}
-    existing = current["custom_fields"]
-    for entry in existing if isinstance(existing, list) else []:
-        values[int(str(entry["field"]))] = entry["value"]
-    changed = values.get(task_field) is True
+    fetched = await editing.fetch_current(client, ctx, paperless_id)
+    current = fetched.item
+    changed = editing.raw_fields(fetched.raw).get(task_field) is True
     if changed:
-        # Every other field is sent back unchanged (PATCH replaces the list).
-        values[task_field] = False
-        body = {"custom_fields": [{"field": k, "value": v} for k, v in sorted(values.items())]}
+        # Every other field goes back exactly as Paperless-ngx sent it (PATCH replaces the list).
+        body = {"custom_fields": editing.merged_fields(fetched.raw, {task_field: False})}
         try:
             path = f"documents/{paperless_id}/"
             answer = await send_json(client, ctx.instance.base_url, "PATCH", path, ctx.token, body)
