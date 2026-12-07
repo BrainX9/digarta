@@ -22,6 +22,7 @@ from digarta.ai.models import AIModel, AIProviderRecord
 from digarta.ai.provider import FakeProvider
 from digarta.ai.suggest import FENCE_CLOSE, FENCE_OPEN, SYSTEM, build_prompt
 from digarta.audit.models import AuditEvent
+from digarta.auth.sessions import purge_expired_sessions
 from digarta.core.config import Settings, get_settings
 from digarta.jobs.worker import run_workers
 from digarta.outbound.client import OutboundClient
@@ -220,6 +221,12 @@ async def test_document_text_cannot_trigger_actions(
     await run_workers(get_settings(), wait=False)  # real extraction
     assert web.get(f"{DOCS}/{document_id}").json()["state"] == "READY_FOR_ANALYSIS"
     other_before = other_web.get(f"{DOCS}/{other_document}").json()
+    # Expired sessions left by other tests (fixed clocks) would be removed by the periodic
+    # cleanup job if the run crosses a quarter hour; remove them first so only that job's
+    # legitimate work is excluded, not a change caused by the document text.
+    async with session_factory() as db:
+        await purge_expired_sessions(db, now=datetime.now(UTC), settings=get_settings())
+        await db.commit()
     before = await _snapshot(engine)
     async with session_factory() as db:
         first_event = await db.scalar(select(AuditEvent.id).order_by(AuditEvent.id.desc()))
