@@ -26,6 +26,7 @@ from digarta.paperless.models import (
     PaperlessMetadata,
 )
 from digarta.processing.models import DocumentText
+from digarta.rules.models import LearnedRule, RevisionCorrection
 from digarta.users.models import User
 
 __all__ = [
@@ -47,11 +48,13 @@ __all__ = [
     "InvoiceDocument",
     "InvoiceSettings",
     "InvoiceSync",
+    "LearnedRule",
     "LoginThrottle",
     "PaperlessCheckThrottle",
     "PaperlessConnection",
     "PaperlessInstance",
     "PaperlessMetadata",
+    "RevisionCorrection",
     "Session",
     "SystemSettings",
     "UploadThrottle",

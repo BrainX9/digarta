@@ -250,10 +250,18 @@ def build_prompt(
     context_tokens: int,
     max_output_tokens: int,
     task_field: int | None = None,
+    examples: str = "",
 ) -> Prompt:
-    """System text, user text and schema that fit the model's context (the text is shortened)."""
+    """System text, user text and schema that fit the model's context (the text is shortened).
+
+    ``examples`` (0.7.0, ADR-0018) is the "Known assignments and examples" section from
+    ``rules.examples``; it stays outside the document fence, like the metadata lists.
+    """
     schema = schema_for(entries, task_field)
-    head = _metadata_sections(entries, task_field) + f"\n\n{FENCE_OPEN}\n"
+    sections = _metadata_sections(entries, task_field)
+    if examples:
+        sections += f"\n\n{examples}"
+    head = sections + f"\n\n{FENCE_OPEN}\n"
     tail = f"\n{FENCE_CLOSE}"
     text = _document_text(pages)
     overhead = estimate_tokens(SYSTEM, head, tail, json.dumps(schema)) + _SAFETY_TOKENS

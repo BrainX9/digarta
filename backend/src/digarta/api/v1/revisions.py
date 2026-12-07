@@ -18,10 +18,12 @@ from digarta.auth.dependencies import AppSettings, CurrentPrincipal, DbSession, 
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
 from digarta.documents import correspondents, export, revisions, suggestions
-from digarta.documents.metadata import FieldError, RevisionContent
+from digarta.documents.metadata import FieldError, KnownMetadata, RevisionContent
 from digarta.documents.models import DocumentRevision, RevisionSource
 from digarta.ingestion.throttle import UploadThrottledError
 from digarta.outbound.client import OutboundClient
+from digarta.rules import learned
+from digarta.rules.model import Condition, Consequence
 from digarta.storage.layout import StorageLayout
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -45,6 +47,11 @@ class FieldErrorInfo(BaseModel):
         description="Only for code 'new_correspondent': similar existing correspondents",
         exclude_if=lambda value: value is None,
     )
+    rules: list[str] | None = Field(
+        default=None,
+        description="Only for code 'rule_conflict': the learned rules that disagree (0.7.0)",
+        exclude_if=lambda value: value is None,
+    )
 
 
 class MetadataProblem(BaseModel):
@@ -55,6 +62,21 @@ class MetadataProblem(BaseModel):
 class SaveRevisionRequest(BaseModel):
     base_revision: Annotated[int, Field(ge=0, description="The revision the user edited (0: none)")]
     content: RevisionContent
+
+
+class ProvenanceInfo(BaseModel):
+    source: str = Field(
+        description="ai, rule, automation, manual, chat, paperless or filename (0.7.0)"
+    )
+    rules: list[str] = Field(default=[], description="Rule IDs behind a rule value")
+
+
+def _provenance(value: dict[str, object]) -> ProvenanceInfo:
+    rules = value.get("rules")
+    return ProvenanceInfo(
+        source=str(value.get("source", "manual")),
+        rules=[str(r) for r in rules] if isinstance(rules, list) else [],
+    )
 
 
 class RevisionInfo(BaseModel):
@@ -70,6 +92,11 @@ class RevisionInfo(BaseModel):
     report: list[FieldErrorInfo] = Field(
         default=[], description="Suggestion parts that were dropped, or the text was shortened"
     )
+    provenance: dict[str, ProvenanceInfo] = Field(
+        default={},
+        description="Origin per value: title, created, correspondent, document_type, "
+        "archive_serial_number, tags.<id>, custom_fields.<id> (empty before 0.7.0)",
+    )
 
     @classmethod
     def of(cls, revision: DocumentRevision) -> RevisionInfo:
@@ -82,6 +109,11 @@ class RevisionInfo(BaseModel):
             model_id=revision.model_id,
             ai_external=revision.ai_external,
             report=[FieldErrorInfo(**item) for item in revision.report or []],
+            provenance={
+                key: _provenance(value)
+                for key, value in (revision.provenance or {}).items()
+                if isinstance(value, dict)
+            },
         )
 
 
@@ -372,4 +404,91 @@ async def create_correspondent(
         correspondent=done.paperless_id,
         correspondent_name=done.name,
         correspondent_created=done.created,
+    )
+
+
+# --- Learned rules (0.7.0, ADR-0018) -----------------------------------------------------------
+
+
+class RulesSuggestionRequest(BaseModel):
+    instance_id: uuid.UUID | None = Field(
+        default=None, description="Paperless-ngx instance; optional with a single connection"
+    )
+
+
+@router.post(
+    "/{document_id}/suggestions/rules",
+    response_model=SavedRevisionInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        **_ERRORS,
+        409: {
+            "model": MetadataProblem,
+            "description": "wrong_state, no_matching_rules, instance_required, not_connected, "
+            "metadata_unavailable, revision_outdated",
+        },
+    },
+)
+async def suggest_from_rules(
+    document_id: uuid.UUID,
+    body: RulesSuggestionRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+) -> SavedRevisionInfo | JSONResponse:
+    """A suggestion from the user's confirmed rules only: no AI, nothing leaves DIGARTA."""
+    try:
+        saved = await learned.suggest_from_rules(
+            db, principal, document_id, instance_id=body.instance_id, now=now
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except (learned.RuleError, suggestions.SuggestionError) as exc:
+        return problem(exc.reason, [], status.HTTP_409_CONFLICT)
+    except revisions.RevisionError as exc:
+        return conflict(exc)
+    assert isinstance(saved, revisions.SavedRevision)  # noqa: S101 - narrows the return type
+    return SavedRevisionInfo(
+        document=DocumentInfo.of(saved.document),
+        revision=RevisionInfo.of(saved.revision),
+        created=saved.created,
+    )
+
+
+class RuleCandidateInfo(BaseModel):
+    """A proposal for "Remember as rule?"; nothing is stored until the user confirms it."""
+
+    instance_id: uuid.UUID
+    document_id: uuid.UUID
+    conditions: list[Condition]
+    consequences: list[Consequence]
+    privacy_class: int
+
+
+@router.get(
+    "/{document_id}/rule-candidate",
+    response_model=RuleCandidateInfo | None,
+    responses={404: _ERRORS[404]},
+)
+async def rule_candidate(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> RuleCandidateInfo | None:
+    """What the user's last correction could become as a rule (``null`` if nothing fits)."""
+
+    async def known_for(instance_id: uuid.UUID) -> tuple[KnownMetadata, int | None]:
+        known = await revisions.known_metadata(db, principal.user_id, instance_id)
+        return known, await learned.task_field_of(db, instance_id)
+
+    try:
+        found = await learned.candidate(db, principal, document_id, known_for)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    if found is None:
+        return None
+    return RuleCandidateInfo(
+        instance_id=found.instance_id,
+        document_id=found.document_id,
+        conditions=found.conditions,
+        consequences=found.consequences,
+        privacy_class=found.privacy_class,
     )

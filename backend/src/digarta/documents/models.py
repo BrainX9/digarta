@@ -27,6 +27,7 @@ class RevisionSource(StrEnum):
     MANUAL = "manual"
     AI = "ai"  # M5
     CHAT = "chat"  # M6
+    RULES = "rules"  # 0.7.0: suggestion from learned rules only, without AI
 
 
 class InvalidationReason(StrEnum):
@@ -39,7 +40,7 @@ class DocumentRevision(UUIDPrimaryKey, Base):
     __table_args__ = (
         UniqueConstraint("document_id", "number"),
         CheckConstraint("number >= 1", name="number_positive"),
-        CheckConstraint("source IN ('manual', 'ai', 'chat')", name="source_valid"),
+        CheckConstraint("source IN ('manual', 'ai', 'chat', 'rules')", name="source_valid"),
     )
 
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
@@ -56,6 +57,9 @@ class DocumentRevision(UUIDPrimaryKey, Base):
     # Whether the suggestion's provider was external when it was made (FR-32, #33).
     ai_external: Mapped[bool | None]
     report: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
+    # 0.7.0 (ADR-0018): origin of each value, e.g. {"correspondent": {"source": "rule",
+    # "rules": [...]}}; written once with the revision. NULL for older revisions.
+    provenance: Mapped[dict[str, dict[str, object]] | None] = mapped_column(JSONB)
 
 
 class DocumentApproval(UUIDPrimaryKey, Base):

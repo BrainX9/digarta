@@ -28,6 +28,13 @@ from digarta.documents.models import (
 from digarta.documents.service import change_state
 from digarta.ingestion.models import Document, DocumentState
 from digarta.paperless.models import PaperlessConnection, PaperlessMetadata
+from digarta.rules.learned import (
+    ORIGIN_OF_SOURCE,
+    provenance_after,
+    record_correction,
+    task_field_of,
+)
+from digarta.rules.provenance import Provenance
 from digarta.storage.files import OriginalModifiedError, verify_original
 from digarta.storage.layout import FileKind, StorageLayout
 
@@ -158,6 +165,8 @@ async def save_revision(
     base_revision: int,
     now: datetime,
     source: RevisionSource = RevisionSource.MANUAL,
+    provenance: Provenance | None = None,
+    report: list[dict[str, object]] | None = None,
 ) -> SavedRevision:
     """Store ``content`` as the next revision (unless it equals the current one).
 
@@ -180,6 +189,11 @@ async def save_revision(
     if document.revision_count >= MAX_REVISIONS:
         raise RevisionError("too_many_revisions")
 
+    if provenance is None:  # 0.7.0: what the user changed is "manual" (or "chat")
+        same = (
+            current if current is not None and current.instance_id == content.instance_id else None
+        )
+        provenance = provenance_after(same, canonical, ORIGIN_OF_SOURCE[source.value])
     revision = DocumentRevision(
         id=uuid.uuid7(),
         document_id=document.id,
@@ -189,6 +203,8 @@ async def save_revision(
         source=source.value,
         author_id=principal.user_id,
         created_at=now,
+        provenance=provenance,
+        report=report or None,
     )
     db.add(revision)
     document.revision_count = revision.number
@@ -237,6 +253,11 @@ async def approve(
     except OriginalModifiedError:
         raise RevisionError("original_modified") from None
 
+    # 0.7.0 (ADR-0018): what the user changed against the last suggestion (learning basis).
+    known = await known_metadata(db, principal.user_id, content.instance_id)
+    await record_correction(
+        db, document, revision, known, await task_field_of(db, content.instance_id), now
+    )
     db.add(
         DocumentApproval(
             id=uuid.uuid7(),
