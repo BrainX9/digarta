@@ -111,8 +111,9 @@ async def send_json(
     path: str,
     token: str,
     body: object,
+    params: Mapping[str, str | int] | None = None,
 ) -> object:
-    """POST or PATCH a JSON body; return the parsed answer (200 or 201).
+    """POST, PATCH or DELETE (``body`` None) a request; return the parsed answer (200 or 201).
 
     Raises ``PaperlessError``; a 400 becomes ``rejected`` without Paperless-ngx's message.
     """
@@ -121,6 +122,7 @@ async def send_json(
             method,
             api_url(base_url, path),
             headers={"Authorization": f"Token {token}", "Accept": ACCEPT},
+            params=params,
             json_body=body,
         )
     except OutboundError as exc:
@@ -170,6 +172,22 @@ async def check_token(client: OutboundClient, base_url: str, token: str) -> Prof
             raise
         settings = None
     return ProfileCheck(username=_username(settings), version=raw_version.strip()[:32])
+
+
+async def current_user_id(client: OutboundClient, base_url: str, token: str) -> int | None:
+    """The Paperless-ngx user ID of the token (``/api/ui_settings/``), ``None`` if not allowed.
+
+    Other errors raise ``PaperlessError``.
+    """
+    try:
+        settings, _ = await get_json(client, base_url, "ui_settings/", token)
+    except PaperlessError as exc:
+        if exc.code == PaperlessErrorCode.PERMISSION_DENIED:
+            return None
+        raise
+    user = settings.get("user") if isinstance(settings, dict) else None
+    user_id = user.get("id") if isinstance(user, dict) else None
+    return user_id if isinstance(user_id, int) and not isinstance(user_id, bool) else None
 
 
 def _username(ui_settings: object) -> str | None:

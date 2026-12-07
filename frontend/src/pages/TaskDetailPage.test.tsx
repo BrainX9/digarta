@@ -86,6 +86,7 @@ function api(current: () => TaskDetail | Response, extra: Handlers = {}) {
       return value instanceof Response ? value : json(value);
     },
     "GET /api/v1/tasks": () => json(EMPTY_LIST),
+    [`GET ${URL}/notes`]: () => json({ notes: [] }),
     ...extra,
   });
 }

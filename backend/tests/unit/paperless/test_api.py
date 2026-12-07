@@ -14,6 +14,7 @@ from digarta.paperless.api import (
     PaperlessError,
     api_url,
     check_token,
+    current_user_id,
     get_image,
     image_type,
     parse_version,
@@ -261,3 +262,26 @@ async def test_get_image_sends_the_token() -> None:
     assert body.startswith(b"\x89PNG")
     assert requests[0].url.path == "/api/documents/7/thumb/"
     assert requests[0].headers["authorization"] == "Token t0k"
+
+
+# --- Own Paperless-ngx user for deleting notes (0.6.5) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (_settings(), 2),
+        (httpx2.Response(403), None),
+        (httpx2.Response(200, content=json.dumps({"user": {"id": True}})), None),
+        (httpx2.Response(200, content=json.dumps(["x"])), None),
+    ],
+)
+async def test_current_user_id(response: httpx2.Response, expected: int | None) -> None:
+    client = _image_client(response)
+    assert await current_user_id(client, "http://paperless:8000", "t0k") == expected
+
+
+async def test_current_user_id_passes_other_errors_on() -> None:
+    with pytest.raises(PaperlessError) as error:
+        await current_user_id(_image_client(httpx2.Response(401)), "http://paperless:8000", "t")
+    assert error.value.code == "token_rejected"

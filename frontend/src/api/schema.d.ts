@@ -1012,6 +1012,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{instance_id}/{paperless_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notes
+         * @description All notes of the document in Paperless-ngx (live, with the user's own token).
+         */
+        get: operations["get_notes_api_v1_tasks__instance_id___paperless_id__notes_get"];
+        put?: never;
+        /**
+         * Create Note
+         * @description Add a Markdown note in Paperless-ngx; returns all notes afterwards.
+         */
+        post: operations["create_note_api_v1_tasks__instance_id___paperless_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{instance_id}/{paperless_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Note
+         * @description Delete one of the user's own notes; returns all notes afterwards.
+         */
+        delete: operations["delete_note_api_v1_tasks__instance_id___paperless_id__notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{instance_id}/{paperless_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -2086,6 +2130,43 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** NewNote */
+        NewNote: {
+            /** Text */
+            text: string;
+        };
+        /** NoteInfo */
+        NoteInfo: {
+            /** Author */
+            author: string | null;
+            /** Created */
+            created: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Markdown
+             * @description false: stored as plain text
+             */
+            markdown: boolean;
+            /**
+             * Own
+             * @description Written by the user's own Paperless-ngx account
+             */
+            own: boolean;
+            /**
+             * Text
+             * @description Untrusted; render as Markdown without HTML
+             */
+            text: string;
+        };
+        /** NoteList */
+        NoteList: {
+            /**
+             * Notes
+             * @description Newest first
+             */
+            notes: components["schemas"]["NoteInfo"][];
         };
         /** OpenTotal */
         OpenTotal: {
@@ -5558,6 +5639,170 @@ export interface operations {
                 content?: never;
             };
             /** @description not_configured, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, unavailable, …): nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notes_api_v1_tasks__instance_id___paperless_id__notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            /** @description not_own or owner_unknown: only own notes can be deleted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a synced or transferred document of the user, or no such note */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_api_v1_tasks__instance_id___paperless_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            /** @description not_own or owner_unknown: only own notes can be deleted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a synced or transferred document of the user, or no such note */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_tasks__instance_id___paperless_id__notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            /** @description not_own or owner_unknown: only own notes can be deleted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a synced or transferred document of the user, or no such note */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description empty_note, not_connected, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, rejected, …): nothing was changed */
             409: {
                 headers: {
                     [name: string]: unknown;

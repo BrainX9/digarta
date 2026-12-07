@@ -1,6 +1,6 @@
 # ADR-0017: Task detail view and editing Paperless-ngx documents
 
-- Status: accepted (sprints 1 and 2a of 0.6.5; notes follow in sprint 2b)
+- Status: accepted (0.6.5 sprints 1, 2a and 2b)
 - Date: 2026-12-07
 - Version: 0.6.5
 
@@ -32,9 +32,18 @@ Facts checked in the Paperless-ngx source (3.5.1): notes have `GET`, `POST` and 
 6. **Preview** is an admin setting in `system_settings.task_preview` (migration 0027, `GET`/`PUT /api/v1/admin/settings/tasks`): `thumbnail` (default) or `link`. With `thumbnail`, `GET …/thumbnail` fetches `/api/documents/{id}/thumb/` with the user's own token through the outbound client (SSRF protection), at most 2 MB, passes it on only if its first bytes are PNG, JPEG or WebP (the type sent to the browser is the detected one), and answers with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and a sandbox CSP. Nothing is stored. With `link` the endpoint answers 404 and the view shows only "Open in Paperless-ngx", which is always present as a secondary action.
 7. **Navigation.** The title in the task list opens the detail view; filters, sort order and page are kept in the URL, so "back to tasks" returns to the same list. Paperless-ngx is a small icon link. Leaving the view with unsaved changes asks first (router blocker and `beforeunload`).
 
+8. **Notes (sprint 2b).** `GET`/`POST /api/v1/tasks/{instance_id}/{paperless_id}/notes` and `DELETE …/notes/{note_id}`, with the same access rule and the user's own token:
+   - All notes are shown, newest first, with author and time. New notes are sent as `{"note": …, "format": "markdown"}` (at most 10,000 characters after cleaning: line breaks normalised, control characters and bidi overrides removed; an empty note is refused).
+   - Paperless-ngx cannot edit notes, so DIGARTA offers no edit and never deletes and recreates a note.
+   - Delete is allowed for **own notes only**: DIGARTA loads the notes again, the note must belong to this document, and its author ID must equal the token's Paperless-ngx user ID read live from `/api/ui_settings/`. Otherwise 403 (`not_own`, or `owner_unknown` if the token may not read its user settings); nothing is deleted. The list marks own notes by the user name stored with the connection.
+   - Audit events `paperless_note.create` (size only) and `paperless_note.delete` (note ID) never contain note text.
+9. **Markdown rendering.** One component (`Markdown.tsx`, react-markdown with remark-gfm) renders note text, which is untrusted: raw HTML is skipped, links keep only `http`, `https` and `mailto` (others become text) and open with `rel="noopener noreferrer nofollow"`, images are never loaded but shown as a link labelled with their alt text, task-list checkboxes are read-only. Notes stored as plain text (older notes, Paperless-ngx before 3.5) are shown as plain text with their line breaks. The editor is a textarea with a toolbar (heading, bold, italic, lists, checklist, link, quote, code) and a preview tab; a note being written is protected against leaving the page like unsaved form changes. Notes are saved separately from the form.
+
 ## Consequences
 
 - Saving without a change makes no write request; the invoice editor behaves the same.
 - A conflict asks the user to reload instead of overwriting newer changes made in Paperless-ngx.
 - Owner and permissions are not shown: Paperless-ngx returns only a user ID, and resolving names needs extra rights the user's token may not have.
 - With the thumbnail preview, a small rendering of the document passes through DIGARTA (in memory only); admins who do not want that choose `link`.
+- Notes of other users can only be deleted in Paperless-ngx itself; users whose token may not read its user settings cannot delete notes in DIGARTA.
+- Paperless-ngx before 3.5 ignores `format` and shows Markdown notes as raw text.

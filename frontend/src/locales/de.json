@@ -893,6 +893,52 @@
       "saved": "Gespeichert.",
       "error": "Die Einstellung konnte nicht gespeichert werden.",
       "loadError": "Die Einstellung konnte nicht geladen werden."
+    },
+    "notes": {
+      "title_one": "Notizen ({{count}})",
+      "title_other": "Notizen ({{count}})",
+      "intro": "Notizen werden in Paperless-ngx gespeichert und dort als Markdown angezeigt. Paperless-ngx kann Notizen nicht bearbeiten; du kannst deine eigenen löschen.",
+      "toolbar": "Notiz formatieren",
+      "write": "Schreiben",
+      "preview": "Vorschau",
+      "format": {
+        "heading": "Überschrift",
+        "bold": "Fett",
+        "italic": "Kursiv",
+        "list": "Liste",
+        "ordered": "Nummerierte Liste",
+        "task": "Aufgabenliste",
+        "link": "Link",
+        "quote": "Zitat",
+        "code": "Code"
+      },
+      "new": "Neue Notiz",
+      "placeholder": "Notiz in Markdown, zum Beispiel **wichtig** oder - [ ] anrufen",
+      "nothingToPreview": "Noch nichts zu zeigen.",
+      "length": "{{count}} / {{max}} Zeichen",
+      "add": "Notiz hinzufügen",
+      "added": "Notiz gespeichert.",
+      "deleted": "Notiz gelöscht.",
+      "loadError": "Die Notizen konnten nicht geladen werden.",
+      "empty": "Noch keine Notizen.",
+      "unknownAuthor": "Unbekannt",
+      "you": "du",
+      "delete": "Löschen",
+      "deleteFor": "Notiz {{id}} löschen",
+      "confirmDelete": "Diese Notiz in Paperless-ngx endgültig löschen?",
+      "confirm": "Endgültig löschen",
+      "cancel": "Abbrechen",
+      "errors": {
+        "not_own": "Du kannst nur deine eigenen Notizen löschen.",
+        "owner_unknown": "DIGARTA kann nicht prüfen, ob die Notiz von dir ist (dein Paperless-ngx-Konto darf die Benutzereinstellungen nicht lesen). Lösche sie in Paperless-ngx.",
+        "empty_note": "Die Notiz ist leer.",
+        "not_found": "Diese Notiz oder dieses Dokument gibt es nicht (mehr); lade die Seite neu.",
+        "permission_denied": "Dein Paperless-ngx-Konto darf an diesem Dokument keine Notizen ändern.",
+        "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
+        "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
+        "rejected": "Paperless-ngx hat die Notiz abgelehnt.",
+        "error": "Das hat nicht geklappt; in Paperless-ngx wurde nichts geändert."
+      }
     }
   },
   "correspondent": {
@@ -919,5 +965,9 @@
       "not_found": "Dieses Dokument gibt es nicht mehr.",
       "error": "Das hat nicht geklappt. Es wurde nichts übernommen."
     }
+  },
+  "markdown": {
+    "image": "[Bild: {{alt}}]",
+    "noAlt": "ohne Beschreibung"
   }
 }

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Task detail view** (ADR-0017): a task opens in DIGARTA instead of Paperless-ngx. Edit title, date, ASN, correspondent, document type, tags and custom fields, set "Due on", mark it "Done" or "Reopen" it; pending changes and "Done" are saved together in one write, only changed values are sent, and a document changed meanwhile in Paperless-ngx is never overwritten. Unsaved changes are protected when leaving the page. `GET`/`PUT /api/v1/tasks/{instance_id}/{paperless_id}`.
 - **"Edit" for transferred documents:** the document page links a completed transfer to the task detail view, so the task flag and other metadata can be changed after the transfer.
+- **Notes in the task detail view** (ADR-0017): all Paperless-ngx notes of the document with author and time; write new notes in Markdown with a toolbar and preview; delete your own notes after a confirmation (Paperless-ngx cannot edit notes). Notes are rendered without HTML, with safe links only and without loading images. `GET`/`POST /api/v1/tasks/{instance_id}/{paperless_id}/notes`, `DELETE …/notes/{note_id}`. New frontend dependencies react-markdown 10.1.0 and remark-gfm 4.0.1 (MIT).
 - **Preview setting** for admins (Administration → Invoices and tasks): Paperless-ngx thumbnail through DIGARTA (default, `GET …/thumbnail`, nothing stored) or only a link to Paperless-ngx. Migration 0027.
 
 ### Changed

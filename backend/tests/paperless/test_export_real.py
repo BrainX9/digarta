@@ -24,9 +24,16 @@ from digarta.core.crypto import SecretBox, generate_key, read_key_file
 from digarta.core.deps import get_now
 from digarta.documents import export as export_module
 from digarta.ingestion.models import Document
+from digarta.invoices.notes import parse_notes
 from digarta.main import create_app
 from digarta.paperless import cache
-from digarta.paperless.api import get_image, image_type
+from digarta.paperless.api import (
+    current_user_id,
+    get_image,
+    get_json,
+    image_type,
+    send_json,
+)
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
 from digarta.paperless.upload import upload as real_upload
 from digarta.storage.layout import StorageLayout
@@ -240,6 +247,23 @@ async def test_export_applies_the_approved_metadata(
         paperless.token,
     )
     assert image_type(thumbnail) in {"image/webp", "image/png", "image/jpeg"}
+
+    # 0.6.5: notes as the task detail view uses them (create as Markdown, list, delete by ID).
+    client, base, token = paperless.client(), paperless.base_url, paperless.token
+    path = f"documents/{document.paperless_document_id}/notes/"
+    created = parse_notes(
+        await send_json(
+            client, base, "POST", path, token, {"note": "**Bitte**", "format": "markdown"}
+        ),
+        None,
+    )
+    [note] = created
+    assert (note.text, note.markdown) == ("**Bitte**", True)
+    assert note.author_id == await current_user_id(client, base, token)
+    listed, _ = await get_json(client, base, path, token)
+    assert [n.id for n in parse_notes(listed, None)] == [note.id]
+    left = await send_json(client, base, "DELETE", path, token, None, params={"id": note.id})
+    assert parse_notes(left, None) == []
 
 
 async def test_duplicate_is_completed_as_already_present(

@@ -91,6 +91,8 @@ OSV: no advisories for every listed version (2026-11-30).
 | lucide-react | 1.84.0 | 2026-11-29 | ISC | |
 | class-variance-authority | 0.7.1 | 2024-11-26 | Apache-2.0 | stable, low release cadence |
 | tailwind-merge | 3.7.1 | 2026-11-19 | MIT | |
+| react-markdown | 10.1.0 | 2025-03-07 | MIT | since 0.6.5 (task notes, ADR-0017); raw HTML skipped, images never loaded |
+| remark-gfm | 4.0.1 | 2025-02-10 | MIT | since 0.6.5 (tables, task lists, autolinks in notes) |
 | @hey-api/openapi-ts or openapi-typescript | 0.99.0 / 7.13.0 | 2026-06-22 / 2026-02-11 | MIT | choice made in the frontend skeleton issue |
 
 Development only (not bundled): typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT), @playwright/test 1.65.1 (Apache-2.0), eslint 10.16.0 (MIT), prettier 3.10.1 (MIT); OSV: no advisories.
@@ -99,6 +101,7 @@ Development only (not bundled): typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT
 
 - Bundled: react/react-dom 19.3.1, react-router 8.5.2 (MIT; version 8 is current, the plan said 7), @tanstack/react-query 5.108.4, react-hook-form 7.92.0, @hookform/resolvers 7.0.9 (MIT), zod 4.6.7, i18next 27.2.7, react-i18next 18.0.3, i18next-browser-languagedetector 8.3.1 (MIT), openapi-fetch 0.17.0 (MIT), @radix-ui/react-slot 1.5.0 and react-label 2.1.17 (MIT), class-variance-authority 0.7.1, clsx 2.1.1 (MIT), tailwind-merge 3.7.1.
 - Bundled since #23: **pdfjs-dist 6.5.438** (Apache-2.0, released 2026-11-01, no OSV entries; `pnpm audit --prod` clean). Its WebAssembly decoders (jbig2, openjpeg, qcms, licensed under their own permissive licences in `pdfjs-dist/wasm/`) are disabled (`useWasm: false`); the optional Node canvas backend `@napi-rs/canvas` is excluded (`ignoredOptionalDependencies`).
+- Bundled since 0.6.5 (task notes): **react-markdown 10.1.0** and **remark-gfm 4.0.1** (MIT, more than a year old). They bring 93 transitive packages (unified, remark, mdast/hast utilities, micromark); all are MIT except `@ungap/structured-clone` (ISC), all older than the 7-day minimum (`minimumReleaseAge`), and OSV reports no advisories for any of them (checked 2026-12-07); `pnpm audit --prod` is clean.
 - Build and development only: vite 8.3.8, @vitejs/plugin-react 6.3.0, tailwindcss and @tailwindcss/vite 4.3.5, **typescript 6.0.3** (typescript-eslint 8.74 supports TypeScript < 6.1, so TypeScript 7 waits for it), openapi-typescript 7.13.0, eslint 10.15.0, @eslint/js 10.0.1, typescript-eslint 8.74.0, eslint-plugin-react-hooks 7.1.1, eslint-plugin-jsx-a11y 6.10.2 (declares ESLint ≤ 9 as peer but works with ESLint 10 flat config; verified by the lint run), globals 17.14.0, prettier 3.10.1, vitest and @vitest/coverage-v8 5.1.1, jsdom 31.0.1, @testing-library/react 16.3.3, dom 10.4.2, user-event 14.6.13, jest-dom 8.0.0, @types/react 19.3.0, @types/react-dom 19.3.0 (all MIT or Apache-2.0).
 - pnpm 12.23.0 (MIT) is installed from `ci/tools/pnpm/package-lock.json` in CI and in the image build. Node.js 26.13.1 (`node:26.13.1-trixie-slim`, pinned by digest) is used in the image's build stage only.
 
