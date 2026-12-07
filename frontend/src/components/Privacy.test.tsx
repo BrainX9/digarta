@@ -55,6 +55,7 @@ const REVISION: RevisionInfo = {
   source: "ai",
   created_at: "2026-12-02T10:00:00Z",
   report: [],
+  provenance: {},
   content: {
     instance_id: INSTANCE,
     title: "Rechnung",

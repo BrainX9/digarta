@@ -6058,13 +6058,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProblem"];
+                };
+            };
+            /** @description invalid_rule with problems */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["RuleProblem"];
                 };
             };
         };

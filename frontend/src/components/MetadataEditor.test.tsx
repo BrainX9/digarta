@@ -84,6 +84,7 @@ function revision(number: number, title = "Rechnung März"): RevisionInfo {
     source: "manual",
     created_at: "2026-12-02T10:00:00Z",
     report: [],
+    provenance: {},
     content: {
       instance_id: INSTANCE,
       title,

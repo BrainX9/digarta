@@ -8586,15 +8586,25 @@
           "404": {
             "description": "Unknown or foreign rule or document"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProblem"
+                }
+              }
+            },
+            "description": "rule_exists (rule_id), too_many_rules, not_connected, confirm_required (lowering the privacy class), conflict (edited meanwhile)"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/RuleProblem"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "invalid_rule with problems"
           }
         },
         "summary": "Test Learned",

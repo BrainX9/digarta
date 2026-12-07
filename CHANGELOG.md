@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Learned rules** (ADR-0018): after you correct metadata in the editor or chat, DIGARTA offers "Remember as rule?". You review the conditions (correspondent, document type, keyword in title or text, e-mail sender) and consequences (correspondent, document type, tags, custom field, task flag) and confirm; nothing is stored without that. Rules are personal and belong to one Paperless-ngx instance.
+- DIGARTA applies matching rules itself to every new suggestion ("rule before AI", the more specific rule wins, ties are shown as conflicts) and offers **"Suggestion from rules"** without AI. "Check rules" shows what would apply without changing anything.
+- **Origin of each value** in the metadata editor (AI, rule, chat, file name …).
+- New page **Rules** to search, edit, enable, disable, reclassify, test and delete rules; stale rules (e.g. a deleted tag) are marked and not applied.
+- AI suggestions get matching rules as "Known assignments and examples" (names and IDs only, never keywords), only for models allowed for the rule's and the document's privacy class.
+- The difference between a suggestion and the approved revision is recorded as a learning basis (field names and IDs only). Migration 0028.
+
+### Fixed
+
+- A timing-dependent test of the OCR sandbox no longer fails when a process vanishes while it is checked.
+
 ## [0.6.5] - 2026-12-07
 
 Update: back up as usual, set `DIGARTA_VERSION=0.6.5` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migration 0027 runs automatically and sets the task preview to "thumbnail"; admins who do not want document thumbnails to pass through DIGARTA switch it to "link" under Administration → Invoices and tasks. Markdown notes are shown formatted in Paperless-ngx 3.5 and later.

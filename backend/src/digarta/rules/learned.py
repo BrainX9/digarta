@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
@@ -50,6 +50,9 @@ from digarta.rules.models import LearnedRule, RevisionCorrection
 from digarta.rules.provenance import Origin, Provenance, apply, derive, flatten, mark_rules
 from digarta.rules.validate import problems
 from digarta.storage.layout import FileKind
+
+if TYPE_CHECKING:  # the revisions module imports this one
+    from digarta.documents.revisions import SavedRevision
 
 MAX_RULES_PER_INSTANCE: Final = 200
 
@@ -734,7 +737,7 @@ async def suggest_from_rules(
     *,
     instance_id: uuid.UUID | None,
     now: datetime,
-) -> object:
+) -> SavedRevision:
     """A new revision from the user's rules alone (no AI, nothing leaves DIGARTA)."""
     from digarta.documents import revisions, suggestions  # suggestions import this module
 

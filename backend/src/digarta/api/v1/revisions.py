@@ -447,7 +447,6 @@ async def suggest_from_rules(
         return problem(exc.reason, [], status.HTTP_409_CONFLICT)
     except revisions.RevisionError as exc:
         return conflict(exc)
-    assert isinstance(saved, revisions.SavedRevision)  # noqa: S101 - narrows the return type
     return SavedRevisionInfo(
         document=DocumentInfo.of(saved.document),
         revision=RevisionInfo.of(saved.revision),

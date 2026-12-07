@@ -21,3 +21,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0015](0015-tasks.md) | Tasks | accepted |
 | [0016](0016-ai-correspondents.md) | Correspondents proposed by the AI | accepted |
 | [0017](0017-task-detail-view.md) | Task detail view and editing Paperless-ngx documents | accepted |
+| [0018](0018-learned-rules.md) | Learned rules, provenance and preparation for RAG | accepted |
