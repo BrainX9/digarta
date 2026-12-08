@@ -5449,6 +5449,122 @@
         "title": "TaskDetailInfo",
         "type": "object"
       },
+      "TaskEventInfo": {
+        "properties": {
+          "by_me": {
+            "description": "Done by the signed-in user in DIGARTA",
+            "title": "By Me",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "event": {
+            "description": "flagged, edited, due_changed, done, reopened, removed",
+            "title": "Event",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Changed fields (names only)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "origin": {
+            "description": "digarta, paperless (seen by the sync) or import",
+            "title": "Origin",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "success or failure",
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "outcome",
+          "origin",
+          "by_me",
+          "fields",
+          "error_code",
+          "created_at"
+        ],
+        "title": "TaskEventInfo",
+        "type": "object"
+      },
+      "TaskHistoryInfo": {
+        "properties": {
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "events": {
+            "description": "Newest first, at most 200",
+            "items": {
+              "$ref": "#/components/schemas/TaskEventInfo"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "flagged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: not known",
+            "title": "Flagged At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "open, done or None (DIGARTA has no record yet)",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "flagged_at",
+          "done_at",
+          "events"
+        ],
+        "title": "TaskHistoryInfo",
+        "type": "object"
+      },
       "TaskItem": {
         "properties": {
           "correspondent": {
@@ -5482,6 +5598,19 @@
                 "type": "null"
               }
             ]
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was done (None: open, or not known)",
+            "title": "Done At"
           },
           "due_on": {
             "anyOf": [
@@ -5520,6 +5649,11 @@
           "paperless_url": {
             "title": "Paperless Url",
             "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus",
+            "default": "open",
+            "description": "open or done (0.7.0)"
           },
           "title": {
             "title": "Title",
@@ -5624,6 +5758,16 @@
         ],
         "title": "TaskSettings",
         "type": "object"
+      },
+      "TaskStatus": {
+        "description": "0.7.0 (ADR-0021): which tasks the list shows.",
+        "enum": [
+          "open",
+          "done",
+          "all"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
       },
       "TaskView": {
         "properties": {
@@ -10213,6 +10357,17 @@
               "description": "The user's calendar day",
               "title": "Today"
             }
+          },
+          {
+            "description": "open (default), done or all (0.7.0)",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TaskStatus",
+              "default": "open",
+              "description": "open (default), done or all (0.7.0)"
+            }
           }
         ],
         "responses": {
@@ -10465,6 +10620,62 @@
           }
         },
         "summary": "Complete Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{instance_id}/{paperless_id}/history": {
+      "get": {
+        "description": "The history of one task of the user (0.7.0, ADR-0021); only the user's own records.",
+        "operationId": "get_task_history_api_v1_tasks__instance_id___paperless_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskHistoryInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No connection of the user to this instance"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task History",
         "tags": [
           "tasks"
         ]

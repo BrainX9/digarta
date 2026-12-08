@@ -22,6 +22,7 @@ import {
   TextField,
   errorText,
 } from "@/components/MetadataEditor";
+import { TaskHistory } from "@/components/TaskHistory";
 import { TaskNotes } from "@/components/TaskNotes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -508,6 +509,11 @@ function TaskForm({
         paperlessId={task.paperless_id}
         draft={noteDraft}
         onDraft={onNoteDraft}
+      />
+      <TaskHistory
+        instanceId={task.instance_id}
+        paperlessId={task.paperless_id}
+        fieldName={(id) => data?.custom_fields.find((f) => f.id === id)?.name}
       />
     </div>
   );

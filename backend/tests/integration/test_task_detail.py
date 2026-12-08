@@ -346,3 +346,42 @@ async def test_thumbnail(
         await db.commit()
     assert event is not None
     assert event.details == {"target": "link"}
+
+
+async def test_saves_from_the_detail_view_are_history(
+    web: TestClient, settings: Settings, paperless: Paperless, session_factory: Factory
+) -> None:
+    """0.7.0 (ADR-0021): done, due date and other fields are separate events, names only."""
+    instance_id = await _ready(web, settings, paperless, session_factory)
+    detail = web.get(_url(instance_id)).json()
+    fields = [
+        f if f["field"] != DUE else {**f, "value": "2026-12-20"} for f in detail["custom_fields"]
+    ]
+    saved = web.put(
+        _url(instance_id),
+        json=_form(detail, title="Rechnung Strom", custom_fields=fields, task=False),
+        headers=_csrf(web),
+    ).json()
+    web.put(_url(instance_id), json=_form(saved["task"], task=True), headers=_csrf(web))
+    history = web.get(f"{_url(instance_id)}/history").json()
+    events = [(e["event"], e["fields"], e["outcome"]) for e in history["events"]]
+    assert sorted(events[1:]) == [
+        ("done", [], "success"),
+        ("due_changed", [], "success"),
+        ("edited", ["title"], "success"),
+    ]
+    assert events[0] == ("reopened", [], "success")
+    assert history["status"] == "open"
+    assert "Rechnung Strom" not in json.dumps(history["events"])  # names only, no values
+
+    # A conflict is recorded as a failed attempt and changes nothing.
+    stale = web.put(
+        _url(instance_id), json=_form(detail, title="Alt", task=False), headers=_csrf(web)
+    )
+    assert stale.status_code == 409
+    latest = web.get(f"{_url(instance_id)}/history").json()
+    assert (latest["events"][0]["outcome"], latest["events"][0]["error_code"]) == (
+        "failure",
+        "conflict",
+    )
+    assert latest["status"] == "open"

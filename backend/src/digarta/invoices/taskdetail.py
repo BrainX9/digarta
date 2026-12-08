@@ -11,7 +11,7 @@ import datetime as dt
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 
 from sqlalchemy import exists, select
@@ -23,7 +23,7 @@ from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal
 from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
-from digarta.invoices import editing
+from digarta.invoices import editing, history
 from digarta.invoices.editing import Context, Current, DocumentChanges, InvoiceEditError
 from digarta.invoices.models import InvoiceDocument
 from digarta.invoices.sync import is_configured, request_sync
@@ -146,6 +146,10 @@ async def load(
         db, principal.user_id, instance_id, paperless_id, box, exported=True
     )
     current = await editing.fetch_current(client, ctx, paperless_id, editing.DOCUMENT_FIELDS)
+    # 0.7.0: keeps the title of done tasks in the list current (also for imported ones).
+    await history.refresh(
+        db, ctx.connection.id, paperless_id, history.Snapshot.of(current.item), datetime.now(UTC)
+    )
     return _detail(ctx, current, await preview_mode(db))
 
 
@@ -188,7 +192,97 @@ async def save(
             raise InvoiceEditError("not_configured")
         fields = [f for f in fields if f.field != task_field]
         fields.append(CustomFieldValue(field=task_field, value=changes.task))
-    saved = await editing.save_document(
+    due_field = ctx.settings.due_on_field_id if ctx.settings else None
+    track = task_field is not None and (
+        changes.task is not None
+        or any(f.field == task_field and f.value is True for f in changes.custom_fields)
+        or await history.tracked(db, ctx.connection.id, paperless_id)
+    )
+    connection_id = ctx.connection.id  # still known after a rollback
+    try:
+        saved = await _save(db, principal, ctx, paperless_id, changes, fields, modified, client)
+    except InvoiceEditError as exc:
+        if track:  # a failed attempt is history too, but never changes the status
+            await db.rollback()
+            event = (
+                history.Event.EDITED
+                if changes.task is None
+                else history.Event.DONE
+                if changes.task is False
+                else history.Event.REOPENED
+            )
+            await history.record(
+                db, connection_id, paperless_id, event,
+                now=now, actor=principal.user_id, error=exc.reason,
+            )  # fmt: skip
+            await db.commit()
+        raise
+    if track and saved.fields:
+        await _history(db, ctx, paperless_id, saved, task_field, due_field, principal, now)
+        await db.commit()
+    if saved.changed and is_configured(ctx.settings):
+        cached = await db.scalar(
+            select(
+                exists().where(
+                    InvoiceDocument.connection_id == ctx.connection.id,
+                    InvoiceDocument.paperless_id == paperless_id,
+                )
+            )
+        )
+        if not cached:  # e.g. a transferred document that just became a task
+            await request_sync(db, ctx.connection.id, now=now)
+            await db.commit()
+    return _detail(ctx, saved.current, await preview_mode(db)), saved.changed
+
+
+async def _history(
+    db: AsyncSession,
+    ctx: Context,
+    paperless_id: int,
+    saved: editing.Saved,
+    task_field: int | None,
+    due_field: int | None,
+    principal: Principal,
+    now: datetime,
+) -> None:
+    """Events of a successful save (0.7.0, ADR-0021): field names only."""
+    snapshot = history.Snapshot.of(saved.current.item)
+    names = set(saved.fields)
+
+    async def add(event: history.Event, fields: Sequence[str] = ()) -> None:
+        await history.record(
+            db,
+            ctx.connection.id,
+            paperless_id,
+            event,
+            now=now,
+            actor=principal.user_id,
+            fields=fields,
+            snapshot=snapshot,
+        )
+
+    if task_field is not None and f"custom_fields.{task_field}" in names:
+        names.discard(f"custom_fields.{task_field}")
+        is_open = editing.raw_fields(saved.current.raw).get(task_field) is True
+        await add(history.Event.REOPENED if is_open else history.Event.DONE)
+    if due_field is not None and f"custom_fields.{due_field}" in names:
+        names.discard(f"custom_fields.{due_field}")
+        await add(history.Event.DUE_CHANGED)
+    if names:
+        await add(history.Event.EDITED, sorted(names))
+
+
+async def _save(
+    db: AsyncSession,
+    principal: Principal,
+    ctx: Context,
+    paperless_id: int,
+    changes: TaskChanges,
+    fields: list[CustomFieldValue],
+    modified: str,
+    client: OutboundClient,
+) -> editing.Saved:
+    return await editing.save_document(
         db,
         principal,
         ctx,
@@ -209,19 +303,6 @@ async def save(
         client=client,
         action="paperless_document.update",
     )
-    if saved.changed and is_configured(ctx.settings):
-        cached = await db.scalar(
-            select(
-                exists().where(
-                    InvoiceDocument.connection_id == ctx.connection.id,
-                    InvoiceDocument.paperless_id == paperless_id,
-                )
-            )
-        )
-        if not cached:  # e.g. a transferred document that just became a task
-            await request_sync(db, ctx.connection.id, now=now)
-            await db.commit()
-    return _detail(ctx, saved.current, await preview_mode(db)), saved.changed
 
 
 @dataclass(frozen=True)

@@ -10,6 +10,7 @@ import {
   tasksQueryKey,
   useTasks,
   type TaskFilter,
+  type TaskStatus,
   type TaskItem,
 } from "@/api/tasks";
 import { Button } from "@/components/ui/button";
@@ -49,8 +50,15 @@ function useListState() {
     instance: params.get("instance") ?? undefined,
   };
   const sort: "created" | "due" = params.get("sort") === "due" ? "due" : "created";
+  const raw = params.get("status");
+  const status: TaskStatus = raw === "done" || raw === "all" ? raw : "open";
   const page = positive(params.get("page")) ?? 1;
-  function write(next: { filter?: TaskFilter; sort?: "created" | "due"; page?: number }) {
+  function write(next: {
+    filter?: TaskFilter;
+    status?: TaskStatus;
+    sort?: "created" | "due";
+    page?: number;
+  }) {
     const merged = { ...filter, ...next.filter };
     const query = new URLSearchParams();
     if (merged.correspondent !== undefined)
@@ -58,12 +66,14 @@ function useListState() {
     if (merged.document_type !== undefined)
       query.set("document_type", String(merged.document_type));
     if (merged.instance) query.set("instance", merged.instance);
+    const nextStatus = next.status ?? status;
+    if (nextStatus !== "open") query.set("status", nextStatus);
     if ((next.sort ?? sort) === "due") query.set("sort", "due");
     const nextPage = next.page ?? 1;
     if (nextPage > 1) query.set("page", String(nextPage));
     setParams(query, { replace: true });
   }
-  return { filter, sort, page, write };
+  return { filter, status, sort, page, write };
 }
 
 /** Documents that still need an action: marked tasks and, if wanted, open invoices
@@ -72,14 +82,18 @@ export function TasksPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const location = useLocation();
-  const { filter, sort, page, write } = useListState();
+  const { filter, status, sort, page, write } = useListState();
   const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
-  const tasks = useTasks({ ...filter, sort, page, page_size: pageSize });
+  const tasks = useTasks({ ...filter, status, sort, page, page_size: pageSize });
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [syncFailed, setSyncFailed] = useState(false);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
   const formatDate = (value: string) => date.format(new Date(value));
+  const formatDateTime = (value: string) => date.format(new Date(value));
+  // Tasks imported from before 0.7.0 have no title until they are opened once.
+  const titleOf = (item: TaskItem) =>
+    item.title || t("tasks.untitled", { id: String(item.paperless_id) });
 
   function setFilter(next: TaskFilter) {
     write({ filter: next });
@@ -160,7 +174,24 @@ export function TasksPage() {
         <p className="mt-3 text-sm text-slate-700">{t("tasks.notConfigured")}</p>
       )}
       {syncs.length > 0 && (
-        <div className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-1">
+            <Label htmlFor="task-filter-status">{t("tasks.status.label")}</Label>
+            <select
+              id="task-filter-status"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(event) => {
+                write({ status: event.target.value as TaskStatus });
+              }}
+            >
+              {(["open", "done", "all"] as const).map((value) => (
+                <option key={value} value={value}>
+                  {t(`tasks.status.${value}`)}
+                </option>
+              ))}
+            </select>
+          </div>
           <label className="flex h-9 items-center gap-2 text-sm text-slate-900">
             <input
               type="checkbox"
@@ -219,7 +250,15 @@ export function TasksPage() {
         </div>
       )}
       {data && syncs.length > 0 && items.length === 0 && (
-        <p className="mt-4 text-sm text-slate-700">{t("tasks.empty")}</p>
+        <p className="mt-4 text-sm text-slate-700">
+          {t(
+            status === "done"
+              ? "tasks.emptyDone"
+              : status === "all"
+                ? "tasks.emptyAll"
+                : "tasks.empty",
+          )}
+        </p>
       )}
       {items.length > 0 && (
         <div className="mt-4 overflow-x-auto">
@@ -272,7 +311,7 @@ export function TasksPage() {
               {items.map((item) => (
                 <tr
                   key={itemKey(item)}
-                  className={`border-b border-slate-100 ${item.due_state === "overdue" ? "bg-red-50" : ""}`}
+                  className={`border-b border-slate-100 ${item.status !== "done" && item.due_state === "overdue" ? "bg-red-50" : ""}`}
                 >
                   <td className="py-2 pr-4">
                     <span className="inline-flex items-baseline gap-1.5">
@@ -280,9 +319,9 @@ export function TasksPage() {
                         className="text-blue-900 underline"
                         to={`/tasks/${item.instance_id}/${String(item.paperless_id)}`}
                         state={{ search: location.search }}
-                        aria-label={t("tasks.openFor", { title: item.title })}
+                        aria-label={t("tasks.openFor", { title: titleOf(item) })}
                       >
-                        {item.title}
+                        {titleOf(item)}
                       </Link>
                       <a
                         className="text-slate-500 hover:text-blue-900"
@@ -310,12 +349,12 @@ export function TasksPage() {
                   </td>
                   <td className="py-2 pr-4 whitespace-nowrap">
                     {item.due_on ? formatDate(item.due_on) : "–"}
-                    {item.due_state === "overdue" && (
+                    {item.status !== "done" && item.due_state === "overdue" && (
                       <span className="block text-xs font-medium text-red-800">
                         ⚠ {t("invoices.due.overdue")}
                       </span>
                     )}
-                    {item.due_state === "today" && (
+                    {item.status !== "done" && item.due_state === "today" && (
                       <span className="block text-xs font-medium text-amber-900">
                         ● {t("invoices.due.today")}
                       </span>
@@ -333,7 +372,14 @@ export function TasksPage() {
                           {t("tasks.editInvoice")}
                         </Link>
                       )}
-                      {item.kind !== "invoice" && (
+                      {item.status === "done" && (
+                        <span className="inline-flex h-8 items-center rounded border border-emerald-300 bg-emerald-50 px-2 text-xs font-medium whitespace-nowrap text-emerald-900">
+                          {item.done_at
+                            ? t("tasks.doneOn", { date: formatDateTime(item.done_at) })
+                            : t("tasks.doneLabel")}
+                        </span>
+                      )}
+                      {item.status !== "done" && item.kind !== "invoice" && (
                         <Button
                           type="button"
                           size="sm"

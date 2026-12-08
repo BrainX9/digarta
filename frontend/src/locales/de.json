@@ -962,7 +962,18 @@
         "rejected": "Paperless-ngx hat die Notiz abgelehnt.",
         "error": "Das hat nicht geklappt; in Paperless-ngx wurde nichts geändert."
       }
-    }
+    },
+    "status": {
+      "label": "Status",
+      "open": "Offen",
+      "done": "Erledigt",
+      "all": "Alle"
+    },
+    "emptyDone": "Keine erledigten Einträge.",
+    "emptyAll": "Keine Einträge gefunden.",
+    "doneOn": "Erledigt am {{date}}",
+    "doneLabel": "Erledigt",
+    "untitled": "Dokument #{{id}}"
   },
   "correspondent": {
     "title": "Neuer Korrespondent vorgeschlagen",
@@ -1304,5 +1315,29 @@
       "name_required": "Bitte einen Namen angeben.",
       "error": "Das hat nicht geklappt."
     }
+  },
+  "taskHistory": {
+    "title": "Historie",
+    "loadError": "Die Historie konnte nicht geladen werden.",
+    "empty": "Noch keine Einträge. Änderungen erscheinen hier ab Version 0.7.0.",
+    "flaggedAt": "Markiert seit {{date}}",
+    "flaggedUnknown": "Markiert seit: unbekannt (vor Version 0.7.0)",
+    "doneAt": "Erledigt am {{date}}",
+    "event": {
+      "flagged": "Als offen markiert",
+      "edited": "Bearbeitet",
+      "due_changed": "Fälligkeit geändert",
+      "done": "Erledigt",
+      "reopened": "Wieder geöffnet",
+      "removed": "In Paperless-ngx als erledigt markiert"
+    },
+    "origin": {
+      "digarta": "in DIGARTA",
+      "paperless": "in Paperless-ngx (beim Abgleich erkannt)",
+      "import": "übernommen aus dem Audit-Protokoll"
+    },
+    "byMe": "von dir",
+    "failed": "fehlgeschlagen: {{code}}",
+    "fields": "Felder: {{fields}}"
   }
 }

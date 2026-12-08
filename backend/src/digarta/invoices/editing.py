@@ -282,6 +282,8 @@ class DocumentChanges:
 class Saved:
     current: Current
     changed: int  # number of changed fields; 0: nothing was sent
+    # 0.7.0: names of the changed fields (``title``, ``custom_fields.<id>`` …), no values.
+    fields: tuple[str, ...] = ()
 
 
 def _top_level(raw: Mapping[str, object], name: str) -> object:
@@ -402,6 +404,12 @@ async def save_document(
     changed = len(body) - int("custom_fields" in body) + len(set_values) + len(removed)
     if not body:
         return Saved(current=current, changed=0)
+    names = tuple(
+        sorted(
+            [k for k in body if k != "custom_fields"]
+            + [f"custom_fields.{f}" for f in [*set_values, *removed]]
+        )
+    )
     try:
         answer = await send_json(
             client, ctx.instance.base_url, "PATCH", f"documents/{paperless_id}/", ctx.token, body
@@ -438,7 +446,9 @@ async def save_document(
         details={"count": changed},
     )
     await db.commit()
-    return Saved(current=Current(item=item, modified=new_modified, raw=answer), changed=changed)
+    return Saved(
+        current=Current(item=item, modified=new_modified, raw=answer), changed=changed, fields=names
+    )
 
 
 async def save(

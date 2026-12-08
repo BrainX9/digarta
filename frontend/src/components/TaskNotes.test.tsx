@@ -62,6 +62,8 @@ function api(notes: () => Note[] | Response, extra: Handlers = {}) {
     "GET /api/v1/meta": () => json(META),
     [`GET /api/v1/paperless/instances/${HOME}/metadata`]: () => json(METADATA),
     [`GET ${URL}`]: () => json(TASK),
+    [`GET ${URL}/history`]: () =>
+      json({ status: null, flagged_at: null, done_at: null, events: [] }),
     [`GET ${URL}/notes`]: () => {
       const value = notes();
       return value instanceof Response ? value : json({ notes: value });

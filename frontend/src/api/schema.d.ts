@@ -1271,6 +1271,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{instance_id}/{paperless_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task History
+         * @description The history of one task of the user (0.7.0, ADR-0021); only the user's own records.
+         */
+        get: operations["get_task_history_api_v1_tasks__instance_id___paperless_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{instance_id}/{paperless_id}/notes": {
         parameters: {
             query?: never;
@@ -3444,12 +3464,72 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskEventInfo */
+        TaskEventInfo: {
+            /**
+             * By Me
+             * @description Done by the signed-in user in DIGARTA
+             */
+            by_me: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Event
+             * @description flagged, edited, due_changed, done, reopened, removed
+             */
+            event: string;
+            /**
+             * Fields
+             * @description Changed fields (names only)
+             */
+            fields: string[];
+            /**
+             * Origin
+             * @description digarta, paperless (seen by the sync) or import
+             */
+            origin: string;
+            /**
+             * Outcome
+             * @description success or failure
+             */
+            outcome: string;
+        };
+        /** TaskHistoryInfo */
+        TaskHistoryInfo: {
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Events
+             * @description Newest first, at most 200
+             */
+            events: components["schemas"]["TaskEventInfo"][];
+            /**
+             * Flagged At
+             * @description None: not known
+             */
+            flagged_at: string | null;
+            /**
+             * Status
+             * @description open, done or None (DIGARTA has no record yet)
+             */
+            status: string | null;
+        };
         /** TaskItem */
         TaskItem: {
             correspondent: components["schemas"]["NamedRef"] | null;
             /** Created */
             created: string | null;
             document_type: components["schemas"]["NamedRef"] | null;
+            /**
+             * Done At
+             * @description When it was done (None: open, or not known)
+             */
+            done_at?: string | null;
             /**
              * Due On
              * @description Due date (invoices and tasks)
@@ -3470,6 +3550,11 @@ export interface components {
             paperless_id: number;
             /** Paperless Url */
             paperless_url: string;
+            /**
+             * @description open or done (0.7.0)
+             * @default open
+             */
+            status: components["schemas"]["TaskStatus"];
             /** Title */
             title: string;
         };
@@ -3508,6 +3593,12 @@ export interface components {
             /** @description thumbnail: DIGARTA shows the Paperless-ngx thumbnail; link: only a link */
             preview: components["schemas"]["Preview"];
         };
+        /**
+         * TaskStatus
+         * @description 0.7.0 (ADR-0021): which tasks the list shows.
+         * @enum {string}
+         */
+        TaskStatus: "open" | "done" | "all";
         /** TaskView */
         TaskView: {
             /** Show Invoices */
@@ -7098,6 +7189,8 @@ export interface operations {
                 page_size?: number;
                 /** @description The user's calendar day */
                 today?: string | null;
+                /** @description open (default), done or all (0.7.0) */
+                status?: components["schemas"]["TaskStatus"];
             };
             header?: never;
             path?: never;
@@ -7284,6 +7377,45 @@ export interface operations {
             };
             /** @description not_configured, encryption_unavailable, token_unreadable, or a Paperless-ngx code (permission_denied, unavailable, …): nothing was changed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_history_api_v1_tasks__instance_id___paperless_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskHistoryInfo"];
+                };
+            };
+            /** @description No connection of the user to this instance */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

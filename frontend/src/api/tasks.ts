@@ -11,7 +11,9 @@ export type TaskFilter = {
   document_type?: number | undefined;
   instance?: string | undefined;
 };
+export type TaskStatus = "open" | "done" | "all";
 export type TaskQuery = TaskFilter & {
+  status: TaskStatus;
   sort: "created" | "due";
   page: number;
   page_size: PageSize;
@@ -28,6 +30,7 @@ export function useTasks(filter: TaskQuery) {
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<TaskList> => {
       const query = {
+        status: filter.status,
         sort: filter.sort,
         page: filter.page,
         page_size: filter.page_size,
@@ -231,4 +234,23 @@ export async function deleteNote(
   } catch {
     return { kind: "error", code: "error" };
   }
+}
+
+// --- Task history (0.7.0, ADR-0021) ---------------------------------------------------------
+
+export type TaskHistory = components["schemas"]["TaskHistoryInfo"];
+export type TaskEvent = components["schemas"]["TaskEventInfo"];
+
+export function useTaskHistory(instanceId: string, paperlessId: string) {
+  return useQuery({
+    queryKey: [...taskQueryKey(instanceId, paperlessId), "history"],
+    queryFn: async (): Promise<TaskHistory> => {
+      const { data, response } = await api.GET(
+        "/api/v1/tasks/{instance_id}/{paperless_id}/history",
+        { params: { path: { instance_id: instanceId, paperless_id: Number(paperlessId) } } },
+      );
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
 }
