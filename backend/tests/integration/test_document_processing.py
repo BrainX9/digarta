@@ -260,10 +260,12 @@ async def test_last_attempt_marks_the_document_failed(
     async def broken(*_: Any) -> None:
         if error is not None:
             raise error
-        await asyncio.sleep(1)
+        await asyncio.sleep(10)
 
     monkeypatch.setattr(tasks, "verify_original", broken)
-    monkeypatch.setattr(tasks, "PROCESS_TIMEOUT_SECONDS", 0.05)
+    # Long enough for the switch to OCR_PROCESSING on a slow CI runner: with 0.05 s the
+    # timeout could hit before it, and the document correctly stayed OCR_PENDING.
+    monkeypatch.setattr(tasks, "PROCESS_TIMEOUT_SECONDS", 0.5)
     with pytest.raises((RuntimeError, TimeoutError)):
         await tasks.process_document.func(
             _context(session_factory, attempts), document_id=str(document_id)

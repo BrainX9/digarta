@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
+Update: back up as usual (database, data volume and the key file), set `DIGARTA_VERSION=0.7.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migrations 0028 to 0031 run automatically:
+
+- existing users get "automation allowed" switched off; admins switch it on per user under Administration → Users;
+- no default tag is set for any instance;
+- open tasks and the tasks completed with DIGARTA since 0.6.0 are taken over into the task history (times that are not known stay empty).
+
+Nothing changes for existing documents, invoices or settings until rules or automations are created.
+
 ### Added
 
 - **Learned rules** (ADR-0018): after you correct metadata in the editor or chat, DIGARTA offers "Remember as rule?". You review the conditions (correspondent, document type, keyword in title or text, e-mail sender) and consequences (correspondent, document type, tags, custom field, task flag) and confirm; nothing is stored without that. Rules are personal and belong to one Paperless-ngx instance.
@@ -20,9 +30,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Task history** (ADR-0021): the task list has a status filter (open, done, all) that works with the other filters, sorting and paging; done tasks show when they were done. The task detail view has a **History** section: marked, edited (field names only), due date changed, done, reopened, and "marked as done in Paperless-ngx" when the sync sees that the task field was unset there. Failed attempts are listed too and never close a task. Migration 0031 takes over open tasks and the tasks you completed with DIGARTA since 0.6.0 (from the audit log) without inventing times.
 - **Administration → Users** with the switch "automation allowed": without it, automations cannot lower the privacy class, ask an AI, approve or transfer. Uploads now remember which of your API keys was used. Migration 0029.
 
+### Changed
+
+- Development dependency `minimatch` updated to 11.0.10 (Dependabot alert #4, low; not part of the image).
+
 ### Fixed
 
 - A timing-dependent test of the OCR sandbox no longer fails when a process vanishes while it is checked.
+- A test for the last OCR attempt no longer fails on slow CI runners (its timeout was shorter than the switch to "processing").
 
 ## [0.6.5] - 2026-12-07
 
