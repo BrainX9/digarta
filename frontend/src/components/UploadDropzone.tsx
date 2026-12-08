@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { documentsQueryKey, useInstanceMeta } from "@/api/queries";
 import { uploadFile, type UploadResult } from "@/api/upload";
@@ -16,6 +17,8 @@ interface QueueItem {
   status: "waiting" | "uploading" | "done" | "failed";
   progress: number;
   failure?: Failure | undefined;
+  /** The file was already uploaded: the existing document (0.8.0). */
+  duplicateOf?: string | undefined;
 }
 
 const ACCEPT = ".pdf,.eml,application/pdf,message/rfc822";
@@ -54,11 +57,15 @@ export function UploadDropzone() {
           update(id, { progress });
         });
         if (result.kind === "ok") {
-          update(id, { status: "done", progress: 1 });
+          update(id, {
+            status: "done",
+            progress: 1,
+            duplicateOf: result.document.duplicate ? result.document.id : undefined,
+          });
         } else {
           update(id, { status: "failed", failure: result });
         }
-        if (result.kind === "ok" || result.kind === "duplicate") {
+        if (result.kind === "ok") {
           await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
         }
       }
@@ -113,7 +120,7 @@ export function UploadDropzone() {
       case "uploading":
         return t("documents.upload.uploading", { percent: Math.round(item.progress * 100) });
       case "done":
-        return t("documents.upload.done");
+        return item.duplicateOf ? t("documents.upload.duplicate") : t("documents.upload.done");
       case "failed":
         return item.failure ? failureText(item.failure) : t("documents.upload.errors.error");
     }
@@ -188,6 +195,11 @@ export function UploadDropzone() {
               >
                 {statusText(item)}
               </span>
+              {item.duplicateOf && (
+                <Link className="text-blue-900 underline" to={`/documents/${item.duplicateOf}`}>
+                  {t("documents.upload.openExisting")}
+                </Link>
+              )}
               {item.status === "failed" && item.failure && RETRYABLE.has(item.failure.kind) && (
                 <Button
                   size="sm"

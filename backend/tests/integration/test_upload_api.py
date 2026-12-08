@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from fpdf import FPDF
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from digarta.audit.models import AuditEvent
@@ -118,7 +118,7 @@ async def test_upload_with_api_key(
     response = _post(
         bare, content, headers, filename="Rechnung März.pdf", content_type="text/plain"
     )
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     body = response.json()
     assert body["state"] == "OCR_PENDING"
     assert body["kind"] == "pdf"
@@ -156,7 +156,7 @@ async def test_upload_with_session_requires_csrf(
     content = synthetic_pdf()
     assert _post(web, content, {}).status_code == 403
     response = _post(web, content, _csrf(web))
-    assert response.status_code == 202
+    assert response.status_code == 201
     async with session_factory() as db:
         document = await db.get_one(Document, uuid.UUID(response.json()["id"]))
     assert document.source == "web"
@@ -172,7 +172,7 @@ def test_upload_requires_authentication(bare: TestClient, data_dir: Path) -> Non
 async def test_email_upload(web: TestClient, bare: TestClient, session_factory: Factory) -> None:
     _, headers = await _key(web, session_factory)
     response = _post(bare, EML, headers, filename="mail.eml", content_type="message/rfc822")
-    assert response.status_code == 202
+    assert response.status_code == 201
     assert response.json()["kind"] == "eml"
 
 
@@ -188,8 +188,11 @@ async def test_duplicate_is_reported_per_user(
     content = synthetic_pdf()
     first = _post(bare, content, headers).json()["id"]
     response = _post(bare, content, headers, filename="again.pdf")
-    assert response.status_code == 409
-    assert response.json() == {"detail": "duplicate", "document_id": first}
+    # 0.8.0 (ADR-0022): a repeated delivery is a success with the existing document.
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["id"], body["duplicate"], body["filename"]) == (first, True, "scan.pdf")
+    assert response.headers["location"] == f"/api/v1/documents/{first}"
     _assert_clean(data_dir, expected=1)
     failures = [e for e in await _events(session_factory, user) if e.outcome == "failure"]
     assert [e.details["reason"] for e in failures] == ["duplicate"]
@@ -197,7 +200,7 @@ async def test_duplicate_is_reported_per_user(
 
     with _client(settings, clock) as other_web, _client(settings, clock) as other_bare:
         _, other_headers = await _key(other_web, session_factory)
-        assert _post(other_bare, content, other_headers).status_code == 202  # no cross-user leak
+        assert _post(other_bare, content, other_headers).status_code == 201  # no cross-user leak
     _assert_clean(data_dir, expected=2)
 
 
@@ -264,7 +267,7 @@ async def test_size_limit_by_content_length_and_while_streaming(
     with _client(limited, clock) as web, _client(limited, clock) as bare:
         user, headers = await _key(web, session_factory)
         exact = b"%PDF-1.7\n" + b"0" * (MIB - 9)
-        assert _post(bare, exact, headers).status_code == 202
+        assert _post(bare, exact, headers).status_code == 201
 
         too_big = b"%PDF-1.7\n" + b"1" * (MIB + 128 * 1024)
         assert _post(bare, too_big, headers).status_code == 413  # Content-Length check
@@ -304,14 +307,14 @@ async def test_rate_limit_counts_every_attempt(
     with _client(limited, clock) as web, _client(limited, clock) as bare:
         user, headers = await _key(web, session_factory)
         assert _post(bare, b"not a pdf", headers).status_code == 415  # rejected, still counted
-        assert _post(bare, synthetic_pdf(), headers).status_code == 202
+        assert _post(bare, synthetic_pdf(), headers).status_code == 201
         response = _post(bare, synthetic_pdf(), headers)
         assert response.status_code == 429
         assert response.headers["retry-after"] == "600"
         clock.advance(minutes=4)
         assert _post(bare, synthetic_pdf(), headers).headers["retry-after"] == "360"
         clock.advance(minutes=6)
-        assert _post(bare, synthetic_pdf(), headers).status_code == 202  # new window
+        assert _post(bare, synthetic_pdf(), headers).status_code == 201  # new window
     _assert_clean(data_dir, expected=2)
     outcomes = [e.outcome for e in await _events(session_factory, user)]
     assert outcomes == ["failure", "success", "success"]  # throttled attempts are not audited
@@ -334,7 +337,7 @@ async def test_hostile_filename_is_display_only(
 ) -> None:
     _, headers = await _key(web, session_factory)
     response = _post(bare, synthetic_pdf(), headers, filename="../../etc/passwd‮.pdf")
-    assert response.status_code == 202
+    assert response.status_code == 201
     assert response.json()["filename"] == "passwd.pdf"
     [stored] = _stored_files(data_dir)
     assert stored.name == f"{response.json()['id']}.pdf"
@@ -361,8 +364,8 @@ async def test_concurrent_duplicate_is_caught_by_the_unique_index(
 
     monkeypatch.setattr(upload_module, "_existing", miss_once)
     response = _post(bare, content, headers)
-    assert response.status_code == 409
-    assert response.json()["document_id"] == first
+    assert response.status_code == 200
+    assert (response.json()["id"], response.json()["duplicate"]) == (first, True)
     _assert_clean(data_dir, expected=1)
 
 
@@ -375,7 +378,7 @@ async def test_unexpected_database_error_removes_the_file(
 ) -> None:
     _, headers = await _key(web, session_factory)
     content = synthetic_pdf()
-    assert _post(bare, content, headers).status_code == 202
+    assert _post(bare, content, headers).status_code == 201
 
     async def never(*_: Any) -> None:
         return None
@@ -390,7 +393,7 @@ async def test_owner_cannot_be_deleted_while_documents_exist(
     web: TestClient, bare: TestClient, session_factory: Factory
 ) -> None:
     user, headers = await _key(web, session_factory)
-    assert _post(bare, synthetic_pdf(), headers).status_code == 202
+    assert _post(bare, synthetic_pdf(), headers).status_code == 201
     async with session_factory() as db:
         await db.delete(await db.get_one(User, user.id))
         with pytest.raises(Exception, match="fk_documents_owner_id_users"):
@@ -415,3 +418,119 @@ async def test_upload_throttle_rows_are_purged(session_factory: Factory) -> None
         )
         await db.commit()
     assert removed >= 1
+
+
+# --- 0.8.0: delivery confirmation (ADR-0022) ------------------------------------------------
+
+
+async def _jobs(factory: Factory) -> int:
+    from sqlalchemy import text
+
+    async with factory() as db:
+        return int(await db.scalar(text("SELECT count(*) FROM procrastinate_jobs")) or 0)
+
+
+async def _same(factory: Factory, content: bytes) -> int:
+    digest = hashlib.sha256(content).hexdigest()
+    async with factory() as db:
+        return len(list(await db.scalars(select(Document).where(Document.sha256 == digest))))
+
+
+async def test_a_new_upload_is_created_with_location_and_full_answer(
+    web: TestClient, bare: TestClient, session_factory: Factory
+) -> None:
+    _, headers = await _key(web, session_factory)
+    response = _post(bare, synthetic_pdf("new"), headers)
+    assert response.status_code == 201
+    body = response.json()
+    assert response.headers["location"] == f"/api/v1/documents/{body['id']}"
+    assert body["duplicate"] is False
+    assert body["privacy_class"] == 1
+    assert body["document_url"] == f"https://testserver/documents/{body['id']}"
+    assert set(body) == {
+        "id",
+        "duplicate",
+        "state",
+        "kind",
+        "filename",
+        "size_bytes",
+        "sha256",
+        "privacy_class",
+        "created_at",
+        "document_url",
+    }
+
+
+async def test_a_repeated_delivery_starts_nothing_new(
+    web: TestClient, bare: TestClient, session_factory: Factory
+) -> None:
+    _, headers = await _key(web, session_factory)
+    second_key = {"Authorization": f"Bearer {_create(web)['key']}"}
+    content = synthetic_pdf("again")
+    first = _post(bare, content, headers).json()
+    jobs = await _jobs(session_factory)
+    async with session_factory() as db:
+        await db.execute(
+            update(Document)
+            .where(Document.id == uuid.UUID(first["id"]))
+            .values(privacy_class=2)  # changed after the upload
+        )
+        await db.commit()
+    for key in (headers, second_key):  # another key of the same user: the same document
+        again = _post(bare, content, key)
+        assert again.status_code == 200
+        assert (again.json()["id"], again.json()["duplicate"]) == (first["id"], True)
+        assert again.json()["privacy_class"] == 2  # the existing document's class, unchanged
+    assert await _jobs(session_factory) == jobs  # no second processing job
+    assert await _same(session_factory, content) == 1
+
+
+async def test_parallel_deliveries_create_one_document(
+    web: TestClient, settings: Settings, clock: Clock, session_factory: Factory
+) -> None:
+    import concurrent.futures
+
+    _, headers = await _key(web, session_factory)
+    content = synthetic_pdf("parallel")
+    clients = [_client(settings, clock) for _ in range(4)]
+    try:
+        for client in clients:
+            client.__enter__()
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            codes = sorted(
+                r.status_code for r in pool.map(lambda c: _post(c, content, headers), clients)
+            )
+    finally:
+        for client in clients:
+            client.__exit__(None, None, None)
+    assert codes.count(201) == 1
+    assert set(codes) <= {200, 201}
+    assert await _same(session_factory, content) == 1
+
+
+async def test_a_purged_document_is_no_duplicate(
+    web: TestClient, bare: TestClient, session_factory: Factory
+) -> None:
+    _, headers = await _key(web, session_factory)
+    content = synthetic_pdf("purged")
+    first = _post(bare, content, headers).json()["id"]
+    async with session_factory() as db:
+        await db.execute(
+            update(Document)
+            .where(Document.id == uuid.UUID(first))
+            .values(purged_at=datetime.now(UTC), original_filename=None)
+        )
+        await db.commit()
+    again = _post(bare, content, headers)
+    assert again.status_code == 201
+    assert again.json()["id"] != first
+    assert again.json()["duplicate"] is False
+
+
+async def test_errors_keep_their_codes(
+    web: TestClient, bare: TestClient, session_factory: Factory
+) -> None:
+    _, headers = await _key(web, session_factory)
+    assert _post(bare, b"not a pdf", headers).status_code == 415
+    assert bare.post(UPLOAD, content=b"x", headers=headers).status_code == 400
+    assert _post(bare, synthetic_pdf(), {"Authorization": "Bearer dgk_wrong"}).status_code == 401

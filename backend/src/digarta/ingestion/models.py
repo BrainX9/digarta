@@ -73,8 +73,15 @@ class Document(UUIDPrimaryKey, Timestamps, Versioned, Base):
             " AND (approved_revision IS NULL OR approved_revision BETWEEN 1 AND revision_count)",
             name="approval_consistent",
         ),
-        # Duplicate detection per user (FR-13), safe against concurrent uploads.
-        Index("uq_documents_owner_sha256", "owner_id", "sha256", unique=True),
+        # Duplicate detection per user (FR-13), safe against concurrent uploads. Purged
+        # documents no longer count: the same file can be uploaded again (0.8.0, ADR-0022).
+        Index(
+            "uq_documents_owner_sha256",
+            "owner_id",
+            "sha256",
+            unique=True,
+            postgresql_where=text("purged_at IS NULL"),
+        ),
         # The personal queue: newest first per owner (keyset pagination over the UUIDv7 id).
         Index("ix_documents_owner_id_id", "owner_id", "id"),
     )

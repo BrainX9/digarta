@@ -5,13 +5,14 @@ from datetime import datetime
 from typing import Annotated, Any, Final
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from digarta.ai import privacy
 from digarta.ai.privacy import PrivacyClass
+from digarta.auth.client_ip import public_base_url
 from digarta.auth.dependencies import (
     AppSettings,
     CurrentPrincipal,
@@ -50,6 +51,8 @@ _STATUS: Final = {
         "expected multipart/form-data with exactly one file field named 'file'",
     ),
     RejectReason.STORAGE_FULL: (status.HTTP_507_INSUFFICIENT_STORAGE, "not enough storage space"),
+    # Only if the existing document vanished meanwhile (deleted in the same instant).
+    RejectReason.DUPLICATE: (status.HTTP_409_CONFLICT, "duplicate"),
 }
 
 # The body is parsed as a stream (no spooling), so FastAPI cannot infer the schema.
@@ -70,30 +73,37 @@ _UPLOAD_BODY: Final[dict[str, Any]] = {
 
 
 class UploadedDocument(BaseModel):
+    """Answer of the upload (0.8.0, ADR-0022): 201 for a new document, 200 for a file the user
+    already uploaded. Either way the file is stored durably in DIGARTA; text recognition, AI
+    and the transfer to Paperless-ngx follow in the background (see ``state``)."""
+
     id: uuid.UUID
-    state: DocumentState
+    duplicate: bool = Field(description="The same file was already uploaded; nothing new happened")
+    state: DocumentState = Field(description="Processing state; not the delivery result")
     kind: FileKind
     filename: str | None
     size_bytes: int
     sha256: str
+    privacy_class: int = Field(description="Privacy class of the document (1 to 3, ADR-0014)")
     created_at: datetime
+    document_url: str | None = Field(
+        description="Document page in the web UI; None if the address could not be determined"
+    )
 
     @classmethod
-    def of(cls, document: Document) -> UploadedDocument:
+    def of(cls, document: Document, *, duplicate: bool, base_url: str | None) -> UploadedDocument:
         return cls(
             id=document.id,
+            duplicate=duplicate,
             state=DocumentState(document.state),
             kind=FileKind(document.kind),
             filename=document.original_filename,
             size_bytes=document.size_bytes,
             sha256=document.sha256,
+            privacy_class=document.privacy_class,
             created_at=document.created_at,
+            document_url=f"{base_url}/documents/{document.id}" if base_url else None,
         )
-
-
-class DuplicateDocument(BaseModel):
-    detail: str = "duplicate"
-    document_id: uuid.UUID
 
 
 def _content_length(request: Request) -> int | None:
@@ -103,12 +113,16 @@ def _content_length(request: Request) -> int | None:
 
 @router.post(
     "/upload",
-    status_code=status.HTTP_202_ACCEPTED,
+    status_code=status.HTTP_201_CREATED,
     response_model=UploadedDocument,
     openapi_extra=_UPLOAD_BODY,
     responses={
+        201: {"description": "Stored as a new document (Location: the document resource)"},
+        200: {
+            "model": UploadedDocument,
+            "description": "The same file was already uploaded by this user (duplicate: true)",
+        },
         400: {"description": "Malformed multipart body"},
-        409: {"model": DuplicateDocument, "description": "Same file already uploaded"},
         413: {"description": "File too large"},
         415: {"description": "Not a PDF or e-mail message"},
         429: {"description": "Too many uploads"},
@@ -121,7 +135,9 @@ async def upload(
     db: DbSession,
     settings: AppSettings,
     now: Now,
-) -> UploadedDocument | JSONResponse:
+    response: Response,
+) -> UploadedDocument:
+    base_url = public_base_url(request, settings.trusted_proxies)
     try:
         document = await receive_upload(
             db,
@@ -142,13 +158,17 @@ async def upload(
         ) from None
     except UploadRejectedError as exc:
         if exc.reason is RejectReason.DUPLICATE and exc.document_id is not None:
-            return JSONResponse(
-                status_code=status.HTTP_409_CONFLICT,
-                content=DuplicateDocument(document_id=exc.document_id).model_dump(mode="json"),
-            )
+            # 0.8.0: a repeated delivery is a success for the client (no new document, no new
+            # job, no rules or automations run again). Only the user's own document is found.
+            existing = await db.get(Document, exc.document_id)
+            if existing is not None and existing.owner_id == principal.user_id:
+                response.status_code = status.HTTP_200_OK
+                response.headers["Location"] = f"/api/v1/documents/{existing.id}"
+                return UploadedDocument.of(existing, duplicate=True, base_url=base_url)
         code, detail = _STATUS[exc.reason]
         raise HTTPException(code, detail) from None
-    return UploadedDocument.of(document)
+    response.headers["Location"] = f"/api/v1/documents/{document.id}"
+    return UploadedDocument.of(document, duplicate=False, base_url=base_url)
 
 
 class DocumentInfo(BaseModel):

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -112,6 +112,38 @@ describe("AI providers page", () => {
     expect(within(card).getByText("External")).toBeInTheDocument();
     expect(within(card).getByText("API key stored (encrypted).")).toBeInTheDocument();
     expect(screen.getByLabelText("API key (optional)")).toHaveValue("");
+  });
+
+  it("keeps long keys whole and refuses keys above 4096 characters (0.8.0)", async () => {
+    let list: ProviderInfo[] = [];
+    const requests = api(() => list, {
+      [`POST ${URL_BASE}`]: () => {
+        list = [provider({ has_api_key: true })];
+        return json({ ...list[0], target_status: "ok" }, 201);
+      },
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "Heim");
+    await user.type(screen.getByLabelText("Address"), "http://ollama:11434");
+    const key = screen.getByLabelText("API key (optional)");
+    // Pasting is what users do with long tokens; nothing may be cut.
+    await user.click(key);
+    await user.paste("k".repeat(4097));
+    expect(key).toHaveValue("k".repeat(4097));
+    expect(screen.getByRole("alert")).toHaveTextContent("at most 4096 characters");
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+
+    await user.clear(key);
+    await user.paste("k".repeat(800));
+    expect(screen.getByText("800 characters")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add provider" }));
+    await waitFor(() => {
+      expect(requests.some((r) => r.method === "POST")).toBe(true);
+    });
+    const post = requests.find((r) => r.method === "POST");
+    expect(((await post?.json()) as { api_key: string }).api_key).toHaveLength(800);
   });
 
   it.each([

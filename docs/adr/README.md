@@ -25,3 +25,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0019](0019-automation-rules.md) | Automation rules | accepted |
 | [0020](0020-default-tag.md) | Default tag per Paperless-ngx instance | accepted |
 | [0021](0021-task-history.md) | Task records and task history | accepted |
+| [0022](0022-upload-contract.md) | Upload contract: 201, duplicates as success, no echoed values | accepted |

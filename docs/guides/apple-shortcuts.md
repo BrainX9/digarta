@@ -43,6 +43,8 @@ Use this to send PDFs and e-mails (`.eml`) from Files, Mail attachments, Safari 
    - In the *If* branch, add **Show Notification** (Mitteilung anzeigen) with the text `Uploaded to DIGARTA`.
    - In the *Otherwise* (Sonst) branch, add **Get Dictionary Value** for key `detail` in **Contents of URL**, then **Show Notification** with the text `DIGARTA: ` followed by that *Dictionary Value*.
 
+A repeated upload of the same file is safe: DIGARTA answers with the existing document instead of creating a second one, so the shortcut reports success again. If you want to tell the two cases apart, read the key `duplicate` in the same way (`true` means the file was already there).
+
 Share a PDF and choose **Send to DIGARTA**. The document then appears in the web UI under **Documents** with the source "API". Its state changes from "Waiting for text recognition" to "Ready for analysis" once processing is done.
 
 ## Shortcut 2: "Scan to DIGARTA"
@@ -62,8 +64,7 @@ The shortcut shows the `detail` text of the response when an upload is not accep
 
 | Notification text | Meaning | What to do |
 |---|---|---|
-| `Uploaded to DIGARTA` | Accepted (HTTP 202) | Nothing; review the document in the web UI. |
-| `duplicate` | You already uploaded this exact file (409) | Nothing; the existing document is kept. |
+| `Uploaded to DIGARTA` | Stored (HTTP 201), or you had already uploaded this exact file (HTTP 200, `duplicate: true`; nothing is created twice) | Nothing; review the document in the web UI. |
 | `invalid API key` or `authentication required` | The key is wrong, revoked or expired, `Bearer ` is missing, or the header is missing (401) | Check the header; if the key was revoked or expired, create a new key. |
 | `file too large` | Larger than the server limit, 100 MB by default (413) | Split or compress the PDF. |
 | `only PDF files and e-mail messages (EML) are accepted` | The file is neither a PDF nor an e-mail (415) | Convert it to PDF first, for example with *Make PDF*. |

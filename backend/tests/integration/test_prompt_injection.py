@@ -121,7 +121,7 @@ def _upload(web: TestClient, case: Path) -> str:
         pages = case.read_text(encoding="utf-8").split(PAGE_BREAK)
         files = {"file": (f"{case.stem}.pdf", text_pdf(*pages), "application/pdf")}
     response = web.post(UPLOAD, files=files, headers=_csrf(web))
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id: str = response.json()["id"]
     return document_id
 

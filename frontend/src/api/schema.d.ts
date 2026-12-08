@@ -2288,19 +2288,6 @@ export interface components {
          * @enum {string}
          */
         DueState: "none" | "upcoming" | "today" | "overdue" | "paid";
-        /** DuplicateDocument */
-        DuplicateDocument: {
-            /**
-             * Detail
-             * @default duplicate
-             */
-            detail: string;
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-        };
         /**
          * ErrorCode
          * @description Why a document failed; shown to the user, never contains document content.
@@ -3703,13 +3690,28 @@ export interface components {
          * @enum {string}
          */
         UploadSource: "web" | "api" | "email";
-        /** UploadedDocument */
+        /**
+         * UploadedDocument
+         * @description Answer of the upload (0.8.0, ADR-0022): 201 for a new document, 200 for a file the user
+         *     already uploaded. Either way the file is stored durably in DIGARTA; text recognition, AI
+         *     and the transfer to Paperless-ngx follow in the background (see ``state``).
+         */
         UploadedDocument: {
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Document Url
+             * @description Document page in the web UI; None if the address could not be determined
+             */
+            document_url: string | null;
+            /**
+             * Duplicate
+             * @description The same file was already uploaded; nothing new happened
+             */
+            duplicate: boolean;
             /** Filename */
             filename: string | null;
             /**
@@ -3718,10 +3720,16 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["FileKind"];
+            /**
+             * Privacy Class
+             * @description Privacy class of the document (1 to 3, ADR-0014)
+             */
+            privacy_class: number;
             /** Sha256 */
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+            /** @description Processing state; not the delivery result */
             state: components["schemas"]["DocumentState"];
         };
         /** UserInfo */
@@ -4986,8 +4994,17 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
-            202: {
+            /** @description The same file was already uploaded by this user (duplicate: true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedDocument"];
+                };
+            };
+            /** @description Stored as a new document (Location: the document resource) */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5001,15 +5018,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Same file already uploaded */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DuplicateDocument"];
-                };
             };
             /** @description File too large */
             413: {

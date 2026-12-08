@@ -27,6 +27,14 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/** 0.8.0: provider tokens can be long (e.g. about 800 characters). Fields never cut pasted
+ * keys (no ``maxLength``); a key above this limit is refused with a message instead. */
+export const MAX_API_KEY_LENGTH = 4096;
+
+function tooLong(key: string): boolean {
+  return key.trim().length > MAX_API_KEY_LENGTH;
+}
+
 const SELECT_CLASS =
   "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700";
 
@@ -239,6 +247,10 @@ function NewProvider() {
 
   async function onSubmit(event: SyntheticEvent) {
     event.preventDefault();
+    if (tooLong(apiKey)) {
+      setMessage({ tone: "error", text: t("ai.keyTooLong", { max: MAX_API_KEY_LENGTH }) });
+      return;
+    }
     setBusy(true);
     const result = await createProvider({
       name: name.trim(),
@@ -315,12 +327,14 @@ function NewProvider() {
             id="provider-key"
             type="password"
             autoComplete="off"
-            maxLength={512}
+            aria-invalid={tooLong(apiKey)}
+            aria-describedby="provider-key-hint"
             value={apiKey}
             onChange={(e) => {
               setApiKey(e.target.value);
             }}
           />
+          <KeyHint id="provider-key-hint" value={apiKey} />
         </div>
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input
@@ -472,6 +486,7 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
         className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
+          if (tooLong(newKey)) return;
           void run(
             () => updateProvider(provider.id, { api_key: newKey.trim() }),
             () => {
@@ -486,14 +501,21 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
             id={`key-${provider.id}`}
             type="password"
             autoComplete="off"
-            maxLength={512}
+            aria-invalid={tooLong(newKey)}
+            aria-describedby={`key-hint-${provider.id}`}
             value={newKey}
             onChange={(e) => {
               setNewKey(e.target.value);
             }}
           />
+          <KeyHint id={`key-hint-${provider.id}`} value={newKey} />
         </div>
-        <Button type="submit" variant="outline" size="sm" disabled={busy || !newKey.trim()}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          disabled={busy || !newKey.trim() || tooLong(newKey)}
+        >
           {t("ai.saveKey")}
         </Button>
       </form>
@@ -788,5 +810,21 @@ function ModelRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+/** Length of a pasted key, and a clear message when it is too long (nothing is cut). */
+function KeyHint({ id, value }: { id: string; value: string }) {
+  const { t } = useTranslation();
+  const length = value.trim().length;
+  if (length === 0) return null;
+  return tooLong(value) ? (
+    <p id={id} role="alert" className="text-xs text-red-800">
+      {t("ai.keyTooLong", { max: MAX_API_KEY_LENGTH })}
+    </p>
+  ) : (
+    <p id={id} className="text-xs text-slate-600">
+      {t("ai.keyLength", { count: length })}
+    </p>
   );
 }

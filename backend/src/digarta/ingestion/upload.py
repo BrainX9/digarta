@@ -206,5 +206,9 @@ async def _accept(
 
 async def _existing(db: AsyncSession, owner_id: uuid.UUID, sha256: str) -> uuid.UUID | None:
     return await db.scalar(
-        select(Document.id).where(Document.owner_id == owner_id, Document.sha256 == sha256)
+        select(Document.id).where(
+            Document.owner_id == owner_id,
+            Document.sha256 == sha256,
+            Document.purged_at.is_(None),  # purged documents are no duplicates (0.8.0)
+        )
     )

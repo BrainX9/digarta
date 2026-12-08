@@ -110,7 +110,6 @@
       "dismiss": "Entfernen",
       "clearFinished": "Erledigte Uploads ausblenden",
       "errors": {
-        "duplicate": "Diese Datei hast du bereits hochgeladen.",
         "tooLarge": "Die Datei ist größer als {{size}}.",
         "empty": "Die Datei ist leer.",
         "unsupported": "Es werden nur PDF-Dateien und E-Mails (.eml) angenommen.",
@@ -120,7 +119,9 @@
         "storageFull": "Auf dem Server wird der Speicherplatz knapp. Bitte wende dich an deinen Administrator.",
         "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
         "error": "Der Upload ist fehlgeschlagen. Bitte versuche es erneut."
-      }
+      },
+      "duplicate": "Diese Datei war schon vorhanden; es wurde nichts doppelt angelegt.",
+      "openExisting": "Vorhandenes Dokument öffnen"
     },
     "list": {
       "title": "Deine Dokumente",
@@ -333,7 +334,8 @@
       "refreshing": "Metadaten werden aus Paperless-ngx geladen…",
       "failed": "Letzte Aktualisierung fehlgeschlagen: {{reason}}",
       "refresh": "Jetzt aktualisieren"
-    }
+    },
+    "tokenTooLong": "Der Token ist zu lang (höchstens {{max}} Zeichen). Paperless-ngx-Tokens haben 40 Zeichen."
   },
   "metadata": {
     "heading": "Metadaten für Paperless-ngx",
@@ -573,7 +575,10 @@
       "intro": "Neu hochgeladene Dokumente erhalten diese Klasse. Klasse 1 (hoher Schutz) ist die sichere Voreinstellung; bestehende Dokumente behalten ihre Klasse. Stufe oben jede Modellverbindung ein: Ein nicht eingestuftes Modell erhält nie Dokumentdaten.",
       "label": "Klasse neuer Uploads",
       "saved": "Gespeichert."
-    }
+    },
+    "keyTooLong": "Der Schlüssel ist zu lang (höchstens {{max}} Zeichen). Er wurde nicht gespeichert.",
+    "keyLength_one": "{{count}} Zeichen",
+    "keyLength_other": "{{count}} Zeichen"
   },
   "chat": {
     "title": "Im Chat verfeinern",

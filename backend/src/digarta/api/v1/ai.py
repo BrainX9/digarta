@@ -47,7 +47,9 @@ DisplayName = Annotated[
     ),
 ]
 BaseUrl = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
-ApiKey = Annotated[SecretStr, Field(min_length=1, max_length=512)]
+# 0.8.0: long provider tokens (e.g. about 800 characters) fit; longer input is rejected, never cut.
+MAX_API_KEY_LENGTH = 4096
+ApiKey = Annotated[SecretStr, Field(min_length=1, max_length=MAX_API_KEY_LENGTH)]
 ContextTokens = Annotated[int, Field(ge=512, le=2_000_000)]
 OutputTokens = Annotated[int, Field(ge=16, le=65_536)]
 TimeoutSeconds = Annotated[int, Field(ge=5, le=600)]

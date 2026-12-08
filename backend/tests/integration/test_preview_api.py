@@ -44,7 +44,7 @@ def web(settings: Settings) -> Iterator[TestClient]:
 
 def _upload(web: TestClient, data: bytes, name: str, mime: str = "application/pdf") -> str:
     response = web.post(UPLOAD, files={"file": (name, data, mime)}, headers=_csrf(web))
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id: str = response.json()["id"]
     return document_id
 

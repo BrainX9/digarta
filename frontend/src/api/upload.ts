@@ -5,7 +5,6 @@ export const UPLOAD_PATH = "/api/v1/documents/upload";
 
 export type UploadResult =
   | { kind: "ok"; document: UploadedDocument }
-  | { kind: "duplicate"; documentId: string }
   | { kind: "tooLarge" }
   | { kind: "unsupported" }
   | { kind: "malformed" }
@@ -25,13 +24,12 @@ function parse(text: string): unknown {
 function toResult(xhr: XMLHttpRequest): UploadResult {
   const body = parse(xhr.responseText) as Record<string, unknown> | null;
   switch (xhr.status) {
-    case 202:
-      return body
+    // 0.8.0 (ADR-0022): 201 = new document, 200 = the same file was already uploaded
+    // (``duplicate: true``); both mean the file is safely in DIGARTA.
+    case 200:
+    case 201:
+      return typeof body?.id === "string"
         ? { kind: "ok", document: body as unknown as UploadedDocument }
-        : { kind: "error" };
-    case 409:
-      return typeof body?.document_id === "string"
-        ? { kind: "duplicate", documentId: body.document_id }
         : { kind: "error" };
     case 413:
       return { kind: "tooLarge" };

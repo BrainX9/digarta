@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from digarta import __version__
-from digarta.api import health
+from digarta.api import errors, health
 from digarta.api.v1 import ai as ai_api
 from digarta.api.v1 import api_keys as api_keys_api
 from digarta.api.v1 import auth as auth_api
@@ -50,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs else None,
     )
     app.state.settings = settings
+    errors.install(app)  # 422 answers never echo submitted values (0.8.0)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router)

@@ -55,7 +55,7 @@ async def _drain() -> None:
 
 def _upload(web: TestClient, data: bytes, name: str = "mail.eml") -> str:
     response = web.post(UPLOAD, files={"file": (name, data, "message/rfc822")}, headers=_csrf(web))
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id: str = response.json()["id"]
     return document_id
 

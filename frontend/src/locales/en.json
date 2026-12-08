@@ -110,7 +110,6 @@
       "dismiss": "Remove",
       "clearFinished": "Clear finished uploads",
       "errors": {
-        "duplicate": "You have already uploaded this file.",
         "tooLarge": "The file is larger than {{size}}.",
         "empty": "The file is empty.",
         "unsupported": "Only PDF files and e-mails (.eml) are accepted.",
@@ -120,7 +119,9 @@
         "storageFull": "The server is running out of storage space. Please contact your administrator.",
         "unauthorized": "Your session has expired. Please sign in again.",
         "error": "The upload failed. Please try again."
-      }
+      },
+      "duplicate": "This file was already uploaded; nothing was created twice.",
+      "openExisting": "Open the existing document"
     },
     "list": {
       "title": "Your documents",
@@ -333,7 +334,8 @@
       "refreshing": "Loading metadata from Paperless-ngx…",
       "failed": "Last update failed: {{reason}}",
       "refresh": "Update now"
-    }
+    },
+    "tokenTooLong": "The token is too long (at most {{max}} characters). Paperless-ngx tokens have 40 characters."
   },
   "metadata": {
     "heading": "Metadata for Paperless-ngx",
@@ -573,7 +575,10 @@
       "intro": "New uploads get this class. Class 1 (high protection) is the safe default; existing documents keep their class. Classify each model connection above: a model that is not classified never receives document data.",
       "label": "Class of new uploads",
       "saved": "Saved."
-    }
+    },
+    "keyTooLong": "The key is too long (at most {{max}} characters). It was not saved.",
+    "keyLength_one": "{{count}} character",
+    "keyLength_other": "{{count}} characters"
   },
   "chat": {
     "title": "Refine in a chat",
