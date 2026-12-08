@@ -36,6 +36,10 @@ class ErrorCode(StrEnum):
     PAPERLESS_CONSUMPTION_FAILED = "paperless_consumption_failed"
     EXPORT_STALLED = "export_stalled"  # no result from Paperless-ngx for too long
     NOT_CONNECTED = "not_connected"
+    # Default tag of the instance (0.7.0, ADR-0020): nothing was uploaded
+    DEFAULT_TAG_FORBIDDEN = "default_tag_forbidden"  # missing and may not be created
+    DEFAULT_TAG_AMBIGUOUS = "default_tag_ambiguous"  # several tags of that name
+    DEFAULT_TAG_INVALID = "default_tag_invalid"  # the configured name is empty
     # AI suggestions (#32, ADR-0008)
     AI_UNAVAILABLE = "ai_unavailable"  # provider unreachable, blocked or disabled
     AI_TIMEOUT = "ai_timeout"
@@ -108,6 +112,9 @@ RETRYABLE_CODES: Final = frozenset(
         ErrorCode.EXPORT_STALLED,
         ErrorCode.NOT_CONNECTED,
         ErrorCode.TOKEN_UNREADABLE,
+        ErrorCode.DEFAULT_TAG_FORBIDDEN,
+        ErrorCode.DEFAULT_TAG_AMBIGUOUS,
+        ErrorCode.DEFAULT_TAG_INVALID,
         # AI failures: a retry returns to READY_FOR_ANALYSIS; nothing was changed.
         ErrorCode.AI_UNAVAILABLE,
         ErrorCode.AI_TIMEOUT,

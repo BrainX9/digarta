@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
+import { AutomationLog } from "@/components/AutomationLog";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api, type DocumentInfo } from "@/api/client";
@@ -122,7 +124,10 @@ function DocumentView({ document }: { document: DocumentInfo }) {
           <h2 id="metadata-title" className="mb-3 text-lg font-semibold text-slate-900">
             {t("metadata.heading")}
           </h2>
-          <MetadataEditor document={document} />
+          <div className="space-y-4">
+            <AutomationLog document={document} />
+            <MetadataEditor document={document} />
+          </div>
         </Card>
       )}
       {document.purged ? (

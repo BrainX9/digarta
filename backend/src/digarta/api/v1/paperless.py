@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from digarta.audit.service import Outcome, record_event
 from digarta.auth.dependencies import AdminPrincipal, AppSettings, CurrentPrincipal, DbSession, Now
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.config import Settings
@@ -31,6 +32,7 @@ from digarta.paperless.api import (
 )
 from digarta.paperless.metadata import MetadataKind
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance, PaperlessMetadata
+from digarta.paperless.tags import clean_name
 
 log = structlog.get_logger(__name__)
 
@@ -188,6 +190,65 @@ async def delete_instance(instance_id: uuid.UUID, principal: AdminPrincipal, db:
         await instances.delete_instance(db, principal, instance_id)
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found") from None
+
+
+class DefaultTagInfo(BaseModel):
+    """A tag every export to this instance gets (0.7.0, ADR-0020); found or created by name
+    with the exporting user's token, right before each export."""
+
+    enabled: bool
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)] = ""
+
+
+@admin_router.get(
+    "/{instance_id}/default-tag",
+    response_model=DefaultTagInfo,
+    responses={404: {"description": "Unknown instance"}},
+)
+async def get_default_tag(
+    instance_id: uuid.UUID, _: AdminPrincipal, db: DbSession
+) -> DefaultTagInfo:
+    instance = await db.get(PaperlessInstance, instance_id)
+    if instance is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found")
+    return DefaultTagInfo(
+        enabled=instance.default_tag_enabled, name=instance.default_tag_name or ""
+    )
+
+
+@admin_router.put(
+    "/{instance_id}/default-tag",
+    response_model=DefaultTagInfo,
+    responses={
+        404: {"description": "Unknown instance"},
+        422: {"description": "name_required: enabled without a name"},
+    },
+)
+async def set_default_tag(
+    instance_id: uuid.UUID, body: DefaultTagInfo, principal: AdminPrincipal, db: DbSession
+) -> DefaultTagInfo:
+    """Turn the default tag on or off and set its name (nothing is created here)."""
+    instance = await db.get(PaperlessInstance, instance_id)
+    if instance is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "instance not found")
+    name = clean_name(body.name)
+    if body.enabled and not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "name_required")
+    instance.default_tag_enabled = body.enabled
+    instance.default_tag_name = name or None
+    await record_event(
+        db,
+        action="paperless_instance.default_tag",
+        outcome=Outcome.SUCCESS,
+        actor_user_id=principal.user_id,
+        object_type="paperless_instance",
+        object_id=str(instance.id),
+        details={"updated": body.enabled},
+    )
+    await db.commit()
+    return DefaultTagInfo(
+        enabled=instance.default_tag_enabled, name=instance.default_tag_name or ""
+    )
 
 
 # --- Users: own connections -----------------------------------------------------------------

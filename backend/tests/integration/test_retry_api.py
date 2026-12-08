@@ -127,6 +127,10 @@ async def test_retryable_codes(
         ErrorCode.EXPORT_STALLED,
         ErrorCode.NOT_CONNECTED,
         ErrorCode.TOKEN_UNREADABLE,
+        # 0.7.0: a fixed default tag (permission, name) lets the retry succeed.
+        ErrorCode.DEFAULT_TAG_FORBIDDEN,
+        ErrorCode.DEFAULT_TAG_AMBIGUOUS,
+        ErrorCode.DEFAULT_TAG_INVALID,
         ErrorCode.AI_UNAVAILABLE,
         ErrorCode.AI_TIMEOUT,
         ErrorCode.AI_REJECTED,

@@ -11,6 +11,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,6 +31,9 @@ class PaperlessInstance(UUIDPrimaryKey, Timestamps, Versioned, Base):
 
     name: Mapped[str] = mapped_column(String(64), unique=True)
     base_url: Mapped[str] = mapped_column(String(512))
+    # 0.7.0 (ADR-0020): a tag every export to this instance gets, found or created by name.
+    default_tag_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    default_tag_name: Mapped[str | None] = mapped_column(String(128))
 
 
 class PaperlessConnection(UUIDPrimaryKey, Timestamps, Base):

@@ -661,6 +661,42 @@
         "title": "AutomationProblem",
         "type": "object"
       },
+      "AutomationRunInfo": {
+        "description": "The automation log of one document: steps with status, time and reason; no content.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "status": {
+            "description": "waiting, suggesting, ready, approval_wait, done, stopped",
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "steps",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AutomationRunInfo",
+        "type": "object"
+      },
       "AutomationTest": {
         "additionalProperties": false,
         "properties": {
@@ -2105,6 +2141,26 @@
         "title": "CustomFieldValue",
         "type": "object"
       },
+      "DefaultTagInfo": {
+        "description": "A tag every export to this instance gets (0.7.0, ADR-0020); found or created by name\nwith the exporting user's token, right before each export.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "DefaultTagInfo",
+        "type": "object"
+      },
       "Denial": {
         "description": "Why data may not go to a model; shown to users as error codes.",
         "enum": [
@@ -2442,6 +2498,9 @@
           "paperless_consumption_failed",
           "export_stalled",
           "not_connected",
+          "default_tag_forbidden",
+          "default_tag_ambiguous",
+          "default_tag_invalid",
           "ai_unavailable",
           "ai_timeout",
           "ai_rejected",
@@ -6562,6 +6621,100 @@
         ]
       }
     },
+    "/api/v1/admin/paperless-instances/{instance_id}/default-tag": {
+      "get": {
+        "operationId": "get_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultTagInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Default Tag",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Turn the default tag on or off and set its name (nothing is created here).",
+        "operationId": "set_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultTagInfo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultTagInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown instance"
+          },
+          "422": {
+            "description": "name_required: enabled without a name"
+          }
+        },
+        "summary": "Set Default Tag",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings": {
       "get": {
         "operationId": "get_invoice_settings_api_v1_admin_paperless_instances__instance_id__invoice_settings_get",
@@ -9453,6 +9606,61 @@
           }
         },
         "summary": "Order Automations",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/automations/runs/{document_id}": {
+      "get": {
+        "description": "``null`` if no automation acted on this document.",
+        "operationId": "automation_run_api_v1_rules_automations_runs__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AutomationRunInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Automation Run Api V1 Rules Automations Runs  Document Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign rule or document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Automation Run",
         "tags": [
           "rules"
         ]

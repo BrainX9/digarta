@@ -91,3 +91,17 @@ A rule that depends on the content can change a document's class based on its te
 ### Testing
 
 **Test** under the list shows for one of your documents which automations match, which class it would get, which model would be asked (and whether it may see the document), and whether it would be approved and transferred. Nothing is changed and nothing is sent.
+
+### What happens, step by step
+
+1. **Upload:** rules that depend only on the way in, API key or file kind may set the privacy class at once.
+2. **After text recognition:** all rules are checked again, now with the text; the strictest class is set; the suggestion starts.
+3. **Suggestion:** with the chosen AI model (only if the class allows it; otherwise the automation stops and nothing is sent) or from your learned rules. The automation's metadata is added on top.
+4. **Approval:** automatically only if switched on and the suggestion is complete; otherwise the document waits for you in "Review required".
+5. **Transfer:** automatically only if switched on, after a valid approval (automatic or yours).
+
+The document page shows this log under **Automation**, with the reason whenever a step was skipped or stopped. A failed AI call stops the automation; retrying it by hand does not start the automation again.
+
+## Default tag (administrators)
+
+Under **Administration → Paperless-ngx instances → Default tag** an administrator can give every transfer to an instance an extra tag, for example "DIGARTA". If it does not exist, DIGARTA creates it at the first transfer, without owner (visible to everyone) and without automatic matching. If it cannot be created (missing permission) or the name exists several times, the transfer stops before anything is uploaded; after fixing it, retry the document.

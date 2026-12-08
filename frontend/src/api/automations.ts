@@ -137,3 +137,53 @@ export async function setAutomationAllowed(userId: string, allowed: boolean): Pr
     return false;
   }
 }
+
+export type AutomationRun = components["schemas"]["AutomationRunInfo"];
+
+/** The automation log of one document (null: no automation acted on it). */
+export function useAutomationRun(documentId: string, state: string) {
+  return useQuery({
+    queryKey: ["documents", documentId, "automation", state],
+    queryFn: async (): Promise<AutomationRun | null> => {
+      const { data, response } = await api.GET("/api/v1/rules/automations/runs/{document_id}", {
+        params: { path: { document_id: documentId } },
+      });
+      if (response.status !== 200) throw new Error(`unexpected status ${String(response.status)}`);
+      return data ?? null;
+    },
+  });
+}
+
+export type DefaultTag = components["schemas"]["DefaultTagInfo"];
+
+export function useDefaultTag(instanceId: string) {
+  return useQuery({
+    queryKey: ["admin", "default-tag", instanceId],
+    enabled: instanceId !== "",
+    queryFn: async (): Promise<DefaultTag> => {
+      const { data, response } = await api.GET(
+        "/api/v1/admin/paperless-instances/{instance_id}/default-tag",
+        { params: { path: { instance_id: instanceId } } },
+      );
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export async function saveDefaultTag(
+  instanceId: string,
+  body: DefaultTag,
+): Promise<DefaultTag | { error: string }> {
+  try {
+    const { data, error } = await api.PUT(
+      "/api/v1/admin/paperless-instances/{instance_id}/default-tag",
+      { params: { path: { instance_id: instanceId } }, body },
+    );
+    if (data) return data;
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    return { error: typeof detail === "string" ? detail : "error" };
+  } catch {
+    return { error: "error" };
+  }
+}

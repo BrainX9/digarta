@@ -49,6 +49,7 @@ from digarta.outbound.client import OutboundClient
 from digarta.paperless.api import PaperlessError
 from digarta.paperless.connections import decrypt_token
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+from digarta.paperless.tags import TagError, ensure_tag
 from digarta.paperless.upload import (
     TaskState,
     TaskStatus,
@@ -341,6 +342,9 @@ class ExportRunner:
         except OriginalModifiedError:
             raise _Fail(ErrorCode.ORIGINAL_MODIFIED) from None
         target = await _target(db, document, revision, self.box)
+        content = await self._with_default_tag(
+            db, revision, RevisionContent.model_validate(revision.content), target
+        )
         path = export_file(self.layout, document)
         record = DocumentExport(
             id=uuid.uuid7(),
@@ -354,7 +358,6 @@ class ExportRunner:
         db.add(record)
         await db.commit()  # the attempt exists before anything is sent
 
-        content = RevisionContent.model_validate(revision.content)
         filename = upload_filename(document)
         try:
             task_id = await upload(
@@ -389,6 +392,39 @@ class ExportRunner:
         change_state(document, S.EXPORT_VERIFYING, now=self.now())
         await db.commit()
         return poll_delay(timedelta())
+
+    async def _with_default_tag(
+        self,
+        db: AsyncSession,
+        revision: DocumentRevision,
+        content: RevisionContent,
+        target: _Target,
+    ) -> RevisionContent:
+        """Add the instance's default tag (0.7.0, ADR-0020), checked right before the upload;
+        without a configured tag nothing changes. Other tags and metadata stay as approved."""
+        instance = await db.get(PaperlessInstance, revision.instance_id)
+        if instance is None or not instance.default_tag_enabled:
+            return content
+        try:
+            tag = await ensure_tag(
+                db,
+                self.client,
+                instance_id=instance.id,
+                base_url=target.base_url,
+                token=target.token,
+                name=instance.default_tag_name or "",
+            )
+        except TagError as exc:
+            code = {
+                "default_tag_forbidden": ErrorCode.DEFAULT_TAG_FORBIDDEN,
+                "default_tag_ambiguous": ErrorCode.DEFAULT_TAG_AMBIGUOUS,
+                "default_tag_invalid": ErrorCode.DEFAULT_TAG_INVALID,
+                "token_rejected": ErrorCode.PAPERLESS_REJECTED,
+            }.get(exc.code, ErrorCode.PAPERLESS_UNAVAILABLE)
+            raise _Fail(code) from None
+        if tag in content.tags:
+            return content
+        return content.model_copy(update={"tags": sorted({*content.tags, tag})})
 
     async def _task_outcome(
         self,

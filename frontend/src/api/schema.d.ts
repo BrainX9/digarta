@@ -131,6 +131,27 @@ export interface paths {
         patch: operations["update_instance_api_v1_admin_paperless_instances__instance_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/paperless-instances/{instance_id}/default-tag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Default Tag */
+        get: operations["get_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_get"];
+        /**
+         * Set Default Tag
+         * @description Turn the default tag on or off and set its name (nothing is created here).
+         */
+        put: operations["set_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/paperless-instances/{instance_id}/invoice-settings": {
         parameters: {
             query?: never;
@@ -1046,6 +1067,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules/automations/runs/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation Run
+         * @description ``null`` if no automation acted on this document.
+         */
+        get: operations["automation_run_api_v1_rules_automations_runs__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules/automations/test": {
         parameters: {
             query?: never;
@@ -1583,6 +1624,31 @@ export interface components {
              */
             problems: string[];
         };
+        /**
+         * AutomationRunInfo
+         * @description The automation log of one document: steps with status, time and reason; no content.
+         */
+        AutomationRunInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @description waiting, suggesting, ready, approval_wait, done, stopped
+             */
+            status: string;
+            /** Steps */
+            steps: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** AutomationTest */
         AutomationTest: {
             /**
@@ -2064,6 +2130,20 @@ export interface components {
             value?: components["schemas"]["JsonValue"];
         };
         /**
+         * DefaultTagInfo
+         * @description A tag every export to this instance gets (0.7.0, ADR-0020); found or created by name
+         *     with the exporting user's token, right before each export.
+         */
+        DefaultTagInfo: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
          * Denial
          * @description Why data may not go to a model; shown to users as error codes.
          * @enum {string}
@@ -2206,7 +2286,7 @@ export interface components {
          * @description Why a document failed; shown to the user, never contains document content.
          * @enum {string}
          */
-        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "ai_output_truncated" | "ai_privacy_blocked" | "token_unreadable";
+        ErrorCode: "original_modified" | "processing_failed" | "processing_timeout" | "processing_interrupted" | "processing_resource_limit" | "pdf_encrypted" | "pdf_invalid" | "too_many_pages" | "email_invalid" | "email_too_complex" | "paperless_rejected" | "paperless_unavailable" | "paperless_consumption_failed" | "export_stalled" | "not_connected" | "default_tag_forbidden" | "default_tag_ambiguous" | "default_tag_invalid" | "ai_unavailable" | "ai_timeout" | "ai_rejected" | "ai_invalid_output" | "ai_output_truncated" | "ai_privacy_blocked" | "token_unreadable";
         /** FailedInvoice */
         FailedInvoice: {
             /** Error Code */
@@ -4134,6 +4214,84 @@ export interface operations {
                 content?: never;
             };
             /** @description invalid_url */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultTagInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_tag_api_v1_admin_paperless_instances__instance_id__default_tag_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultTagInfo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultTagInfo"];
+                };
+            };
+            /** @description Unknown instance */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_required: enabled without a name */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6532,6 +6690,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationProblem"];
+                };
+            };
+        };
+    };
+    automation_run_api_v1_rules_automations_runs__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunInfo"] | null;
+                };
+            };
+            /** @description Unknown or foreign rule or document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

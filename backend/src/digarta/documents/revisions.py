@@ -272,6 +272,10 @@ async def approve(
     document.approved_revision = revision.number
     document.approved_at = now
     change_state(document, DocumentState.APPROVED, now=now)
+    if principal.auth_method != "automation":  # 0.7.0: a waiting automatic export continues
+        from digarta.rules import runner
+
+        await runner.after_manual_approval(db, document.id)
     await record_event(
         db,
         action="document.approve",

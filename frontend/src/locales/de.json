@@ -184,7 +184,10 @@
       "ai_rejected": "Der KI-Anbieter hat die Anfrage abgelehnt (Schlüssel, Modell oder Grenze).",
       "ai_invalid_output": "Das KI-Modell hat keine verwertbare Antwort geliefert.",
       "ai_output_truncated": "Die Antwort des KI-Modells wurde am Ausgabelimit abgeschnitten. Denkende Modelle brauchen oft deutlich mehr Ausgabe-Token: Ein Administrator kann die Grenzen unter Administration → KI-Anbieter erhöhen.",
-      "ai_privacy_blocked": "Das gewählte KI-Modell ist für die Datenschutzklasse dieses Dokuments nicht zugelassen; es wurde nichts gesendet."
+      "ai_privacy_blocked": "Das gewählte KI-Modell ist für die Datenschutzklasse dieses Dokuments nicht zugelassen; es wurde nichts gesendet.",
+      "default_tag_forbidden": "Der Standard-Tag fehlt in Paperless-ngx, und dein Konto darf keine Tags anlegen. Es wurde nichts gesendet. Lege den Tag an oder lass ihn anlegen und wiederhole.",
+      "default_tag_ambiguous": "In Paperless-ngx gibt es mehrere Tags mit dem Namen des Standard-Tags. Es wurde nichts gesendet. Bereinige die Tags und wiederhole.",
+      "default_tag_invalid": "Der Standard-Tag dieser Instanz hat keinen gültigen Namen. Es wurde nichts gesendet."
     },
     "stages": {
       "ocr": "Verarbeitung (Text und OCR)",
@@ -1239,6 +1242,67 @@
       "exportNo": "Übermittlung manuell",
       "blocked": "„{{name}}“: {{action}} fehlt die Freigabe",
       "problems": "„{{name}}“ hat Probleme: {{problems}}"
+    }
+  },
+  "automationLog": {
+    "title": "Automatisierung",
+    "status": {
+      "waiting": "wartet auf die Texterkennung",
+      "suggesting": "Vorschlag läuft",
+      "ready": "Vorschlag liegt vor",
+      "approval_wait": "wartet auf deine Freigabe, dann wird übermittelt",
+      "done": "abgeschlossen",
+      "stopped": "angehalten"
+    },
+    "step": {
+      "intake": "Eingang",
+      "plan": "Regeln ausgewertet",
+      "suggest": "Vorschlag",
+      "approve": "Übernahme",
+      "export": "Übermittlung"
+    },
+    "result": {
+      "done": "erledigt",
+      "started": "gestartet",
+      "skipped": "übersprungen",
+      "stopped": "angehalten"
+    },
+    "class": "Klasse {{value}}",
+    "reason": {
+      "privacy_class": "das Modell darf Dokumente dieser Klasse nicht sehen",
+      "model_unclassified": "das Modell ist nicht eingestuft",
+      "model_unavailable": "das Modell ist nicht verfügbar",
+      "external_disabled": "externe KI ist abgeschaltet",
+      "not_allowed": "keine Freigabe „Automatisierung“",
+      "missing_fields": "Korrespondent oder Dokumenttyp fehlt",
+      "incomplete_suggestion": "der Vorschlag war unvollständig",
+      "text_truncated": "der Text war zu lang für das Modell",
+      "rule_conflict": "Regeln widersprechen sich",
+      "correspondent_unresolved": "Korrespondent muss erst angelegt werden",
+      "document_type_not_allowed": "Dokumenttyp nicht für automatische Übernahme vorgesehen",
+      "invalid_metadata": "ungültige Metadaten",
+      "instance_unavailable": "keine passende Paperless-Instanz",
+      "not_connected": "keine Verbindung zur Instanz",
+      "metadata_unavailable": "Metadaten fehlen noch",
+      "ai_timeout": "die KI hat nicht rechtzeitig geantwortet",
+      "ai_unavailable": "die KI war nicht erreichbar",
+      "ai_rejected": "die KI hat abgelehnt",
+      "ai_invalid_output": "die KI-Antwort war unbrauchbar",
+      "ai_output_truncated": "die KI-Antwort war zu lang",
+      "wrong_state": "der Zustand hat sich geändert"
+    }
+  },
+  "defaultTag": {
+    "title": "Standard-Tag",
+    "intro": "Jede Übermittlung an diese Instanz bekommt zusätzlich diesen Tag. Fehlt er, legt DIGARTA ihn bei der ersten Übermittlung mit dem Konto der Benutzerin oder des Benutzers an (ohne Besitzer, ohne automatische Zuordnung). Kann er nicht ermittelt oder angelegt werden, wird die Übermittlung angehalten.",
+    "enabled": "Standard-Tag verwenden",
+    "name": "Name des Tags",
+    "hint": "Groß- und Kleinschreibung spielt beim Suchen keine Rolle.",
+    "save": "Speichern",
+    "saved": "Gespeichert.",
+    "errors": {
+      "name_required": "Bitte einen Namen angeben.",
+      "error": "Das hat nicht geklappt."
     }
   }
 }
