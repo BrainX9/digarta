@@ -57,6 +57,15 @@ class SuggestAction(BaseModel):
         return self
 
 
+class OcrAction(BaseModel):
+    """Recognise the text with an OCR model (0.8.0, ADR-0023) before the suggestion:
+    ``missing``: only pages without a text layer; ``all``: every page."""
+
+    model_config = _STRICT
+    model_id: uuid.UUID
+    scope: Literal["missing", "all"] = "missing"
+
+
 class ApproveAction(BaseModel):
     """Approve the suggestion automatically (strict criteria, ADR-0019), optionally only for
     these document types."""
@@ -72,6 +81,7 @@ class Actions(BaseModel):
     privacy_class: Annotated[int, Field(ge=1, le=3, strict=True)] | None = None
     instance_id: uuid.UUID | None = None
     consequences: Annotated[list[Consequence], Field(max_length=MAX_CONSEQUENCES)] = []
+    ocr: OcrAction | None = None
     suggest: SuggestAction = SuggestAction()
     auto_approve: ApproveAction = ApproveAction()
     auto_export: bool = False
@@ -89,6 +99,7 @@ class Actions(BaseModel):
             self.privacy_class is None
             and self.instance_id is None
             and not self.consequences
+            and self.ocr is None
             and self.suggest.mode == "none"
             and not self.auto_approve.enabled
             and not self.auto_export
@@ -130,6 +141,7 @@ class AutomationBody(BaseModel):
 class Sensitive:
     LOWER_CLASS = "lower_class"
     AI = "ai"
+    OCR = "ocr"  # page images may leave DIGARTA (0.8.0)
     APPROVE = "approve"
     EXPORT = "export"
 
@@ -141,6 +153,8 @@ def sensitive(actions: Actions, base_class: int) -> list[str]:
         found.append(Sensitive.LOWER_CLASS)
     if actions.suggest.mode == "ai":
         found.append(Sensitive.AI)
+    if actions.ocr is not None:
+        found.append(Sensitive.OCR)
     if actions.auto_approve.enabled:
         found.append(Sensitive.APPROVE)
     if actions.auto_export:
@@ -169,6 +183,8 @@ class Plan:
     consequences: list[Consequence] = field(default_factory=list)
     sources: dict[str, list[str]] = field(default_factory=dict)  # field -> automation IDs
     tags: dict[int, list[str]] = field(default_factory=dict)
+    ocr: OcrAction | None = None
+    ocr_rule: str | None = None
     suggest: SuggestAction = field(default_factory=SuggestAction)
     suggest_rule: str | None = None
     auto_approve: ApproveAction = field(default_factory=ApproveAction)
@@ -223,6 +239,13 @@ def plan(
                     result.sources[name] = [rule.id]
                     result.consequences.append(consequence)
 
+        if actions.ocr is not None and result.ocr_rule is None:
+            if allowed:
+                result.ocr, result.ocr_rule = actions.ocr, rule.id
+            else:
+                result.blocked.append(
+                    {"rule": rule.id, "action": Sensitive.OCR, "reason": "not_allowed"}
+                )
         if actions.suggest.mode != "none" and result.suggest_rule is None:
             if actions.suggest.mode == "ai" and not allowed:
                 result.blocked.append(

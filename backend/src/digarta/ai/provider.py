@@ -95,6 +95,31 @@ class StructuredResult:
     output_tokens: int | None = None
 
 
+# Text recognition from a page image (0.8.0, ADR-0023). The answer is plain text, treated as
+# untrusted like every provider answer; the caller cleans and limits it.
+OCR_PROMPT: Final = (
+    "Transcribe all text in this image exactly as written, line by line, in reading order. "
+    "Keep the original language, spelling, numbers and line breaks. Do not translate, "
+    "summarise, explain or add anything. If the image contains no text, answer with nothing."
+)
+
+
+@dataclass(frozen=True)
+class OcrRequest:
+    model: str
+    image_png: bytes
+    max_output_tokens: int
+    timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
+    prompt: str = OCR_PROMPT
+
+
+def ocr_text(content: object) -> str:
+    """The text of an OCR answer (a string), else ``invalid_response``."""
+    if not isinstance(content, str):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    return content
+
+
 def estimate_tokens(*texts: str) -> int:
     return sum(len(text) for text in texts) // CHARS_PER_TOKEN + 1
 
@@ -150,6 +175,10 @@ class AIProvider(Protocol):
         """Pieces of the raw JSON answer as they arrive, then the complete result (#35)."""
         ...
 
+    async def recognize_text(self, request: OcrRequest) -> str:
+        """The text in a page image (models with image input, 0.8.0)."""
+        ...
+
 
 @dataclass
 class FakeProvider:
@@ -159,6 +188,8 @@ class FakeProvider:
     models: list[DiscoveredModel] = field(default_factory=list)
     requests: list[StructuredRequest] = field(default_factory=list)
     chunk: int = 7
+    ocr_answers: list[str | AIError] = field(default_factory=list)
+    ocr_requests: list[OcrRequest] = field(default_factory=list)
 
     async def list_models(self) -> list[DiscoveredModel]:
         return list(self.models)
@@ -180,3 +211,10 @@ class FakeProvider:
         for start in range(0, len(text), self.chunk):
             yield text[start : start + self.chunk]
         yield result
+
+    async def recognize_text(self, request: OcrRequest) -> str:
+        self.ocr_requests.append(request)
+        answer = self.ocr_answers.pop(0) if self.ocr_answers else AIError(AIErrorCode.TIMEOUT)
+        if isinstance(answer, AIError):
+            raise answer
+        return answer

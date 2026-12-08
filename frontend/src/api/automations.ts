@@ -19,8 +19,9 @@ export const AUTOMATION_CONDITION_KINDS: readonly AutomationCondition["kind"][] 
   "title_contains",
   "text_contains",
   "sender",
+  "missing_text",
 ];
-export const SENSITIVE = ["lower_class", "ai", "approve", "export"] as const;
+export const SENSITIVE = ["lower_class", "ai", "ocr", "approve", "export"] as const;
 
 export const automationsQueryKey = ["rules", "automations"] as const;
 

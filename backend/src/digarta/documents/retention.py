@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from digarta.audit.service import Outcome, record_event
 from digarta.documents.models import DocumentApproval, DocumentChatMessage, DocumentRevision
 from digarta.ingestion.models import Document, DocumentState, EmailAttachment
-from digarta.processing.models import DocumentText
+from digarta.processing.models import DocumentOcrPage, DocumentText
 from digarta.rules.models import RevisionCorrection
 from digarta.storage.files import delete_document_files
 from digarta.storage.layout import StorageLayout
@@ -83,6 +83,7 @@ async def _purge(
         DocumentRevision,
         DocumentChatMessage,
         DocumentText,
+        DocumentOcrPage,  # text from OCR models (0.8.0, ADR-0023)
         RevisionCorrection,  # the learning basis follows the document (0.7.0, ADR-0018)
     ):
         await db.execute(delete(model).where(model.document_id == document_id))

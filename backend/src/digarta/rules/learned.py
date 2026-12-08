@@ -133,13 +133,10 @@ def as_rules(checked: Sequence[Checked]) -> list[Rule]:
 
 
 async def pages_of(db: AsyncSession, document_id: uuid.UUID) -> list[str]:
-    return list(
-        await db.scalars(
-            select(DocumentText.text)
-            .where(DocumentText.document_id == document_id)
-            .order_by(DocumentText.page)
-        )
-    )
+    """The text per page, with OCR model text where there is some (0.8.0)."""
+    from digarta.documents.ocr import page_texts
+
+    return await page_texts(db, document_id)
 
 
 async def sender_for(db: AsyncSession, document: Document, pages: Sequence[str]) -> str | None:

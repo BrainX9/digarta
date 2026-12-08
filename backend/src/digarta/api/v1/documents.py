@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
@@ -22,7 +22,7 @@ from digarta.auth.dependencies import (
 )
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal, Scope
-from digarta.documents import classification, deletion, retry
+from digarta.documents import classification, deletion, ocr, retry
 from digarta.documents.retry import is_retryable
 from digarta.documents.state import ErrorCode, Stage
 from digarta.ingestion import attachments
@@ -31,7 +31,7 @@ from digarta.ingestion.preview import PREVIEW_HEADERS, preview_path
 from digarta.ingestion.queries import MAX_PAGE_SIZE, get_document, list_documents
 from digarta.ingestion.throttle import UploadThrottledError
 from digarta.ingestion.upload import RejectReason, UploadRejectedError, receive_upload
-from digarta.processing.models import DocumentText, TextSource
+from digarta.processing.models import OcrRun, TextSource
 from digarta.storage.layout import FileKind, StorageLayout
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -432,7 +432,9 @@ async def preview_document(
 
 class PageText(BaseModel):
     page: int
-    source: TextSource
+    source: TextSource | Literal["ocr_model"] = Field(
+        description="native (text layer), ocr (Tesseract) or ocr_model (an OCR model, 0.8.0)"
+    )
     text: str
 
 
@@ -449,12 +451,14 @@ async def document_texts(
         await get_document(db, principal, document_id)
     except ObjectNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
-    rows = await db.scalars(
-        select(DocumentText)
-        .where(DocumentText.document_id == document_id)
-        .order_by(DocumentText.page)
-    )
-    return [PageText(page=r.page, source=TextSource(r.source), text=r.text) for r in rows]
+    return [
+        PageText(
+            page=page,
+            source="ocr_model" if source == "ocr_model" else TextSource(source),
+            text=text,
+        )
+        for page, source, text in await ocr.effective_pages(db, document_id)
+    ]
 
 
 class RetryConflict(BaseModel):
@@ -500,3 +504,108 @@ async def retry_failed_document(
             content=RetryConflict(detail=exc.reason).model_dump(),
         )
     return DocumentInfo.of(document)
+
+
+# --- OCR models (0.8.0, ADR-0023) ------------------------------------------------------------
+
+
+class OcrStartRequest(BaseModel):
+    model_id: uuid.UUID
+    scope: Literal["missing", "all"] = Field(
+        default="missing", description="missing: pages without a text layer; all: every page"
+    )
+
+
+class OcrRunInfo(BaseModel):
+    id: uuid.UUID
+    model_id: uuid.UUID | None
+    scope: str
+    origin: str = Field(description="manual or automation")
+    status: str = Field(description="queued, running, done, partial, failed or refused")
+    error_code: str | None
+    pages_total: int
+    pages_done: int
+    created_at: datetime
+    finished_at: datetime | None
+
+    @classmethod
+    def of(cls, run: OcrRun) -> OcrRunInfo:
+        return cls(
+            id=run.id,
+            model_id=run.model_id,
+            scope=run.scope,
+            origin=run.origin,
+            status=run.status,
+            error_code=run.error_code,
+            pages_total=run.pages_total,
+            pages_done=run.pages_done,
+            created_at=run.created_at,
+            finished_at=run.finished_at,
+        )
+
+
+class OcrConflict(BaseModel):
+    detail: str
+
+
+@router.post(
+    "/{document_id}/ocr",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=OcrRunInfo,
+    responses={
+        404: {"description": "Unknown document"},
+        409: {
+            "model": OcrConflict,
+            "description": "not_pdf, wrong_state, model_unavailable, external_disabled, "
+            "model_unclassified, privacy_class, ocr_running or nothing_to_recognise",
+        },
+    },
+)
+async def start_ocr(
+    document_id: uuid.UUID,
+    body: OcrStartRequest,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+) -> OcrRunInfo:
+    """Recognise the text of the pages with an OCR model; the original stays unchanged."""
+    document = await db.scalar(
+        select(Document)
+        .where(Document.id == document_id, Document.owner_id == principal.user_id)
+        .with_for_update(key_share=True)
+    )
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found")
+    try:
+        run = await ocr.start(
+            db,
+            document,
+            model_id=body.model_id,
+            scope=body.scope,
+            origin="manual",
+            requested_by=principal.user_id,
+            now=now,
+        )
+    except ocr.OcrError as exc:
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, exc.reason) from None
+    await db.commit()
+    await db.refresh(run)
+    return OcrRunInfo.of(run)
+
+
+@router.get(
+    "/{document_id}/ocr",
+    response_model=OcrRunInfo | None,
+    responses={404: {"description": "Unknown document"}},
+)
+async def latest_ocr(
+    document_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession
+) -> OcrRunInfo | None:
+    """The document's latest OCR run, or null."""
+    try:
+        await get_document(db, principal, document_id)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    run = await ocr.latest_run(db, document_id)
+    return OcrRunInfo.of(run) if run is not None else None

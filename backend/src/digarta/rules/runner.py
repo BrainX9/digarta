@@ -140,6 +140,8 @@ def _plan_step(result: Plan, now: datetime, base_class: int) -> dict[str, object
         consequences=[c.model_dump(mode="json") for c in result.consequences],
         sources=result.sources,
         tags={str(k): v for k, v in result.tags.items()},
+        ocr=result.ocr.model_dump(mode="json") if result.ocr else None,
+        ocr_rule=result.ocr_rule,
         suggest=result.suggest.model_dump(mode="json"),
         suggest_rule=result.suggest_rule,
         approve=result.auto_approve.model_dump(mode="json"),
@@ -193,6 +195,8 @@ async def automate(db: AsyncSession, document_id: uuid.UUID, *, now: datetime) -
     base_class = int(intake.get("base_class", document.privacy_class))
     rules = automations.as_automations(await automations.rules_of(db, document.owner_id))
     allowed = await automations.allowed(db, document.owner_id)
+    from digarta.documents import ocr
+
     pages = await learned.pages_of(db, document.id)
     facts = Facts.of(
         title=document.original_filename or "",
@@ -201,6 +205,7 @@ async def automate(db: AsyncSession, document_id: uuid.UUID, *, now: datetime) -
         source=document.source,
         api_key_id=document.api_key_id,
         file_kind=document.kind,
+        missing_text=bool(await ocr.pages_for(db, document.id, "missing")),
     )
     result = plan(rules, facts, base_class=base_class, allowed=allowed)
     _add(run, _plan_step(result, now, base_class), now)
@@ -224,6 +229,32 @@ async def automate(db: AsyncSession, document_id: uuid.UUID, *, now: datetime) -
                 "target": ",".join(result.privacy_rules)[:200],
             },
         )
+
+    # 0.8.0 (ADR-0023): text recognition with an OCR model first, once per run. The run
+    # continues with this function when the OCR job has finished (``after_ocr``).
+    if result.ocr is not None and _find(run, "ocr") is None:
+        try:
+            await ocr.start(
+                db,
+                document,
+                model_id=result.ocr.model_id,
+                scope=result.ocr.scope,
+                origin="automation",
+                requested_by=None,
+                now=now,
+            )
+        except ocr.OcrError as exc:
+            await _stop(db, run, "ocr", exc.reason, now)
+            await db.commit()
+            return
+        run.status = "ocr"
+        _add(
+            run,
+            step("ocr", now, "started", model_id=str(result.ocr.model_id), scope=result.ocr.scope),
+            now,
+        )
+        await db.commit()
+        return
 
     wants_metadata = bool(result.consequences or result.tags)
     if result.suggest.mode == "none" and not wants_metadata:
@@ -439,6 +470,34 @@ async def after_suggestion_failed(
             return
         await _stop(db, found[1], "suggest", code, now)
         await db.commit()
+
+
+async def after_ocr(
+    db: AsyncSession, document_id: uuid.UUID, status: str, error: str | None, now: datetime
+) -> None:
+    """In the OCR run's last transaction: continue the automation with the new text (plan
+    again, then the suggestion), or stop it visibly. No other model is tried."""
+    from digarta.rules.tasks import automate_document
+
+    run = await run_of(db, document_id)
+    if run is None or run.status != "ocr":
+        return
+    if status not in ("done", "partial"):
+        await _stop(db, run, "ocr", error or status, now)
+        return
+    _add(run, step("ocr", now, status, **({"error_code": error} if error else {})), now)
+    run.status = "waiting"
+    try:
+        async with db.begin_nested():
+            await defer_in_transaction(
+                db,
+                automate_document,
+                queueing_lock=AUTOMATE_LOCK.format(id=document_id),
+                lock=DOCUMENT_LOCK.format(id=document_id),
+                document_id=str(document_id),
+            )
+    except AlreadyEnqueued:
+        pass
 
 
 # --- Approval and export ----------------------------------------------------------------------

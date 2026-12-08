@@ -55,11 +55,11 @@ The versions below are the **baseline** for milestone M1. Exact pins live in the
 | pypdf | 7.1.1 | 2026-11-18 | BSD-3-Clause | runtime since #21; 7.2.0 waits for the 7-day minimum release age |
 | ocrmypdf | 17.14.2 | 2026-11-16 | MPL-2.0 | runtime since #21 (Python API in the sandbox subprocess) |
 | pikepdf | 10.18.2 | 2026-11-16 | MPL-2.0 | OCRmyPDF dependency; 10.18.3 constrained out until it is 7 days old (`[tool.uv] constraint-dependencies`) |
-| pypdfium2 | 5.15.2 | 2026-11-09 | BSD-3-Clause / Apache-2.0 (bundled PDFium: BSD-style) | OCRmyPDF rasteriser |
+| pypdfium2 | 5.15.2 | 2026-11-09 | BSD-3-Clause / Apache-2.0 (bundled PDFium: BSD-style) | OCRmyPDF rasteriser; since 0.8.0 also a direct dependency (page images for OCR models, rendered in the sandbox) |
 | img2pdf | 0.6.3 | 2025-11-05 | LGPL-3.0 | OCRmyPDF dependency; low release cadence |
 | fpdf2 | 2.9.0 | 2026-10-29 | LGPL-3.0-only | OCRmyPDF dependency |
 | pdfminer.six | 20260107 | 2026-01-07 | MIT | OCRmyPDF dependency |
-| pillow | 13.0.0 | 2026-10-16 | MIT-CMU | |
+| pillow | 13.0.0 | 2026-10-16 | MIT-CMU | direct dependency since 0.8.0 (page images and the synthetic OCR test image) |
 | uharfbuzz | 0.57.0 | – | Apache-2.0 | OCRmyPDF dependency |
 | fonttools, pluggy, rich | – | – | MIT | OCRmyPDF dependencies |
 | lxml, jsonschema, referencing, rpds-py | 6.1.3, 4.26.0, 0.37.0, 2026.9.1 | – | BSD-3-Clause, MIT | OCRmyPDF dependencies (#21); lxml 6.2.x and fonttools 4.69.x are constrained out until they are 7 days old, so fonttools stays at 4.68.0 and cryptography at 50.0.2 |

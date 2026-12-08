@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Final
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -220,6 +221,8 @@ class ModelSettings:
     timeout_seconds: int | None = None
     privacy_class: int | None = None  # 1-3; unchanged when None
     unclassify: bool = False  # back to "not classified" (no document data)
+    text_enabled: bool | None = None  # suggestions and chat (0.8.0)
+    ocr_enabled: bool | None = None  # text recognition from page images (0.8.0)
 
 
 def _check_limits(model: AIModel) -> None:
@@ -246,6 +249,8 @@ async def add_model(
         max_output_tokens=settings.max_output_tokens or 1024,
         timeout_seconds=settings.timeout_seconds or 120,
         privacy_class=settings.privacy_class,  # unclassified unless the admin chose one
+        text_enabled=True if settings.text_enabled is None else settings.text_enabled,
+        ocr_enabled=bool(settings.ocr_enabled),
     )
     _check_limits(model)
     db.add(model)
@@ -276,6 +281,8 @@ async def update_model(
         "context_tokens",
         "max_output_tokens",
         "timeout_seconds",
+        "text_enabled",
+        "ocr_enabled",
     ):
         value = getattr(settings, field_name)
         if value is not None:
@@ -370,13 +377,59 @@ def usable(model: AIModel, provider: AIProviderRecord, external_allowed: bool) -
     return model.enabled and provider.enabled and (external_allowed or not provider.external)
 
 
-async def available_models(db: AsyncSession) -> Sequence[tuple[AIModel, AIProviderRecord]]:
+async def available_models(
+    db: AsyncSession, *, text: bool = True
+) -> Sequence[tuple[AIModel, AIProviderRecord]]:
     """Models every user may choose now (FR-30, #30): enabled, of an enabled provider, and
-    not external while the kill switch is on (FR-32)."""
+    not external while the kill switch is on (FR-32). ``text``: only models used for
+    suggestions and chat (0.8.0; OCR-only models are left out)."""
     allowed = await external_enabled(db)
     rows = await db.execute(
         select(AIModel, AIProviderRecord)
         .join(AIProviderRecord)
         .order_by(func.lower(AIModel.display_name), AIModel.id)
     )
-    return [(m, p) for m, p in rows.all() if usable(m, p, allowed)]
+    return [(m, p) for m, p in rows.all() if usable(m, p, allowed) and (m.text_enabled or not text)]
+
+
+# The synthetic image of the OCR connection test (0.8.0): no user data ever.
+OCR_TEST_NUMBER: Final = "4711"
+
+
+def _ocr_test_image() -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (900, 300), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((40, 60), "DIGARTA OCR TEST", fill="black", font_size=48)
+    draw.text((40, 160), f"Nr. {OCR_TEST_NUMBER}", fill="black", font_size=64)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+async def test_ocr(
+    db: AsyncSession,
+    provider_id: uuid.UUID,
+    model_id: uuid.UUID,
+    *,
+    box: SecretBox | None,
+    client: OutboundClient,
+) -> tuple[bool, str]:
+    """Whether the model reads a synthetic test image; raises AIError on provider errors."""
+    from digarta.ai.provider import OcrRequest
+
+    model = await _model(db, provider_id, model_id)
+    record = await db.get_one(AIProviderRecord, provider_id)
+    provider = provider_for(record, box, client)
+    text = await provider.recognize_text(
+        OcrRequest(
+            model=model.name,
+            image_png=_ocr_test_image(),
+            max_output_tokens=min(model.max_output_tokens, 256),
+            timeout_seconds=model.timeout_seconds,
+        )
+    )
+    return OCR_TEST_NUMBER in text, " ".join(text.split())

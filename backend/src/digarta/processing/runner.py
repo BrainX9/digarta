@@ -142,25 +142,74 @@ async def extract_text(
     input_path: Path, work_dir: Path, settings: Settings, *, kind: FileKind = FileKind.PDF
 ) -> Extraction:
     """Run the sandbox on ``input_path``; ``work_dir`` must be an empty private directory."""
-    request = work_dir / "request.json"
-    request.write_text(
-        json.dumps(
-            {
-                "mode": kind.value,
-                "input": str(input_path),
-                "work_dir": str(work_dir),
-                "languages": settings.ocr_languages,
-                "max_pages": settings.ocr_max_pages,
-                "max_attachment_bytes": settings.upload_max_mb * 1024 * 1024,
-                "font_path": str(settings.body_font),
-                "limits": limits_for(settings),
-            }
-        ),
-        encoding="utf-8",
+    await _sandbox(
+        {
+            "mode": kind.value,
+            "input": str(input_path),
+            "work_dir": str(work_dir),
+            "languages": settings.ocr_languages,
+            "max_pages": settings.ocr_max_pages,
+            "max_attachment_bytes": settings.upload_max_mb * 1024 * 1024,
+            "font_path": str(settings.body_font),
+            "limits": limits_for(settings),
+        },
+        work_dir,
+        settings,
     )
+    return _read_result(work_dir, settings.ocr_languages)
+
+
+# Page images for OCR models (0.8.0, ADR-0023): enough detail for small print, bounded size.
+RENDER_DPI: Final = 200
+RENDER_MAX_SIDE: Final = 2400
+
+
+class _Rendered(BaseModel):
+    rendered: Annotated[list[int], Field(max_length=10_000)]
+
+
+async def render_pages(
+    input_path: Path, work_dir: Path, settings: Settings, pages: list[int]
+) -> list[tuple[int, Path]]:
+    """PNG images of ``pages`` of a PDF, rendered in the sandbox; ``work_dir`` must be an
+    empty private directory. Pages that do not exist are skipped."""
+    await _sandbox(
+        {
+            "mode": "render",
+            "input": str(input_path),
+            "work_dir": str(work_dir),
+            "pages": pages,
+            "dpi": RENDER_DPI,
+            "max_side": RENDER_MAX_SIDE,
+            "limits": limits_for(settings),
+        },
+        work_dir,
+        settings,
+    )
+    result_path = work_dir / RESULT_FILE
+    if not result_path.is_file() or result_path.stat().st_size > MAX_RESULT_BYTES:
+        raise ExtractionError("processing_resource_limit")
+    raw = result_path.read_bytes()
+    try:
+        raise ExtractionError(_Failure.model_validate_json(raw).error)
+    except ValidationError:
+        pass
+    try:
+        rendered = _Rendered.model_validate_json(raw).rendered
+    except ValidationError:
+        msg = "render subprocess returned an invalid result"
+        raise RuntimeError(msg) from None
+    # Only the names the worker expects are used; nothing else from the subprocess.
+    found = [(number, work_dir / f"page-{number}.png") for number in rendered if number in pages]
+    return [(number, path) for number, path in found if path.is_file()]
+
+
+async def _sandbox(request: dict[str, object], work_dir: Path, settings: Settings) -> None:
+    request_file = work_dir / "request.json"
+    request_file.write_text(json.dumps(request), encoding="utf-8")
     process = await asyncio.create_subprocess_exec(
         *SANDBOX_COMMAND,
-        str(request),
+        str(request_file),
         cwd=work_dir,
         env=_sandbox_env(work_dir),
         stdin=asyncio.subprocess.DEVNULL,
@@ -181,15 +230,14 @@ async def extract_text(
 
     if process.returncode != 0:
         await log.awarning(
-            "extraction subprocess failed",
+            "sandbox subprocess failed",
             returncode=process.returncode,
             stderr=stderr.decode("utf-8", "replace")[-MAX_STDERR_LOG:],
         )
         if process.returncode is not None and -process.returncode in _LIMIT_SIGNALS:
             raise ExtractionError("processing_resource_limit")
-        msg = f"extraction subprocess exited with {process.returncode}"
+        msg = f"sandbox subprocess exited with {process.returncode}"
         raise RuntimeError(msg)  # unexpected: retried by the job
-    return _read_result(work_dir, settings.ocr_languages)
 
 
 def _kill_group(pid: int) -> None:

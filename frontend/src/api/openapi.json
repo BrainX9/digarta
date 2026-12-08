@@ -106,6 +106,16 @@
             ],
             "title": "Instance Id"
           },
+          "ocr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "privacy_class": {
             "anyOf": [
               {
@@ -453,6 +463,7 @@
                 "mapping": {
                   "api_key": "#/components/schemas/ApiKeyIs",
                   "file_kind": "#/components/schemas/FileKindIs",
+                  "missing_text": "#/components/schemas/MissingTextLayer",
                   "sender": "#/components/schemas/SenderIs",
                   "source": "#/components/schemas/SourceIs",
                   "text_contains": "#/components/schemas/TextContains",
@@ -478,6 +489,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/FileKindIs"
+                },
+                {
+                  "$ref": "#/components/schemas/MissingTextLayer"
                 }
               ]
             },
@@ -519,6 +533,7 @@
                 "mapping": {
                   "api_key": "#/components/schemas/ApiKeyIs",
                   "file_kind": "#/components/schemas/FileKindIs",
+                  "missing_text": "#/components/schemas/MissingTextLayer",
                   "sender": "#/components/schemas/SenderIs",
                   "source": "#/components/schemas/SourceIs",
                   "text_contains": "#/components/schemas/TextContains",
@@ -544,6 +559,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/FileKindIs"
+                },
+                {
+                  "$ref": "#/components/schemas/MissingTextLayer"
                 }
               ]
             },
@@ -1087,6 +1105,7 @@
                     "mapping": {
                       "api_key": "#/components/schemas/ApiKeyIs",
                       "file_kind": "#/components/schemas/FileKindIs",
+                      "missing_text": "#/components/schemas/MissingTextLayer",
                       "sender": "#/components/schemas/SenderIs",
                       "source": "#/components/schemas/SourceIs",
                       "text_contains": "#/components/schemas/TextContains",
@@ -1112,6 +1131,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/FileKindIs"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MissingTextLayer"
                     }
                   ]
                 },
@@ -1829,6 +1851,18 @@
             "title": "Name",
             "type": "string"
           },
+          "ocr_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text recognition from page images (needs image input)",
+            "title": "Ocr Enabled"
+          },
           "privacy_class": {
             "anyOf": [
               {
@@ -1849,6 +1883,18 @@
                 "type": "null"
               }
             ]
+          },
+          "text_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suggestions and chat",
+            "title": "Text Enabled"
           },
           "timeout_seconds": {
             "anyOf": [
@@ -3614,6 +3660,22 @@
         "title": "MetadataStatus",
         "type": "object"
       },
+      "MissingTextLayer": {
+        "additionalProperties": false,
+        "description": "At least one page has no text layer of its own (0.8.0): Tesseract had to recognise it.",
+        "properties": {
+          "kind": {
+            "const": "missing_text",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MissingTextLayer",
+        "type": "object"
+      },
       "ModelInfo": {
         "properties": {
           "context_tokens": {
@@ -3641,6 +3703,12 @@
             "title": "Name",
             "type": "string"
           },
+          "ocr_enabled": {
+            "default": false,
+            "description": "Used for text recognition (0.8.0)",
+            "title": "Ocr Enabled",
+            "type": "boolean"
+          },
           "privacy_class": {
             "anyOf": [
               {
@@ -3654,6 +3722,12 @@
           },
           "structured_output": {
             "$ref": "#/components/schemas/StructuredOutput"
+          },
+          "text_enabled": {
+            "default": true,
+            "description": "Used for suggestions and chat",
+            "title": "Text Enabled",
+            "type": "boolean"
           },
           "timeout_seconds": {
             "title": "Timeout Seconds",
@@ -3727,6 +3801,18 @@
             ],
             "title": "Max Output Tokens"
           },
+          "ocr_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text recognition from page images (needs image input)",
+            "title": "Ocr Enabled"
+          },
           "privacy_class": {
             "anyOf": [
               {
@@ -3747,6 +3833,18 @@
                 "type": "null"
               }
             ]
+          },
+          "text_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suggestions and chat",
+            "title": "Text Enabled"
           },
           "timeout_seconds": {
             "anyOf": [
@@ -3920,6 +4018,173 @@
         "title": "NoteList",
         "type": "object"
       },
+      "OcrAction": {
+        "additionalProperties": false,
+        "description": "Recognise the text with an OCR model (0.8.0, ADR-0023) before the suggestion:\n``missing``: only pages without a text layer; ``all``: every page.",
+        "properties": {
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "scope": {
+            "default": "missing",
+            "enum": [
+              "missing",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "OcrAction",
+        "type": "object"
+      },
+      "OcrConflict": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "OcrConflict",
+        "type": "object"
+      },
+      "OcrRunInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "origin": {
+            "description": "manual or automation",
+            "title": "Origin",
+            "type": "string"
+          },
+          "pages_done": {
+            "title": "Pages Done",
+            "type": "integer"
+          },
+          "pages_total": {
+            "title": "Pages Total",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "description": "queued, running, done, partial, failed or refused",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_id",
+          "scope",
+          "origin",
+          "status",
+          "error_code",
+          "pages_total",
+          "pages_done",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "OcrRunInfo",
+        "type": "object"
+      },
+      "OcrStartRequest": {
+        "properties": {
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "scope": {
+            "default": "missing",
+            "description": "missing: pages without a text layer; all: every page",
+            "enum": [
+              "missing",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "OcrStartRequest",
+        "type": "object"
+      },
+      "OcrTestResult": {
+        "properties": {
+          "ok": {
+            "description": "The model read the test number from a synthetic image",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "What the model recognised (first 200 characters)",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "text"
+        ],
+        "title": "OcrTestResult",
+        "type": "object"
+      },
       "OpenTotal": {
         "properties": {
           "amount": {
@@ -3971,7 +4236,17 @@
             "type": "integer"
           },
           "source": {
-            "$ref": "#/components/schemas/TextSource"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextSource"
+              },
+              {
+                "const": "ocr_model",
+                "type": "string"
+              }
+            ],
+            "description": "native (text layer), ocr (Tesseract) or ocr_model (an OCR model, 0.8.0)",
+            "title": "Source"
           },
           "text": {
             "title": "Text",
@@ -6624,6 +6899,68 @@
         ]
       }
     },
+    "/api/v1/admin/ai-providers/{provider_id}/models/{model_id}/ocr-test": {
+      "post": {
+        "description": "Send a synthetic image with a known number (never a user's document) and check that\nthe model reads it (0.8.0). Counts against the outbound check limit.",
+        "operationId": "test_ocr_model_api_v1_admin_ai_providers__provider_id__models__model_id__ocr_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Provider Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown provider or model"
+          },
+          "409": {
+            "description": "name_taken, model_exists, key_unreadable"
+          },
+          "422": {
+            "description": "invalid_url, invalid_limits"
+          },
+          "429": {
+            "description": "Too many outbound checks"
+          },
+          "502": {
+            "description": "unreachable, timeout, invalid_response, rate_limited"
+          },
+          "503": {
+            "description": "encryption_unavailable"
+          }
+        },
+        "summary": "Test Ocr Model",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/paperless-instances": {
       "get": {
         "operationId": "list_instances_api_v1_admin_paperless_instances_get",
@@ -7312,6 +7649,64 @@
           }
         },
         "summary": "Available Models",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/ocr-models": {
+      "get": {
+        "description": "OCR models every user may choose (0.8.0); with ``document_id`` each says whether the\nprivacy policy lets it receive that document's page images.",
+        "operationId": "available_ocr_models_api_v1_ai_ocr_models_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableModel"
+                  },
+                  "title": "Response Available Ocr Models Api V1 Ai Ocr Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "document_id is unknown or not the user's"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Available Ocr Models",
         "tags": [
           "ai"
         ]
@@ -8283,6 +8678,126 @@
           }
         },
         "summary": "Start Export",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/ocr": {
+      "get": {
+        "description": "The document's latest OCR run, or null.",
+        "operationId": "latest_ocr_api_v1_documents__document_id__ocr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OcrRunInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Ocr Api V1 Documents  Document Id  Ocr Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest Ocr",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Recognise the text of the pages with an OCR model; the original stays unchanged.",
+        "operationId": "start_ocr_api_v1_documents__document_id__ocr_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrRunInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrConflict"
+                }
+              }
+            },
+            "description": "not_pdf, wrong_state, model_unavailable, external_disabled, model_unclassified, privacy_class, ocr_running or nothing_to_recognise"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Ocr",
         "tags": [
           "documents"
         ]

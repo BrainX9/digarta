@@ -119,8 +119,15 @@ class FileKindIs(BaseModel):
     value: Literal["pdf", "eml"]
 
 
+class MissingTextLayer(BaseModel):
+    """At least one page has no text layer of its own (0.8.0): Tesseract had to recognise it."""
+
+    model_config = _STRICT
+    kind: Literal["missing_text"]
+
+
 AutomationCondition = Annotated[
-    TitleContains | TextContains | SenderIs | SourceIs | ApiKeyIs | FileKindIs,
+    TitleContains | TextContains | SenderIs | SourceIs | ApiKeyIs | FileKindIs | MissingTextLayer,
     Field(discriminator="kind"),
 ]
 INTAKE_KINDS: Final = frozenset({"source", "api_key", "file_kind"})

@@ -20,6 +20,8 @@ const MODEL: ModelInfo = {
   max_output_tokens: 1024,
   timeout_seconds: 120,
   privacy_class: null,
+  text_enabled: true,
+  ocr_enabled: false,
 };
 
 function provider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
@@ -144,6 +146,31 @@ describe("AI providers page", () => {
     });
     const post = requests.find((r) => r.method === "POST");
     expect(((await post?.json()) as { api_key: string }).api_key).toHaveLength(800);
+  });
+
+  it("sets what a model is used for and tests OCR with a synthetic image (0.8.0)", async () => {
+    let model = { ...MODEL, privacy_class: 1 as const };
+    const requests = api(() => [provider({ models: [model] })], {
+      [`PATCH ${URL_BASE}/${ID}/models/${MODEL.id}`]: async (request: Request) => {
+        model = { ...model, ...((await request.json()) as object) };
+        return json(model);
+      },
+      [`POST ${URL_BASE}/${ID}/models/${MODEL.id}/ocr-test`]: () =>
+        json({ ok: true, text: "DIGARTA OCR TEST Nr. 4711" }),
+    });
+    await renderApp("/ai-providers");
+    const user = userEvent.setup();
+    const ocr = await screen.findByLabelText("Text recognition (OCR, image input)");
+    expect(screen.getByLabelText("Suggestions and chat")).toBeChecked();
+    expect(ocr).not.toBeChecked();
+    await user.click(ocr);
+    await waitFor(() => {
+      expect(requests.some((r) => r.method === "PATCH")).toBe(true);
+    });
+    const patch = requests.find((r) => r.method === "PATCH");
+    expect(await patch?.json()).toEqual({ ocr_enabled: true });
+    await user.click(await screen.findByRole("button", { name: "Test OCR" }));
+    expect(await screen.findByText(/Recognised: .DIGARTA OCR TEST Nr. 4711./)).toBeInTheDocument();
   });
 
   it.each([
