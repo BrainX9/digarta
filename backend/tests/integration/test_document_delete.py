@@ -124,7 +124,7 @@ async def test_delete_removes_everything_in_digarta(
     again = web.post(
         UPLOAD, files={"file": ("x.pdf", synthetic_pdf(), "application/pdf")}, headers=_csrf(web)
     )
-    assert again.status_code == 202, again.text
+    assert again.status_code == 201, again.text
 
 
 @pytest.mark.parametrize("state", ["EXPORTING", "EXPORT_VERIFYING", "RECONCILING"])

@@ -208,16 +208,37 @@ curl --fail-with-body -H "Authorization: Bearer $DIGARTA_API_KEY" \
 
 | Status | Meaning |
 |---|---|
-| 202 | Accepted; the body contains the new document (`id`, `state: OCR_PENDING`, `kind`, `filename`, `size_bytes`, `sha256`, `created_at`); processing has been queued |
+| 201 | Stored as a new document. `Location: /api/v1/documents/{id}`; body below with `duplicate: false` |
+| 200 | You already uploaded this exact file: nothing new is created, no processing starts again. Body below with the existing document and `duplicate: true` |
 | 400 | Not a multipart body with exactly one `file` field |
 | 401 / 403 | Missing or invalid key; session without CSRF token |
-| 409 | The same file was already uploaded by you: `{"detail": "duplicate", "document_id": "…"}` |
 | 413 | Larger than `DIGARTA_UPLOAD_MAX_MB` |
 | 415 | Neither a PDF nor an e-mail message |
 | 429 | Too many uploads; retry after `Retry-After` seconds |
 | 507 | Not enough free space on the data volume |
 
-For iPhone and iPad, see the step-by-step guide [Uploading from Apple Shortcuts](../docs/guides/apple-shortcuts.md).
+201 and 200 both confirm that the file is stored durably in DIGARTA (written and synced to disk, document and processing job committed together). They do not mean that text recognition, the AI suggestion or the transfer to Paperless-ngx are done; `state` shows the processing state. Repeating an upload after a timeout or a lost connection is therefore always safe.
+
+```json
+{
+  "id": "0190a000-0000-7000-8000-000000000042",
+  "duplicate": false,
+  "state": "OCR_PENDING",
+  "kind": "pdf",
+  "filename": "scan.pdf",
+  "size_bytes": 182344,
+  "sha256": "…",
+  "privacy_class": 1,
+  "created_at": "2026-12-08T09:00:00Z",
+  "document_url": "https://digarta.example.org/documents/0190a000-0000-7000-8000-000000000042"
+}
+```
+
+`document_url` is built from the address the client used; behind a reverse proxy, set `DIGARTA_TRUSTED_PROXIES` so that `X-Forwarded-Proto` and `X-Forwarded-Host` count. Duplicates are detected per user only; a purged document (after the retention period) is no duplicate. Validation errors (422) never echo the submitted values.
+
+**Changed in 0.8.0** (ADR-0022): new uploads answered 202 and duplicates 409 `{"detail": "duplicate", "document_id": …}` before. Clients that check for exactly 202 or 409 must accept 201 and 200; the body keeps all earlier fields.
+
+For iPhone and iPad, see the step-by-step guide [Uploading from Apple Shortcuts](../docs/guides/apple-shortcuts.md); for scan apps such as ScanPush, see [Sending documents from scan apps](../docs/guides/scan-apps.md).
 
 ## Background jobs
 

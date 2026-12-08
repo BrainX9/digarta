@@ -41,7 +41,7 @@ def _upload(web: TestClient, name: str = "scan.pdf") -> str:
     response = web.post(
         UPLOAD, files={"file": (name, synthetic_pdf(name), "application/pdf")}, headers=_csrf(web)
     )
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id: str = response.json()["id"]
     return document_id
 

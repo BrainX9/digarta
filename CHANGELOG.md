@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking for API clients — upload answers** (ADR-0022): `POST /api/v1/documents/upload` now answers **201 Created** with a `Location` header for a new document (was 202). Uploading the same file again answers **200 OK** with the existing document and `"duplicate": true` (was 409). Nothing is created or processed twice, so retries after a timeout are safe. The answer additionally carries `duplicate`, `privacy_class` and `document_url`; all earlier fields stay, and the error codes 400, 401, 413, 415, 429 and 507 are unchanged. Scripts that check for exactly 202 or 409 must accept 201 and 200; the Apple Shortcuts from the guide keep working. The web UI shows a repeated upload as "already uploaded" with a link to the document.
+- A document purged after the retention period no longer blocks uploading the same file again (migration 0032).
+
+### Fixed
+
+- **Long AI provider keys** (for example IONOS tokens of about 800 characters) are no longer cut when pasted: keys of up to 4096 characters are stored and sent unchanged, longer ones are refused with a message. Keys that were cut before must be entered again.
+- Validation errors (422) no longer echo the submitted values, so a rejected key, token or password is never sent back.
+- The Paperless-ngx token field no longer cuts pasted input silently.
+
 ## [0.7.0] - 2026-12-08
 
 Update: back up as usual (database, data volume and the key file), set `DIGARTA_VERSION=0.7.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migrations 0028 to 0031 run automatically:

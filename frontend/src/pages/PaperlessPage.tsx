@@ -26,6 +26,9 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/** Paperless-ngx tokens have 40 characters; longer input is refused visibly, never cut (0.8.0). */
+const MAX_TOKEN_LENGTH = 256;
+
 type Message = { tone: "ok" | "error"; text: string } | null;
 
 /** Translated text for an error code from the backend; unknown codes get a generic text. */
@@ -240,6 +243,7 @@ function InstanceConnection({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [token, setToken] = useState("");
+  const tokenTooLong = token.trim().length > MAX_TOKEN_LENGTH;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -251,7 +255,7 @@ function InstanceConnection({
 
   async function onSave(event: SyntheticEvent) {
     event.preventDefault();
-    if (!token.trim()) return;
+    if (!token.trim() || tokenTooLong) return;
     setBusy(true);
     const result = await saveConnection(instance.id, token.trim());
     setBusy(false);
@@ -312,15 +316,20 @@ function InstanceConnection({
             type="password"
             autoComplete="off"
             spellCheck={false}
-            maxLength={256}
+            aria-invalid={tokenTooLong}
             value={token}
             disabled={!canSave}
             onChange={(event) => {
               setToken(event.target.value);
             }}
           />
+          {tokenTooLong && (
+            <p role="alert" className="text-xs text-red-800">
+              {t("paperless.tokenTooLong", { max: MAX_TOKEN_LENGTH })}
+            </p>
+          )}
         </div>
-        <Button type="submit" disabled={busy || !canSave || !token.trim()}>
+        <Button type="submit" disabled={busy || !canSave || !token.trim() || tokenTooLong}>
           {t("paperless.save")}
         </Button>
       </form>

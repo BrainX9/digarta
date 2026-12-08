@@ -121,7 +121,7 @@ async def _uploaded(web: TestClient, factory: Factory, setup: Setup, page: str =
         files={"file": ("scan.pdf", synthetic_pdf(), "application/pdf")},
         headers=setup.bearer,
     )
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id = uuid.UUID(response.json()["id"])
     async with factory() as db:
         await db.execute(

@@ -209,7 +209,10 @@ describe("documents page", () => {
     );
 
     items = [doc(9, { filename: "Rechnung.pdf" })];
-    FakeXhr.responses.push({ status: 202, body: { ...doc(9), state: "RECEIVED" } });
+    FakeXhr.responses.push({
+      status: 201,
+      body: { ...doc(9), state: "RECEIVED", duplicate: false },
+    });
     act(() => {
       xhr?.respond();
     });
@@ -220,6 +223,22 @@ describe("documents page", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Clear finished uploads" }));
     expect(screen.queryByRole("list", { name: "Uploads" })).not.toBeInTheDocument();
+  });
+
+  it("shows a repeated upload as already there, with a link (0.8.0)", async () => {
+    signedIn(() => ({ items: [], next_before: null }));
+    FakeXhr.responses.push({ status: 200, body: { ...doc(4), duplicate: true } });
+    await renderApp("/");
+    await choose(pdf());
+    const queue = await screen.findByRole("list", { name: "Uploads" });
+    expect(
+      await within(queue).findByText("This file was already uploaded; nothing was created twice."),
+    ).toBeInTheDocument();
+    expect(within(queue).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(queue).getByRole("link", { name: "Open the existing document" })).toHaveAttribute(
+      "href",
+      `/documents/${doc(4).id}`,
+    );
   });
 
   it("accepts dropped files and uploads them one after another", async () => {
@@ -236,7 +255,7 @@ describe("documents page", () => {
       expect(FakeXhr.instances).toHaveLength(1);
     });
     expect(screen.getByText("Waiting")).toBeInTheDocument();
-    FakeXhr.responses.push({ status: 202, body: doc(1) }, { status: 202, body: doc(2) });
+    FakeXhr.responses.push({ status: 201, body: doc(1) }, { status: 201, body: doc(2) });
     act(() => {
       FakeXhr.instances[0]?.respond();
     });
@@ -254,7 +273,6 @@ describe("documents page", () => {
   });
 
   it.each([
-    [{ status: 409, body: { detail: "duplicate", document_id: "x" } }, "already uploaded"],
     [{ status: 413, body: { detail: "file too large" } }, "larger than 1 MB"],
     [{ status: 415, body: {} }, "Only PDF files and e-mails"], // not retryable
     [{ status: 400, body: {} }, "upload was incomplete"],
@@ -264,7 +282,7 @@ describe("documents page", () => {
     [{ status: 401, body: {} }, "session has expired"],
     [{ status: 403, body: {} }, "session has expired"],
     [{ status: 500, body: {} }, "upload failed"],
-    [{ status: 202 }, "upload failed"], // accepted without a body
+    [{ status: 201 }, "upload failed"], // created without a body
     [{ status: 409, body: "not json" }, "upload failed"],
   ])("explains a failed upload (%o)", async (response, message) => {
     signedIn(() => ({ items: [], next_before: null }));
@@ -273,7 +291,7 @@ describe("documents page", () => {
     await choose(pdf());
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     const retryable =
-      [400, 429, 507, 500, 202].includes(response.status) || message === "upload failed";
+      [400, 429, 507, 500, 201].includes(response.status) || message === "upload failed";
     expect(screen.queryByRole("button", { name: "Retry" }) !== null).toBe(retryable);
   });
 
@@ -297,7 +315,7 @@ describe("documents page", () => {
     const retry = FakeXhr.instances[1];
     act(() => {
       if (retry) {
-        retry.status = 202;
+        retry.status = 201;
         retry.responseText = "{broken";
         retry.emit("load");
       }

@@ -1888,7 +1888,7 @@
             "anyOf": [
               {
                 "format": "password",
-                "maxLength": 512,
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string",
                 "writeOnly": true
@@ -2460,25 +2460,6 @@
         ],
         "title": "DueState",
         "type": "string"
-      },
-      "DuplicateDocument": {
-        "properties": {
-          "detail": {
-            "default": "duplicate",
-            "title": "Detail",
-            "type": "string"
-          },
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "document_id"
-        ],
-        "title": "DuplicateDocument",
-        "type": "object"
       },
       "ErrorCode": {
         "description": "Why a document failed; shown to the user, never contains document content.",
@@ -5925,7 +5906,7 @@
             "anyOf": [
               {
                 "format": "password",
-                "maxLength": 512,
+                "maxLength": 4096,
                 "minLength": 1,
                 "type": "string",
                 "writeOnly": true
@@ -6067,11 +6048,29 @@
         "type": "string"
       },
       "UploadedDocument": {
+        "description": "Answer of the upload (0.8.0, ADR-0022): 201 for a new document, 200 for a file the user\nalready uploaded. Either way the file is stored durably in DIGARTA; text recognition, AI\nand the transfer to Paperless-ngx follow in the background (see ``state``).",
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document page in the web UI; None if the address could not be determined",
+            "title": "Document Url"
+          },
+          "duplicate": {
+            "description": "The same file was already uploaded; nothing new happened",
+            "title": "Duplicate",
+            "type": "boolean"
           },
           "filename": {
             "anyOf": [
@@ -6092,6 +6091,11 @@
           "kind": {
             "$ref": "#/components/schemas/FileKind"
           },
+          "privacy_class": {
+            "description": "Privacy class of the document (1 to 3, ADR-0014)",
+            "title": "Privacy Class",
+            "type": "integer"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -6101,17 +6105,21 @@
             "type": "integer"
           },
           "state": {
-            "$ref": "#/components/schemas/DocumentState"
+            "$ref": "#/components/schemas/DocumentState",
+            "description": "Processing state; not the delivery result"
           }
         },
         "required": [
           "id",
+          "duplicate",
           "state",
           "kind",
           "filename",
           "size_bytes",
           "sha256",
-          "created_at"
+          "privacy_class",
+          "created_at",
+          "document_url"
         ],
         "title": "UploadedDocument",
         "type": "object"
@@ -7583,7 +7591,7 @@
           "required": true
         },
         "responses": {
-          "202": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7591,20 +7599,20 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "The same file was already uploaded by this user (duplicate: true)"
           },
-          "400": {
-            "description": "Malformed multipart body"
-          },
-          "409": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DuplicateDocument"
+                  "$ref": "#/components/schemas/UploadedDocument"
                 }
               }
             },
-            "description": "Same file already uploaded"
+            "description": "Stored as a new document (Location: the document resource)"
+          },
+          "400": {
+            "description": "Malformed multipart body"
           },
           "413": {
             "description": "File too large"

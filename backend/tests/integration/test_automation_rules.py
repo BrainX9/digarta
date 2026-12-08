@@ -75,7 +75,7 @@ def _upload(web: TestClient, headers: dict[str, str] | None = None) -> str:
         files={"file": ("scan.pdf", synthetic_pdf(), "application/pdf")},
         headers=headers if headers is not None else _csrf(web),
     )
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     document_id: str = response.json()["id"]
     return document_id
 

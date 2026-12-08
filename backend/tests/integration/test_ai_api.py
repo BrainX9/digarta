@@ -428,3 +428,64 @@ async def test_session_csrf_and_audit(web: TestClient, session_factory: Factory)
         "ai_provider.update",
         "ai_provider.delete",
     ]
+
+
+@pytest.mark.parametrize("length", [512, 513, 800, 4096])
+async def test_long_keys_are_stored_and_sent_whole(
+    length: int,
+    web: TestClient,
+    session_factory: Factory,
+    llm: FakeLLM,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """0.8.0: provider tokens of e.g. 800 characters (IONOS) are kept complete (synthetic)."""
+    await _admin(web, session_factory)
+    key = ("sk-" + "Ab3_.-" * 700)[:length]
+    created = _post(
+        web,
+        name=f"Lang {length}",
+        kind="openai_compatible",
+        base_url="https://api.example/v1",
+        external=True,
+        api_key=key,
+    )
+    assert created.status_code == 201, created.text
+    provider = created.json()
+    web.post(f"{ADMIN}/{provider['id']}/discover", headers=_csrf(web))
+    assert llm.requests[-1].headers["authorization"] == f"Bearer {key}"
+    # Replacing the key works the same way.
+    replaced = key[::-1]
+    patched = web.patch(f"{ADMIN}/{provider['id']}", json={"api_key": replaced}, headers=_csrf(web))
+    assert patched.status_code == 200, patched.text
+    web.post(f"{ADMIN}/{provider['id']}/discover", headers=_csrf(web))
+    assert llm.requests[-1].headers["authorization"] == f"Bearer {replaced}"
+    assert key not in created.text + patched.text
+    async with session_factory() as db:
+        events = list(await db.scalars(select(AuditEvent)))
+    assert all(key not in str(e.details) and replaced not in str(e.details) for e in events)
+    assert key not in capsys.readouterr().out
+
+
+async def test_too_long_keys_are_refused_without_echo(
+    web: TestClient, session_factory: Factory, capsys: pytest.CaptureFixture[str]
+) -> None:
+    await _admin(web, session_factory)
+    key = "sk-" + "x" * 4094  # 4097 characters
+    refused = _post(
+        web,
+        name="Zu lang",
+        kind="openai_compatible",
+        base_url="https://api.example/v1",
+        external=True,
+        api_key=key,
+    )
+    assert refused.status_code == 422
+    assert key not in refused.text  # the value is never echoed back (0.8.0)
+    [error] = refused.json()["detail"]
+    assert (error["type"], error["loc"][-1], error["ctx"]["max_length"]) == (
+        "too_long",
+        "api_key",
+        4096,
+    )
+    assert "input" not in error
+    assert key not in capsys.readouterr().out
