@@ -3,6 +3,7 @@ simulated Paperless-ngx: events from DIGARTA and from the sync, failures that ne
 task, done tasks in the list, and the import of earlier completions by the migration."""
 
 import asyncio
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,7 +11,7 @@ import httpx2
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from digarta.audit.models import AuditEvent
@@ -224,3 +225,42 @@ async def test_the_migration_imports_earlier_tasks_without_inventing_times(
     assert [(e.event, e.origin, e.created_at) for e in imported] == [("done", "import", completed)]
     done = _listing(web, "status=done")
     assert done[77]["title"] == ""  # shown as "Document #77" until it is opened
+
+
+async def test_ten_thousand_done_tasks_stay_fast(
+    web: TestClient, settings: Settings, paperless: TaskPaperless, session_factory: Factory
+) -> None:
+    """Performance target of the concept: the list with 10,000 entries in under 200 ms
+    (asserted generously for slow CI runners; the measured time is printed)."""
+    await _ready(web, settings, paperless, session_factory)
+    async with session_factory() as db:
+        connection = await db.scalar(select(PaperlessConnection))
+        assert connection is not None
+        now = datetime.now(UTC)
+        await db.execute(
+            insert(TaskRecord),
+            [
+                {
+                    "connection_id": connection.id,
+                    "paperless_id": 10_000 + i,
+                    "status": "done",
+                    "title": f"Erledigt {i}",
+                    "correspondent_id": 1,
+                    "document_type_id": 2,
+                    "done_at": now,
+                    "updated_at": now,
+                }
+                for i in range(10_000)
+            ],
+        )
+        await db.commit()
+    web.get(f"{TASKS}?status=all&page_size=25")  # warm up
+    timings = []
+    for _ in range(3):
+        start = time.perf_counter()
+        body = web.get(f"{TASKS}?status=all&page_size=25&sort=due").json()
+        timings.append(time.perf_counter() - start)
+    assert body["total"] >= 10_000
+    assert len(body["items"]) == 25
+    print(f"task list with {body['total']} entries: {min(timings) * 1000:.0f} ms")
+    assert min(timings) < 2.0  # target 200 ms
