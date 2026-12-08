@@ -94,6 +94,7 @@ function PdfPage({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
+  const [broken, setBroken] = useState(false);
 
   // Render a page only once it scrolls into view.
   useEffect(() => {
@@ -116,7 +117,12 @@ function PdfPage({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number
     if (!visible || !element) return;
     let cancelled = false;
     let task: { cancel: () => void } | null = null;
-    void pdf.getPage(number).then((page) => {
+    // 0.8.0: a page that cannot be drawn gets a note; the other pages stay visible.
+    const failed = (error: unknown) => {
+      const name = (error as { name?: unknown } | null)?.name;
+      if (!cancelled && name !== "RenderingCancelledException") setBroken(true);
+    };
+    pdf.getPage(number).then((page) => {
       if (cancelled) return;
       const width = element.parentElement?.clientWidth ?? 800;
       const base = page.getViewport({ scale: 1 });
@@ -134,8 +140,8 @@ function PdfPage({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       });
       task = render;
-      render.promise.catch(() => undefined); // cancelled when zooming or leaving the page
-    });
+      render.promise.catch(failed); // a cancel when zooming or leaving the page is no failure
+    }, failed);
     return () => {
       cancelled = true;
       task?.cancel();
@@ -145,6 +151,11 @@ function PdfPage({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number
   return (
     <figure aria-label={t("documents.detail.page", { number })}>
       <canvas ref={canvas} aria-hidden="true" className="mx-auto block bg-white shadow" />
+      {broken && (
+        <figcaption role="alert" className="mt-1 text-center text-sm text-red-800">
+          {t("documents.detail.pageError", { number })}
+        </figcaption>
+      )}
     </figure>
   );
 }

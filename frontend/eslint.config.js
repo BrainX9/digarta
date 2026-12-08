@@ -17,7 +17,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ["eslint.config.js"],
+    files: ["eslint.config.js", "pdfjs-assets.js"],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    files: ["pdfjs-assets.js"],
+    languageOptions: { globals: globals.node },
   },
 );
