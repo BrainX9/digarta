@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 
 from digarta.api.v1.invoices import (
     FieldValueInfo,
@@ -19,8 +20,9 @@ from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSessio
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
-from digarta.invoices import editing, listing, notes, taskdetail, tasklist
+from digarta.invoices import editing, history, listing, notes, taskdetail, tasklist
 from digarta.outbound.client import OutboundClient
+from digarta.paperless.models import PaperlessConnection
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
 
@@ -39,6 +41,12 @@ class TaskItem(BaseModel):
     )
     due_on: dt.date | None = Field(default=None, description="Due date (invoices and tasks)")
     due_state: listing.DueState = listing.DueState.NONE
+    status: tasklist.TaskStatus = Field(
+        default=tasklist.TaskStatus.OPEN, description="open or done (0.7.0)"
+    )
+    done_at: dt.datetime | None = Field(
+        default=None, description="When it was done (None: open, or not known)"
+    )
 
 
 class TaskList(BaseModel):
@@ -66,6 +74,10 @@ async def list_tasks(
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int, Query(description="25, 50 or 100")] = 25,
     today: Annotated[dt.date | None, Query(description="The user's calendar day")] = None,
+    task_status: Annotated[
+        tasklist.TaskStatus,
+        Query(alias="status", description="open (default), done or all (0.7.0)"),
+    ] = tasklist.TaskStatus.OPEN,
 ) -> TaskList:
     """One page of the user's tasks from the own connections (cached; see POST /invoices/sync)."""
     if page_size not in listing.PAGE_SIZES:
@@ -85,6 +97,7 @@ async def list_tasks(
         page=page,
         page_size=page_size,
         today=today,
+        status=task_status,
     )
     return TaskList(
         items=[
@@ -107,6 +120,10 @@ async def list_tasks(
                 due_state=listing.DueState.NONE
                 if kind is tasklist.TaskKind.TASK and r.due_state is listing.DueState.PAID
                 else r.due_state,
+                status=tasklist.TaskStatus.DONE
+                if (r.instance_id, r.paperless_id) in result.done
+                else tasklist.TaskStatus.OPEN,
+                done_at=result.done.get((r.instance_id, r.paperless_id)),
             )
             for r, kind in result.items
         ],
@@ -479,6 +496,61 @@ async def delete_note(
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
     return _notes(items)
+
+
+class TaskEventInfo(BaseModel):
+    event: str = Field(description="flagged, edited, due_changed, done, reopened, removed")
+    outcome: str = Field(description="success or failure")
+    origin: str = Field(description="digarta, paperless (seen by the sync) or import")
+    by_me: bool = Field(description="Done by the signed-in user in DIGARTA")
+    fields: list[str] = Field(description="Changed fields (names only)")
+    error_code: str | None
+    created_at: dt.datetime
+
+
+class TaskHistoryInfo(BaseModel):
+    status: str | None = Field(description="open, done or None (DIGARTA has no record yet)")
+    flagged_at: dt.datetime | None = Field(description="None: not known")
+    done_at: dt.datetime | None
+    events: list[TaskEventInfo] = Field(description="Newest first, at most 200")
+
+
+@router.get(
+    "/{instance_id}/{paperless_id}/history",
+    response_model=TaskHistoryInfo,
+    responses={404: {"description": "No connection of the user to this instance"}},
+)
+async def get_task_history(
+    instance_id: uuid.UUID, paperless_id: int, principal: CurrentPrincipal, db: DbSession
+) -> TaskHistoryInfo:
+    """The history of one task of the user (0.7.0, ADR-0021); only the user's own records."""
+    connection_id = await db.scalar(
+        select(PaperlessConnection.id).where(
+            PaperlessConnection.user_id == principal.user_id,
+            PaperlessConnection.instance_id == instance_id,
+        )
+    )
+    if connection_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found")
+    task = await history.record_of(db, connection_id, paperless_id)
+    events = await history.events(db, connection_id, paperless_id)
+    return TaskHistoryInfo(
+        status=task.status if task else None,
+        flagged_at=task.flagged_at if task else None,
+        done_at=task.done_at if task else None,
+        events=[
+            TaskEventInfo(
+                event=e.event,
+                outcome=e.outcome,
+                origin=e.origin,
+                by_me=e.actor_user_id == principal.user_id,
+                fields=list(e.fields),
+                error_code=e.error_code,
+                created_at=e.created_at,
+            )
+            for e in events
+        ],
+    )
 
 
 settings_router = APIRouter(prefix="/api/v1/admin/settings", tags=["admin"])

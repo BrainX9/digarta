@@ -18,6 +18,8 @@ from digarta.invoices.models import (
     InvoiceDocument,
     InvoiceSettings,
     InvoiceSync,
+    TaskEvent,
+    TaskRecord,
 )
 from digarta.paperless.models import (
     PaperlessCheckThrottle,
@@ -59,6 +61,8 @@ __all__ = [
     "RevisionCorrection",
     "Session",
     "SystemSettings",
+    "TaskEvent",
+    "TaskRecord",
     "UploadThrottle",
     "User",
 ]

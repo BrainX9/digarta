@@ -87,6 +87,8 @@ function api(current: () => TaskDetail | Response, extra: Handlers = {}) {
     },
     "GET /api/v1/tasks": () => json(EMPTY_LIST),
     [`GET ${URL}/notes`]: () => json({ notes: [] }),
+    [`GET ${URL}/history`]: () =>
+      json({ status: null, flagged_at: null, done_at: null, events: [] }),
     ...extra,
   });
 }
@@ -101,6 +103,55 @@ beforeEach(() => {
 });
 
 describe("task detail view", () => {
+  it("shows the history with field names, origin and failures, never values", async () => {
+    api(() => task(), {
+      [`GET ${URL}/history`]: () =>
+        json({
+          status: "open",
+          flagged_at: null,
+          done_at: null,
+          events: [
+            {
+              event: "done",
+              outcome: "failure",
+              origin: "digarta",
+              by_me: true,
+              fields: [],
+              error_code: "conflict",
+              created_at: "2026-12-08T10:00:00Z",
+            },
+            {
+              event: "edited",
+              outcome: "success",
+              origin: "digarta",
+              by_me: true,
+              fields: ["title", "custom_fields.9"],
+              error_code: null,
+              created_at: "2026-12-07T10:00:00Z",
+            },
+            {
+              event: "removed",
+              outcome: "success",
+              origin: "paperless",
+              by_me: false,
+              fields: [],
+              error_code: null,
+              created_at: "2026-12-06T10:00:00Z",
+            },
+          ],
+        }),
+    });
+    await renderApp(`/tasks/${HOME}/1`);
+    const history = (await screen.findByRole("heading", { name: "History" })).closest("div");
+    if (!history) throw new Error("no history card");
+    const card = within(history);
+    expect(await card.findByText("Marked since: unknown (before version 0.7.0)")).toBeVisible();
+    expect(card.getByText("failed: conflict")).toBeVisible();
+    expect(card.getByText(/Fields: Title, Betrag/)).toBeVisible();
+    expect(card.getByText("Marked as done in Paperless-ngx")).toBeVisible();
+    expect(card.getByText("in Paperless-ngx (found by the sync)")).toBeVisible();
+  });
+
   it("shows the document with status, due date, preview and the Paperless link", async () => {
     api(() => task());
     await renderApp(`/tasks/${HOME}/1`);

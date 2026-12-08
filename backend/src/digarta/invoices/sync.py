@@ -257,6 +257,13 @@ async def sync(
         if error is None:
             state.synced_at = _now()
             state.truncated = result.truncated
+            if not result.truncated and settings is not None:
+                # 0.7.0 (ADR-0021): only a complete picture may close tasks.
+                from digarta.invoices import history  # history is independent of the sync
+
+                await history.reconcile(
+                    db, connection_id, result.items, settings.task_field_id, now=state.synced_at
+                )
         db.add(state)
         await db.commit()
     await log.ainfo(

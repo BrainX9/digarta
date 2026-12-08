@@ -962,7 +962,18 @@
         "rejected": "Paperless-ngx rejected the note.",
         "error": "That did not work; nothing was changed in Paperless-ngx."
       }
-    }
+    },
+    "status": {
+      "label": "Status",
+      "open": "Open",
+      "done": "Done",
+      "all": "All"
+    },
+    "emptyDone": "No done entries.",
+    "emptyAll": "No entries found.",
+    "doneOn": "Done on {{date}}",
+    "doneLabel": "Done",
+    "untitled": "Document #{{id}}"
   },
   "correspondent": {
     "title": "New correspondent proposed",
@@ -1304,5 +1315,29 @@
       "name_required": "Please enter a name.",
       "error": "That did not work."
     }
+  },
+  "taskHistory": {
+    "title": "History",
+    "loadError": "The history could not be loaded.",
+    "empty": "No entries yet. Changes are recorded here from version 0.7.0.",
+    "flaggedAt": "Marked since {{date}}",
+    "flaggedUnknown": "Marked since: unknown (before version 0.7.0)",
+    "doneAt": "Done on {{date}}",
+    "event": {
+      "flagged": "Marked as open",
+      "edited": "Edited",
+      "due_changed": "Due date changed",
+      "done": "Done",
+      "reopened": "Reopened",
+      "removed": "Marked as done in Paperless-ngx"
+    },
+    "origin": {
+      "digarta": "in DIGARTA",
+      "paperless": "in Paperless-ngx (found by the sync)",
+      "import": "taken over from the audit log"
+    },
+    "byMe": "by you",
+    "failed": "failed: {{code}}",
+    "fields": "Fields: {{fields}}"
   }
 }

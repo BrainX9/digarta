@@ -20,6 +20,8 @@ function item(id: number, kind: TaskItem["kind"], overrides: Partial<TaskItem> =
     kind,
     due_on: null,
     due_state: "none",
+    status: "open",
+    done_at: null,
     ...overrides,
   };
 }
@@ -189,5 +191,24 @@ describe("tasks page", () => {
     expect(last.searchParams.get("document_type")).toBe("2");
     expect(last.searchParams.get("page")).toBe("3");
     expect(last.searchParams.has("correspondent")).toBe(false); // invalid values are ignored
+  });
+
+  it("filters by status and shows done tasks without a done button (0.7.0)", async () => {
+    const state: State = {
+      showInvoices: true,
+      items: [item(5, "task", { status: "done", done_at: "2026-12-06T15:30:00Z", title: "" })],
+    };
+    const requests = api(state, () => json({ changed: true }));
+    const { router } = await renderApp("/tasks");
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Status"), "done");
+    expect(router.state.location.search).toBe("?status=done");
+    const last = new URL(
+      requests.filter((r) => r.url.includes("/api/v1/tasks?")).at(-1)?.url ?? "",
+    );
+    expect(last.searchParams.get("status")).toBe("done");
+    expect(await screen.findByRole("link", { name: 'Open "Document #5"' })).toBeVisible();
+    expect(screen.getByText(/Done on/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Mark .* as done|Done/ })).not.toBeInTheDocument();
   });
 });

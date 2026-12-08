@@ -3,7 +3,18 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import ARRAY, BigInteger, Boolean, Date, ForeignKey, Integer, String
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    String,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -95,3 +106,59 @@ class InvoiceBulkItem(Base):
     title: Mapped[str] = mapped_column(String(255), default="")
     outcome: Mapped[str] = mapped_column(String(16), default="pending")
     error_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class TaskRecord(Base):
+    """A document the user had as a task (0.7.0, ADR-0021). The task field in Paperless-ngx
+    stays the truth for "open"; this record keeps tasks that were done, which the cache drops.
+    ``title`` etc. are a snapshot for the list (NULL for tasks imported from the audit log)."""
+
+    __tablename__ = "task_records"
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'done')", name="status_valid"),
+        Index("ix_task_records_connection_status", "connection_id", "status"),
+    )
+
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paperless_connections.id", ondelete="CASCADE"), primary_key=True
+    )
+    paperless_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    status: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str | None] = mapped_column(String(255))
+    correspondent_id: Mapped[int | None] = mapped_column(BigInteger)
+    document_type_id: Mapped[int | None] = mapped_column(BigInteger)
+    created: Mapped[date | None] = mapped_column(Date)
+    flagged_at: Mapped[datetime | None]  # NULL: not known (from before 0.7.0)
+    done_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime]
+
+
+class TaskEvent(Base):
+    """One change of a task: what happened, when, by whom, whether it worked. Field names
+    only, never values, notes or document content."""
+
+    __tablename__ = "task_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event IN ('flagged', 'edited', 'due_changed', 'done', 'reopened', 'removed')",
+            name="event_valid",
+        ),
+        CheckConstraint("outcome IN ('success', 'failure')", name="outcome_valid"),
+        CheckConstraint("origin IN ('digarta', 'paperless', 'import')", name="origin_valid"),
+        Index("ix_task_events_task", "connection_id", "paperless_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("paperless_connections.id", ondelete="CASCADE")
+    )
+    paperless_id: Mapped[int] = mapped_column(BigInteger)
+    event: Mapped[str] = mapped_column(String(16))
+    outcome: Mapped[str] = mapped_column(String(8))
+    origin: Mapped[str] = mapped_column(String(16))
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    fields: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime]
