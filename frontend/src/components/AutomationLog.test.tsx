@@ -39,8 +39,7 @@ describe("automation log", () => {
       "GET /api/v1/meta": () => json(META),
       [`GET /api/v1/documents/${ID}`]: () => json(DOC),
       [`GET /api/v1/documents/${ID}/texts`]: () => json([]),
-      "GET /api/v1/paperless/instances": () =>
-        json({ encryption_available: true, instances: [] }),
+      "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
       "GET /api/v1/ai/models": () => json([]),
       [`GET /api/v1/rules/automations/runs/${ID}`]: () =>
         json({
@@ -77,8 +76,7 @@ describe("default tag (admin)", () => {
     const requests = mockApi({
       "GET /api/v1/auth/me": () => json({ ...ALICE, role: "admin" }),
       "GET /api/v1/meta": () => json(META),
-      "GET /api/v1/paperless/instances": () =>
-        json({ encryption_available: true, instances: [] }),
+      "GET /api/v1/paperless/instances": () => json({ encryption_available: true, instances: [] }),
       "GET /api/v1/admin/paperless-instances": () =>
         json([
           {
