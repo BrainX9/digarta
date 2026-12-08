@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Missing previews of scanned PDFs:** pages compressed with CCITT fax (G3/G4), JBIG2 or JPEG 2000, as scanners and scan apps produce them, stayed empty in the preview. PDF.js could not load its decoders for these formats. DIGARTA now serves them itself (without WebAssembly, the security policy is unchanged), together with CMaps and standard fonts. Existing documents show their preview again without being processed anew. A page that still cannot be drawn shows a note; the other pages stay visible.
 - **Long AI provider keys** (for example IONOS tokens of about 800 characters) are no longer cut when pasted: keys of up to 4096 characters are stored and sent unchanged, longer ones are refused with a message. Keys that were cut before must be entered again.
 - Validation errors (422) no longer echo the submitted values, so a rejected key, token or password is never sent back.
 - The Paperless-ngx token field no longer cuts pasted input silently.

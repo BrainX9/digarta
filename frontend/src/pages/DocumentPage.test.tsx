@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +35,7 @@ function doc(overrides: Partial<DocumentInfo> = {}): DocumentInfo {
   };
 }
 
-function fakePdf(pages: number) {
+function fakePdf(pages: number, broken: ReadonlySet<number> = new Set()) {
   return {
     numPages: pages,
     getPage: (number: number) =>
@@ -46,7 +46,12 @@ function fakePdf(pages: number) {
         }),
         render: (options: unknown) => {
           pdfMock.render(number, options);
-          return { promise: Promise.resolve(), cancel: vi.fn() };
+          return {
+            promise: broken.has(number)
+              ? Promise.reject(new Error("JpxError: missing decoder"))
+              : Promise.resolve(),
+            cancel: vi.fn(),
+          };
         },
       }),
   };
@@ -133,6 +138,27 @@ describe("document page", () => {
     await waitFor(() => {
       expect(pdfMock.render.mock.calls.length).toBeGreaterThan(1); // re-rendered per zoom step
     });
+  });
+
+  it("marks a page that cannot be drawn and keeps the others (0.8.0)", async () => {
+    pdfMock.loadPdf.mockImplementation(() =>
+      Promise.resolve({
+        promise: Promise.resolve(fakePdf(3, new Set([2]))),
+        destroy: pdfMock.destroy,
+      }),
+    );
+    api(doc());
+    await renderApp(`/documents/${ID}`);
+    expect(
+      await screen.findByText("Page 2 could not be shown. The file itself is unchanged."),
+    ).toBeInTheDocument();
+    const figures = screen.getAllByRole("figure");
+    expect(figures).toHaveLength(3);
+    expect(figures.map((figure) => within(figure).queryByRole("alert") !== null)).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it("reports a preview that cannot be displayed", async () => {

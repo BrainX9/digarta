@@ -3,8 +3,12 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { PDFJS_ASSETS, pdfjsAssets } from "./pdfjs-assets.js";
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pdfjsAssets()],
+  // Path of the PDF.js support files for src/lib/pdf.ts (0.8.0).
+  define: { __PDFJS_ASSETS__: JSON.stringify(PDFJS_ASSETS) },
   resolve: {
     alias: { "@": "/src" }, // relative to the project root
   },

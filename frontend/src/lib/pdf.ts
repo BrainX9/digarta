@@ -5,12 +5,20 @@ import type { PDFDocumentLoadingTask } from "pdfjs-dist";
  * annotation layer (links are not clickable), no scripting, no XFA forms. WebAssembly
  * decoders are disabled, so the strict CSP needs no 'wasm-unsafe-eval'; PDF.js 6 itself
  * never uses eval. The document is fetched from the same origin with the session cookie.
+ *
+ * 0.8.0: ``wasmUrl`` points to the JavaScript fallback decoders. Without it PDF.js cannot
+ * decode JBIG2, CCITT fax (G3/G4) or JPEG 2000 images, the usual formats of scanned pages,
+ * and such pages stayed empty. CMaps and standard fonts come from the same place.
  */
 export const PDF_OPTIONS = {
   enableScripting: false,
   enableXfa: false,
   useWasm: false,
   isEvalSupported: false,
+  wasmUrl: `${__PDFJS_ASSETS__}wasm/`,
+  cMapUrl: `${__PDFJS_ASSETS__}cmaps/`,
+  cMapPacked: true,
+  standardFontDataUrl: `${__PDFJS_ASSETS__}standard_fonts/`,
 } as const;
 
 /**

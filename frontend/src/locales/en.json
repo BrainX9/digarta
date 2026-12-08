@@ -232,7 +232,8 @@
       "ocr": "text recognition",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "purged": "The content of this document was deleted after the retention period (original, text and metadata). Only a minimal record remains, so duplicates are still recognised."
+      "purged": "The content of this document was deleted after the retention period (original, text and metadata). Only a minimal record remains, so duplicates are still recognised.",
+      "pageError": "Page {{number}} could not be shown. The file itself is unchanged."
     },
     "retry": {
       "button": "Try again",

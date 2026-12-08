@@ -232,7 +232,8 @@
       "ocr": "Texterkennung",
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
-      "purged": "Die Inhalte dieses Dokuments wurden nach Ablauf der Aufbewahrungsfrist gelöscht (Original, Text und Metadaten). Es bleibt nur ein minimaler Eintrag, damit Duplikate weiter erkannt werden."
+      "purged": "Die Inhalte dieses Dokuments wurden nach Ablauf der Aufbewahrungsfrist gelöscht (Original, Text und Metadaten). Es bleibt nur ein minimaler Eintrag, damit Duplikate weiter erkannt werden.",
+      "pageError": "Seite {{number}} konnte nicht angezeigt werden. Die Datei selbst ist unverändert."
     },
     "retry": {
       "button": "Erneut versuchen",
