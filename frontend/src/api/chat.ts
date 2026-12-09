@@ -118,3 +118,16 @@ export async function applyChatProposal(
     return { kind: "error" };
   }
 }
+
+/** Declines an answer's proposal (0.8.0); true when DIGARTA stored it. */
+export async function rejectChatProposal(documentId: string, messageId: string): Promise<boolean> {
+  try {
+    const { response } = await api.POST(
+      "/api/v1/documents/{document_id}/chat/{message_id}/reject",
+      { params: { path: { document_id: documentId, message_id: messageId } } },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

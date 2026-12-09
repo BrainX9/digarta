@@ -607,6 +607,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/chat/{message_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Chat Proposal
+         * @description Decline the answer's proposal (0.8.0); the metadata stay as they are.
+         */
+        post: operations["reject_chat_proposal_api_v1_documents__document_id__chat__message_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/correspondents": {
         parameters: {
             query?: never;
@@ -1949,6 +1969,11 @@ export interface components {
             proposal?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Rejected At
+             * @description The owner declined the proposal (0.8.0)
+             */
+            rejected_at?: string | null;
             /** Report */
             report?: components["schemas"]["FieldErrorInfo"][];
             /**
@@ -2412,7 +2437,7 @@ export interface components {
             field: string;
             /**
              * Name
-             * @description Only for code 'new_correspondent': the name the AI proposes (ADR-0016)
+             * @description Only for code 'new_correspondent': the name the AI proposes (ADR-0016); for code 'alternative' (field title, 0.8.0): the AI's title, the current one was kept
              */
             name?: string | null;
             /**
@@ -5758,7 +5783,55 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description no_proposal, already_applied, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata) */
+            /** @description no_proposal, already_applied, rejected, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProblem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_chat_proposal_api_v1_documents__document_id__chat__message_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageInfo"];
+                };
+            };
+            /** @description Unknown or foreign document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no_proposal or already_applied */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -712,6 +712,27 @@ describe("AI suggestions", () => {
     expect(screen.queryByRole("checkbox", { name: /Task \(mark as to do/ })).toBeNull();
   });
 
+  it("offers the AI title when a meaningful title was kept (0.8.0)", async () => {
+    const suggested: RevisionInfo = {
+      ...revision(1, "Rechnung März"),
+      source: "ai",
+      model_id: "m-local",
+      report: [{ field: "title", code: "alternative", name: "Stromrechnung - März 2026" }],
+    };
+    api({ doc: doc({ state: "REVIEW_REQUIRED", revision: 1 }), revisions: [suggested] });
+    await renderApp(`/documents/${ID}`);
+    const title = await screen.findByLabelText(/^Title/);
+    expect(title).toHaveValue("Rechnung März");
+    expect(
+      screen.getByText("AI suggestion for the title: “Stromrechnung - März 2026”"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Use it" }));
+    expect(title).toHaveValue("Stromrechnung - März 2026");
+    expect(screen.queryByRole("button", { name: "Use it" })).not.toBeInTheDocument();
+  });
+
   it("creates a proposed correspondent only after confirmation", async () => {
     const suggested: RevisionInfo = {
       ...revision(1),

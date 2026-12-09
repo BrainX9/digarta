@@ -39,7 +39,8 @@ class FieldErrorInfo(BaseModel):
     )
     name: str | None = Field(
         default=None,
-        description="Only for code 'new_correspondent': the name the AI proposes (ADR-0016)",
+        description="Only for code 'new_correspondent': the name the AI proposes (ADR-0016); "
+        "for code 'alternative' (field title, 0.8.0): the AI's title, the current one was kept",
         exclude_if=lambda value: value is None,
     )
     candidates: list[int] | None = Field(

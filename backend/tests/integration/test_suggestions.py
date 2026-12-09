@@ -108,7 +108,8 @@ async def _ready(web: TestClient, factory: Factory, engine: AsyncEngine) -> tupl
     user = await _signed_in(web, factory)
     document_id: str = web.post(
         UPLOAD,
-        files={"file": ("rechnung.pdf", synthetic_pdf(), "application/pdf")},
+        # A generic scanner name: the AI title replaces it (0.8.0).
+        files={"file": ("scan_0001.pdf", synthetic_pdf(), "application/pdf")},
         headers=_csrf(web),
     ).json()["id"]
     async with engine.begin() as connection:
@@ -627,3 +628,29 @@ async def test_suggestion_proposes_a_new_correspondent(
             "candidates": [1],
         }
     ]
+
+
+async def test_a_title_set_by_the_user_stays_and_the_ai_title_is_offered(
+    web: TestClient, session_factory: Factory, engine: AsyncEngine, fake: FakeProvider
+) -> None:
+    """0.8.0: the AI title replaces only titles that say nothing."""
+    from tests.integration.test_revisions_api import _save
+
+    document_id, instance_id = await _ready(web, session_factory, engine)
+    saved = _save(
+        web, document_id, {"instance_id": str(instance_id), "title": "Mein Kontoauszug"}, 0
+    )
+    assert saved.status_code == 201, saved.text
+    model_id = await _model(session_factory)
+    assert _start(web, document_id, model_id).status_code == 202
+    fake.answers = [{"title": "Kontoauszug Musterbank November 2026", "correspondent": 1}]
+    await _run(session_factory, document_id, model_id, instance_id)
+    revision = web.get(f"{DOCS}/{document_id}/revisions").json()[0]
+    assert revision["content"]["title"] == "Mein Kontoauszug"
+    assert revision["content"]["correspondent"] == 1  # the rest of the suggestion is taken
+    assert revision["provenance"]["title"]["source"] == "manual"
+    assert {
+        "field": "title",
+        "code": "alternative",
+        "name": "Kontoauszug Musterbank November 2026",
+    } in revision["report"]

@@ -366,7 +366,9 @@ async def test_ai_suggestion_applies_rules_and_shows_them_to_the_model(
     revision = web.get(f"{DOCS}/{document_id}/revisions").json()[0]
     assert (revision["content"]["document_type"], revision["content"]["tags"]) == (9, [3, 4])
     assert revision["provenance"]["document_type"] == {"source": "rule", "rules": [rule["id"]]}
-    assert revision["provenance"]["title"] == {"source": "ai", "rules": []}
+    # "Rechnung März.pdf" is a meaningful file name: it stays, the AI title is offered (0.8.0).
+    assert revision["provenance"]["title"] == {"source": "filename", "rules": []}
+    assert {"field": "title", "code": "alternative", "name": "Strom November"} in revision["report"]
     assert revision["provenance"]["tags.3"]["source"] == "ai"
 
 

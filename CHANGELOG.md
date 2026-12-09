@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Automations can run OCR before the suggestion: new condition "Pages without a text layer" and new action "Recognise the text with an OCR model". This needs "automation allowed".
   - The privacy class is checked before every page; a model that may not see the document receives nothing. Models can also be limited to OCR or to suggestions. Migration 0033.
   - Guide: `docs/guides/ocr-models.md`.
+- **Meaningful titles** (ADR-0024): the AI title replaces the title only when that one says nothing, for example `scan_001`, `IMG_1234` or "Scanned Document 8 Dec 2026". A meaningful file name or a title you set yourself stays; the editor then shows the AI's title with "Use it". The AI now follows a title guideline ("Stromrechnung - November 2026") and invents no names, numbers or dates.
+- **Clearer chat:**
+  - messages as speech bubbles (you on the right, the assistant on the left) in a scrolling history that follows the newest message;
+  - every proposal as a card with its status (open, applied, rejected) and a table "field | before | new" with changed values highlighted;
+  - besides **Apply** there is now **Reject**, and a rejected proposal can no longer be applied (migration 0034).
 
 ### Changed
 

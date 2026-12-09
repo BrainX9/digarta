@@ -1401,6 +1401,19 @@
             "description": "Validated changes (title, created, correspondent, document_type, tags, custom_fields by ID); becomes a revision only through apply",
             "title": "Proposal"
           },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner declined the proposal (0.8.0)",
+            "title": "Rejected At"
+          },
           "report": {
             "items": {
               "$ref": "#/components/schemas/FieldErrorInfo"
@@ -2633,7 +2646,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only for code 'new_correspondent': the name the AI proposes (ADR-0016)",
+            "description": "Only for code 'new_correspondent': the name the AI proposes (ADR-0016); for code 'alternative' (field title, 0.8.0): the AI's title, the current one was kept",
             "title": "Name"
           },
           "reason": {
@@ -8534,7 +8547,7 @@
                 }
               }
             },
-            "description": "no_proposal, already_applied, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata)"
+            "description": "no_proposal, already_applied, rejected, outdated, wrong_state, revision_outdated, too_many_revisions, or invalid_metadata with field errors (the current revision no longer matches the Paperless-ngx metadata)"
           },
           "422": {
             "content": {
@@ -8548,6 +8561,73 @@
           }
         },
         "summary": "Apply Chat Proposal",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/chat/{message_id}/reject": {
+      "post": {
+        "description": "Decline the answer's proposal (0.8.0); the metadata stay as they are.",
+        "operationId": "reject_chat_proposal_api_v1_documents__document_id__chat__message_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or foreign document"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataProblem"
+                }
+              }
+            },
+            "description": "no_proposal or already_applied"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Chat Proposal",
         "tags": [
           "documents"
         ]

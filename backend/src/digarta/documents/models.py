@@ -187,6 +187,8 @@ class DocumentChatMessage(UUIDPrimaryKey, Base):
     report: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB)
     error_code: Mapped[str | None] = mapped_column(String(64))
     applied_revision: Mapped[int | None]
+    # The owner declined the proposal (0.8.0); it can no longer be applied.
+    rejected_at: Mapped[datetime | None]
 
 
 class DocumentChatLock(Base):

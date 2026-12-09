@@ -34,6 +34,7 @@ from digarta.auth.permissions import ObjectNotFoundError
 from digarta.auth.principal import Principal
 from digarta.core.config import Settings
 from digarta.core.crypto import SecretBox
+from digarta.documents import titles
 from digarta.documents.metadata import KnownMetadata, RevisionContent
 from digarta.documents.models import DocumentRevision, RevisionSource
 from digarta.documents.revisions import known_metadata
@@ -326,6 +327,33 @@ def filename_title(document: Document) -> str:
     return Path(document.original_filename or "").stem.strip()[:128] or "Document"
 
 
+def keep_meaningful_title(
+    merged: dict[str, object],
+    base_title: str,
+    previous: DocumentRevision | None,
+    document: Document,
+    start_title: str,
+) -> list[dict[str, object]]:
+    """0.8.0: the AI title replaces the current title only if that one says nothing (a generic
+    file name, or a title from the AI or rules). Otherwise the current title stays in
+    ``merged`` and the AI title is reported as an alternative the user can take over."""
+    proposed = merged.get("title")
+    if not isinstance(proposed, str) or proposed == base_title:
+        return []
+    source = (previous.provenance or {}).get("title", {}).get("source") if previous else None
+    if previous is not None and not previous.provenance:
+        source = "manual"  # revisions from before 0.7.0: the title was the user's
+    if not titles.keep_title(
+        base_title,
+        source if isinstance(source, str) else None,
+        document.original_filename,
+        start_title,
+    ):
+        return []
+    merged["title"] = base_title
+    return [{"field": "title", "code": "alternative", "name": proposed}]
+
+
 @dataclass
 class SuggestionRunner:
     """Runs the suggestion job for one document."""
@@ -501,6 +529,9 @@ class SuggestionRunner:
         # answered; a rule value replaces the AI value, a tie between rules is reported.
         merged = suggestion.content.canonical()
         same = previous if previous is not None and previous.instance_id == instance_id else None
+        title_report = keep_meaningful_title(
+            merged, base.title, previous, locked, filename_title(locked)
+        )
         start = provenance_after(same, merged, Origin.AI, filename_title(locked))
         checked = await learned.usable(db, locked.owner_id, instance_id, known, task_field)
         resolution = resolve(as_rules(checked), await facts_for(db, locked, merged, pages))
@@ -514,6 +545,7 @@ class SuggestionRunner:
         content = RevisionContent.model_validate(ruled.content)
         report = (
             suggestion.report
+            + title_report
             + ruled.report
             + ([{"field": "text", "code": "truncated"}] if truncated else [])
         )
