@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { components } from "./schema";
+
 import {
   api,
   type AvailableModel,
@@ -156,6 +158,66 @@ export function useAIModels(documentId?: string) {
       return data;
     },
   });
+}
+
+export const ocrModelsQueryKey = ["ai", "ocr-models"] as const;
+
+/** OCR models a user may choose (0.8.0); with a document, each says whether it may see it. */
+export function useOcrModels(documentId?: string) {
+  return useQuery({
+    queryKey: [...ocrModelsQueryKey, documentId ?? null],
+    queryFn: async (): Promise<AvailableModel[]> => {
+      const { data, response } = await api.GET("/api/v1/ai/ocr-models", {
+        params: { query: documentId ? { document_id: documentId } : {} },
+      });
+      if (!data) throw new Error(`unexpected status ${String(response.status)}`);
+      return data;
+    },
+  });
+}
+
+export type OcrRunInfo = components["schemas"]["OcrRunInfo"];
+export type OcrScope = "missing" | "all";
+
+export function ocrRunQueryKey(documentId: string) {
+  return ["documents", documentId, "ocr"] as const;
+}
+
+/** The document's latest OCR run; polled while it is queued or running. */
+export function useOcrRun(documentId: string) {
+  return useQuery({
+    queryKey: ocrRunQueryKey(documentId),
+    queryFn: async (): Promise<OcrRunInfo | null> => {
+      const { data, response } = await api.GET("/api/v1/documents/{document_id}/ocr", {
+        params: { path: { document_id: documentId } },
+      });
+      if (!response.ok) throw new Error(`unexpected status ${String(response.status)}`);
+      return data ?? null;
+    },
+    refetchInterval: (query) =>
+      query.state.data && ["queued", "running"].includes(query.state.data.status) ? 3000 : false,
+  });
+}
+
+export type OcrStartResult = { kind: "ok"; run: OcrRunInfo } | { kind: "error"; code: string };
+
+/** Starts text recognition with an OCR model (0.8.0). */
+export async function startOcr(
+  documentId: string,
+  modelId: string,
+  scope: OcrScope,
+): Promise<OcrStartResult> {
+  try {
+    const { data, error } = await api.POST("/api/v1/documents/{document_id}/ocr", {
+      params: { path: { document_id: documentId } },
+      body: { model_id: modelId, scope },
+    });
+    if (data) return { kind: "ok", run: data };
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    return { kind: "error", code: typeof detail === "string" ? detail : "error" };
+  } catch {
+    return { kind: "error", code: "error" };
+  }
 }
 
 /** Asks an AI model for metadata; the result becomes a revision (#32). */

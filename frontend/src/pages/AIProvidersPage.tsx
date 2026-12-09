@@ -11,7 +11,9 @@ import {
   discoverModels,
   setDefaultDocumentClass,
   setExternalEnabled,
+  testOcrModel,
   updateModel,
+  type OcrTestResult,
   updateProvider,
   useAIProviders,
   useAISettings,
@@ -590,6 +592,9 @@ function ProviderCard({ provider }: { provider: ProviderInfo }) {
               <th scope="col" className="py-2 pr-4 font-medium">
                 {t("ai.columns.privacy")}
               </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                {t("ai.columns.usage")}
+              </th>
               <th scope="col" className="py-2 font-medium">
                 <span className="sr-only">{t("ai.columns.actions")}</span>
               </th>
@@ -786,6 +791,9 @@ function ModelRow({
           ))}
         </select>
       </td>
+      <td className="py-2 pr-4">
+        <ModelUsage providerId={providerId} model={model} run={run} busy={busy} />
+      </td>
       <td className="py-2">
         <div className="flex gap-2">
           <Button
@@ -810,6 +818,69 @@ function ModelRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+/** What a model is used for (0.8.0): suggestions and chat, and/or text recognition (OCR) from
+ * page images, with a connection test that sends a synthetic image only. */
+function ModelUsage({
+  providerId,
+  model,
+  run,
+  busy,
+}: {
+  providerId: string;
+  model: ModelInfo;
+  run: <T>(action: () => Promise<AIResult<T>>, ok?: (value: T) => void) => Promise<void>;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const [result, setResult] = useState<OcrTestResult | null>(null);
+  return (
+    <div className="space-y-1">
+      {(["text_enabled", "ocr_enabled"] as const).map((key) => (
+        <label key={key} className="flex items-center gap-2 text-sm text-slate-900">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={model[key]}
+            disabled={busy}
+            onChange={(event) => {
+              void run(() => updateModel(providerId, model.id, { [key]: event.target.checked }));
+            }}
+          />
+          {t(`ai.usage.${key}`)}
+        </label>
+      ))}
+      {model.ocr_enabled && (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setResult(null);
+              void run(
+                () => testOcrModel(providerId, model.id),
+                (value) => {
+                  setResult(value);
+                },
+              );
+            }}
+          >
+            {t("ai.usage.test")}
+          </Button>
+          {result && (
+            <p
+              role="status"
+              className={`text-xs ${result.ok ? "text-green-800" : "text-amber-900"}`}
+            >
+              {t(result.ok ? "ai.usage.testOk" : "ai.usage.testMissed", { text: result.text })}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

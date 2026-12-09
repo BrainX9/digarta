@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **OCR models** (ADR-0023): models of your AI providers with image input, for example in LM Studio on a Mac, in Ollama or at an LLM host, can recognise the text of scanned pages much better than Tesseract. No extra container is needed.
+  - Admins switch on **Text recognition (OCR)** per model under Administration → AI providers and check it with **Test OCR**, which sends a synthetic image, never a document.
+  - In a document, **Recognise text** reads the pages without a text layer, or all pages, with the chosen model. The text view marks those pages with "OCR model". The file itself never changes.
+  - Automations can run OCR before the suggestion: new condition "Pages without a text layer" and new action "Recognise the text with an OCR model". This needs "automation allowed".
+  - The privacy class is checked before every page; a model that may not see the document receives nothing. Models can also be limited to OCR or to suggestions. Migration 0033.
+  - Guide: `docs/guides/ocr-models.md`.
+
 ### Changed
 
 - **Breaking for API clients — upload answers** (ADR-0022): `POST /api/v1/documents/upload` now answers **201 Created** with a `Location` header for a new document (was 202). Uploading the same file again answers **200 OK** with the existing document and `"duplicate": true` (was 409). Nothing is created or processed twice, so retries after a timeout are safe. The answer additionally carries `duplicate`, `privacy_class` and `document_url`; all earlier fields stay, and the error codes 400, 401, 413, 415, 429 and 507 are unchanged. Scripts that check for exactly 202 or 409 must accept 201 and 200; the Apple Shortcuts from the guide keep working. The web UI shows a repeated upload as "already uploaded" with a link to the document.

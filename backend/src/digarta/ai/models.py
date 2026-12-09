@@ -66,6 +66,10 @@ class AIModel(UUIDPrimaryKey, Timestamps, Base):
     # Privacy class of this model connection, confirmed by an admin (0.5.0, ADR-0014); NULL
     # (new and migrated models) means "not classified": no document data at all.
     privacy_class: Mapped[int | None] = mapped_column(SmallInteger)
+    # What the model is used for (0.8.0, ADR-0023): metadata suggestions and chat (text) and/or
+    # text recognition from page images (OCR, needs image input). Set by the admin.
+    text_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    ocr_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class SystemSettings(Base):

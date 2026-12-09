@@ -78,6 +78,8 @@ class ModelInfo(BaseModel):
     privacy_class: PrivacyClassValue | None = Field(
         description="1 green (strict) to 3 red; null = not classified: no document data"
     )
+    text_enabled: bool = Field(default=True, description="Used for suggestions and chat")
+    ocr_enabled: bool = Field(default=False, description="Used for text recognition (0.8.0)")
 
     @classmethod
     def of(cls, model: AIModel) -> ModelInfo:
@@ -91,6 +93,8 @@ class ModelInfo(BaseModel):
             max_output_tokens=model.max_output_tokens,
             timeout_seconds=model.timeout_seconds,
             privacy_class=privacy.parse(model.privacy_class),
+            text_enabled=model.text_enabled,
+            ocr_enabled=model.ocr_enabled,
         )
 
 
@@ -157,6 +161,10 @@ class ModelRequest(BaseModel):
         default=None, description="Confirmed by the admin for exactly this connection"
     )
     unclassify: bool | None = Field(default=None, description="true: back to 'not classified'")
+    text_enabled: bool | None = Field(default=None, description="Suggestions and chat")
+    ocr_enabled: bool | None = Field(
+        default=None, description="Text recognition from page images (needs image input)"
+    )
 
     def settings(self) -> admin.ModelSettings:
         return admin.ModelSettings(
@@ -168,6 +176,8 @@ class ModelRequest(BaseModel):
             timeout_seconds=self.timeout_seconds,
             privacy_class=self.privacy_class,
             unclassify=bool(self.unclassify),
+            text_enabled=self.text_enabled,
+            ocr_enabled=self.ocr_enabled,
         )
 
 
@@ -382,6 +392,88 @@ async def delete_model(
         await admin.delete_model(db, principal, provider_id, model_id)
     except ObjectNotFoundError:
         raise _NOT_FOUND from None
+
+
+class OcrTestResult(BaseModel):
+    ok: bool = Field(description="The model read the test number from a synthetic image")
+    text: str = Field(description="What the model recognised (first 200 characters)")
+
+
+@admin_router.post(
+    "/{provider_id}/models/{model_id}/ocr-test",
+    response_model=OcrTestResult,
+    responses={
+        **_RESPONSES,
+        429: {"description": "Too many outbound checks"},
+        502: {"description": "unreachable, timeout, invalid_response, rate_limited"},
+    },
+)
+async def test_ocr_model(
+    provider_id: uuid.UUID,
+    model_id: uuid.UUID,
+    principal: AdminPrincipal,
+    db: DbSession,
+    settings: AppSettings,
+    now: Now,
+    box: Box,
+    client: Client,
+) -> OcrTestResult:
+    """Send a synthetic image with a known number (never a user's document) and check that
+    the model reads it (0.8.0). Counts against the outbound check limit."""
+    try:
+        await count_check(db, principal.user_id, now=now, settings=settings)
+        ok, text = await admin.test_ocr(db, provider_id, model_id, box=box, client=client)
+    except ThrottledError as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many checks",
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from None
+    except ObjectNotFoundError:
+        raise _NOT_FOUND from None
+    except admin.AdminError as exc:
+        raise _admin_error(exc) from None
+    except AIError as exc:
+        code = status.HTTP_409_CONFLICT if exc.code in _CONFLICTS else 502
+        raise HTTPException(code, exc.code.value) from None
+    return OcrTestResult(ok=ok, text=text[:200])
+
+
+@router.get(
+    "/ocr-models",
+    response_model=list[AvailableModel],
+    responses={404: {"description": "document_id is unknown or not the user's"}},
+)
+async def available_ocr_models(
+    principal: CurrentPrincipal, db: DbSession, document_id: uuid.UUID | None = None
+) -> list[AvailableModel]:
+    """OCR models every user may choose (0.8.0); with ``document_id`` each says whether the
+    privacy policy lets it receive that document's page images."""
+    from digarta.documents import ocr
+
+    document_class: int | None = None
+    if document_id is not None:
+        document = await db.scalar(
+            select(Document).where(
+                Document.id == document_id, Document.owner_id == principal.user_id
+            )
+        )
+        if document is None:
+            raise _NOT_FOUND
+        document_class = document.privacy_class
+    return [
+        AvailableModel(
+            id=model.id,
+            display_name=model.display_name,
+            provider_name=provider.name,
+            external=provider.external,
+            privacy_class=privacy.parse(model.privacy_class),
+            blocked_reason=privacy.decide(model.privacy_class, document_class)
+            if document_id is not None
+            else None,
+        )
+        for model, provider in await ocr.ocr_models(db)
+    ]
 
 
 @router.get(

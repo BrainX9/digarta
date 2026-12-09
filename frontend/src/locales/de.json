@@ -233,7 +233,8 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "purged": "Die Inhalte dieses Dokuments wurden nach Ablauf der Aufbewahrungsfrist gelöscht (Original, Text und Metadaten). Es bleibt nur ein minimaler Eintrag, damit Duplikate weiter erkannt werden.",
-      "pageError": "Seite {{number}} konnte nicht angezeigt werden. Die Datei selbst ist unverändert."
+      "pageError": "Seite {{number}} konnte nicht angezeigt werden. Die Datei selbst ist unverändert.",
+      "ocrModel": "OCR-Modell"
     },
     "retry": {
       "button": "Erneut versuchen",
@@ -396,7 +397,8 @@
       "chat_busy": "Die KI beantwortet noch die vorige Nachricht.",
       "too_many_messages": "Dieser Chat hat seine maximale Länge erreicht.",
       "privacy_class": "Dieses KI-Modell erfüllt die Datenschutzklasse des Dokuments nicht; es wurde nichts gesendet.",
-      "model_unclassified": "Dieses KI-Modell ist noch nicht eingestuft; es wurde nichts gesendet."
+      "model_unclassified": "Dieses KI-Modell ist noch nicht eingestuft; es wurde nichts gesendet.",
+      "ocr_running": "Gerade läuft eine Texterkennung. Starte den Vorschlag, wenn sie fertig ist."
     },
     "fieldErrors": {
       "required": "Bitte gib einen Titel ein.",
@@ -524,7 +526,8 @@
       "model": "Modell",
       "limits": "Grenzen",
       "actions": "Aktionen",
-      "privacy": "Datenschutzklasse"
+      "privacy": "Datenschutzklasse",
+      "usage": "Verwendung"
     },
     "limits": "{{contextSize}} Kontext, {{output}} Ausgabe-Token, {{timeout}} s",
     "change": "Ändern",
@@ -579,7 +582,14 @@
     },
     "keyTooLong": "Der Schlüssel ist zu lang (höchstens {{max}} Zeichen). Er wurde nicht gespeichert.",
     "keyLength_one": "{{count}} Zeichen",
-    "keyLength_other": "{{count}} Zeichen"
+    "keyLength_other": "{{count}} Zeichen",
+    "usage": {
+      "text_enabled": "Vorschläge und Chat",
+      "ocr_enabled": "Texterkennung (OCR, Bildeingabe)",
+      "test": "OCR testen",
+      "testOk": "Erkannt: „{{text}}“",
+      "testMissed": "Testnummer nicht erkannt: „{{text}}“"
+    }
   },
   "chat": {
     "title": "Im Chat verfeinern",
@@ -1165,7 +1175,8 @@
       "file_kind": "Dateiart",
       "title_contains": "Titel oder Dateiname enthält",
       "text_contains": "Text enthält",
-      "sender": "E-Mail-Absender ist"
+      "sender": "E-Mail-Absender ist",
+      "missing_text": "Seiten ohne Textebene"
     },
     "source": {
       "api": "API (z. B. Kurzbefehle)",
@@ -1209,14 +1220,17 @@
       "rules": "Vorschlag aus Regeln",
       "ai": "KI-Vorschlag mit {{name}}",
       "approve": "automatisch übernehmen",
-      "export": "automatisch übermitteln"
+      "export": "automatisch übermitteln",
+      "missing_text": "mindestens eine Seite ohne Textebene",
+      "ocr": "Text mit {{name}} erkennen"
     },
     "problem": {
       "unknown_api_key": "Der API-Schlüssel gehört nicht dir oder ist widerrufen.",
       "model_unavailable": "Das KI-Modell gibt es nicht oder es ist abgeschaltet.",
       "not_connected": "Du hast keine Verbindung zu dieser Instanz.",
       "metadata_unavailable": "Die Metadaten der Instanz fehlen noch.",
-      "invalid_rule": "Die Regel ist ungültig."
+      "invalid_rule": "Die Regel ist ungültig.",
+      "ocr_model_unavailable": "Das OCR-Modell ist nicht verfügbar oder nicht für Texterkennung freigegeben."
     },
     "errors": {
       "not_allowed": "Dafür braucht dein Konto die Freigabe „Automatisierung“:",
@@ -1231,7 +1245,8 @@
       "lower_class": "Klasse absenken",
       "ai": "KI-Vorschlag",
       "approve": "automatische Übernahme",
-      "export": "automatische Übermittlung"
+      "export": "automatische Übermittlung",
+      "ocr": "Texterkennung mit OCR-Modell"
     },
     "test": {
       "title": "Testen",
@@ -1259,6 +1274,15 @@
       "exportNo": "Übermittlung manuell",
       "blocked": "„{{name}}“: {{action}} fehlt die Freigabe",
       "problems": "„{{name}}“ hat Probleme: {{problems}}"
+    },
+    "missingTextHint": "Mindestens eine Seite hat keine eigene Textebene (z. B. ein Scan).",
+    "ocr": {
+      "label": "Texterkennung mit OCR-Modell",
+      "enable": "Text vor dem Vorschlag mit einem OCR-Modell erkennen",
+      "model": "OCR-Modell",
+      "scope": "Umfang",
+      "hint": "Die Seitenbilder gehen nur an das gewählte Modell und nur, wenn seine Datenschutzklasse es erlaubt.",
+      "none": "Noch kein OCR-Modell eingerichtet (Administration → KI-Anbieter)."
     }
   },
   "automationLog": {
@@ -1269,20 +1293,23 @@
       "ready": "Vorschlag liegt vor",
       "approval_wait": "wartet auf deine Freigabe, dann wird übermittelt",
       "done": "abgeschlossen",
-      "stopped": "angehalten"
+      "stopped": "angehalten",
+      "ocr": "Texterkennung läuft"
     },
     "step": {
       "intake": "Eingang",
       "plan": "Regeln ausgewertet",
       "suggest": "Vorschlag",
       "approve": "Übernahme",
-      "export": "Übermittlung"
+      "export": "Übermittlung",
+      "ocr": "Texterkennung (OCR-Modell)"
     },
     "result": {
       "done": "erledigt",
       "started": "gestartet",
       "skipped": "übersprungen",
-      "stopped": "angehalten"
+      "stopped": "angehalten",
+      "partial": "teilweise"
     },
     "class": "Klasse {{value}}",
     "reason": {
@@ -1306,7 +1333,16 @@
       "ai_rejected": "die KI hat abgelehnt",
       "ai_invalid_output": "die KI-Antwort war unbrauchbar",
       "ai_output_truncated": "die KI-Antwort war zu lang",
-      "wrong_state": "der Zustand hat sich geändert"
+      "wrong_state": "der Zustand hat sich geändert",
+      "ocr_unavailable": "OCR-Modell nicht erreichbar",
+      "ocr_timeout": "Zeitüberschreitung bei der Texterkennung",
+      "ocr_rejected": "Texterkennung vom Anbieter abgelehnt",
+      "ocr_invalid_output": "ungültige Antwort des OCR-Modells",
+      "ocr_output_truncated": "Antwort des OCR-Modells abgeschnitten",
+      "nothing_to_recognise": "keine Seite ohne Textebene",
+      "not_pdf": "nur für PDF-Dokumente",
+      "refused": "nichts gesendet",
+      "ocr_interrupted": "unterbrochen (z. B. Neustart)"
     }
   },
   "defaultTag": {
@@ -1345,5 +1381,46 @@
     "byMe": "von dir",
     "failed": "fehlgeschlagen: {{code}}",
     "fields": "Felder: {{fields}}"
+  },
+  "ocr": {
+    "title": "Texterkennung mit OCR-Modell",
+    "intro": "Erkennt den Text der Seiten erneut mit einem OCR-Modell, z. B. bei schlecht lesbaren Scans. Die Datei bleibt unverändert; der erkannte Text ersetzt nur den bisherigen Text dieser Seiten.",
+    "model": "OCR-Modell",
+    "blocked": "für diese Datenschutzklasse nicht erlaubt",
+    "scopeLabel": "Seiten",
+    "scope": {
+      "missing": "nur Seiten ohne Textebene",
+      "all": "alle Seiten"
+    },
+    "start": "Text erkennen",
+    "status": {
+      "queued": "Texterkennung wartet …",
+      "running": "Texterkennung läuft: {{done}} von {{total}} Seiten",
+      "done": "Text von {{done}} Seiten erkannt.",
+      "partial": "Nur {{done}} von {{total}} Seiten erkannt",
+      "failed": "Texterkennung fehlgeschlagen",
+      "refused": "Nichts gesendet"
+    },
+    "errors": {
+      "error": "Die Texterkennung konnte nicht gestartet werden.",
+      "not_pdf": "Nur PDF-Dokumente",
+      "wrong_state": "Im aktuellen Zustand nicht möglich.",
+      "model_unavailable": "Das Modell ist nicht verfügbar.",
+      "external_disabled": "Externe KI ist abgeschaltet.",
+      "model_unclassified": "Das Modell ist nicht eingestuft.",
+      "privacy_class": "Das Modell darf Dokumente dieser Datenschutzklasse nicht erhalten.",
+      "ocr_running": "Es läuft bereits eine Texterkennung.",
+      "nothing_to_recognise": "Alle Seiten haben eine eigene Textebene. Wähle „alle Seiten“, um sie trotzdem zu erkennen.",
+      "ocr_unavailable": "Modell nicht erreichbar",
+      "ocr_timeout": "Zeitüberschreitung",
+      "ocr_rejected": "vom Anbieter abgelehnt",
+      "ocr_invalid_output": "ungültige Antwort",
+      "ocr_output_truncated": "Antwort abgeschnitten",
+      "pdf_invalid": "Seiten konnten nicht gelesen werden",
+      "pdf_encrypted": "PDF ist verschlüsselt",
+      "processing_timeout": "Zeitüberschreitung beim Rendern",
+      "processing_resource_limit": "Ressourcengrenze beim Rendern",
+      "ocr_interrupted": "unterbrochen (z. B. Neustart)"
+    }
   }
 }

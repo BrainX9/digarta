@@ -39,12 +39,18 @@ export function mockApi(routes: Record<string, Handler>): Request[] {
     vi.fn(async (input: Request) => {
       requests.push(input.clone());
       const path = new URL(input.url).pathname;
-      // The documents page loads the list; tests that do not care get an empty one.
+      // The documents page loads the list; tests that do not care get an empty one. The
+      // document page also asks for OCR models and the OCR run (0.8.0): none by default.
+      const route = `${input.method} ${path}`;
       const handler =
-        routes[`${input.method} ${path}`] ??
-        (`${input.method} ${path}` === "GET /api/v1/documents"
+        routes[route] ??
+        (route === "GET /api/v1/documents"
           ? () => json(NO_DOCUMENTS)
-          : undefined);
+          : route === "GET /api/v1/ai/ocr-models"
+            ? () => json([])
+            : /^GET \/api\/v1\/documents\/[^/]+\/ocr$/.test(route)
+              ? () => json(null)
+              : undefined);
       if (!handler) throw new Error(`unexpected request ${input.method} ${path}`);
       return handler(input);
     }),

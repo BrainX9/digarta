@@ -43,7 +43,7 @@ Backup and restore: see [backup.md](backup.md) (ADR-0012). On a Synology NAS: se
 
 ### Connecting AI providers
 
-Admins add AI providers on the *AI providers* page. A local Ollama in the home network needs the same allowlist entry as Paperless-ngx, for example `DIGARTA_OUTBOUND_ALLOWED_PRIVATE=paperless,ollama`. Its address is `http://ollama:11434`. OpenAI-compatible providers on the internet need HTTPS and are always treated as external, because document text leaves your network.
+Admins add AI providers on the *AI providers* page. A local Ollama in the home network needs the same allowlist entry as Paperless-ngx, for example `DIGARTA_OUTBOUND_ALLOWED_PRIVATE=paperless,ollama`. Its address is `http://ollama:11434`. OpenAI-compatible providers on the internet need HTTPS and are always treated as external, because document text leaves your network. Models with image input can also recognise scanned pages; see [OCR models](../guides/ocr-models.md).
 
 ### Connecting Paperless-ngx
 

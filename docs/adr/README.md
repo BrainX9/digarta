@@ -26,3 +26,4 @@ New ADRs copy [0000-template.md](0000-template.md) and use the next free number.
 | [0020](0020-default-tag.md) | Default tag per Paperless-ngx instance | accepted |
 | [0021](0021-task-history.md) | Task records and task history | accepted |
 | [0022](0022-upload-contract.md) | Upload contract: 201, duplicates as success, no echoed values | accepted |
+| [0023](0023-ocr-models.md) | OCR models through the AI providers | accepted |

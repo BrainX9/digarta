@@ -22,6 +22,8 @@ from digarta.core.config import Settings, get_settings
 from digarta.documents.models import DocumentRevision
 from digarta.ingestion.models import Document
 from digarta.jobs.worker import run_workers
+from digarta.outbound.client import OutboundClient
+from digarta.outbound.policy import Allowlist
 from digarta.processing.models import DocumentText
 from digarta.rules import runner
 from digarta.rules.models import AutomationRun
@@ -569,3 +571,94 @@ async def test_an_unavailable_instance_stops_the_run(
     await _automate(session_factory, document_id)
     state, _, status, steps = await _state(session_factory, document_id)
     assert (state, status, steps[-1]) == ("READY_FOR_ANALYSIS", "stopped", "suggest:stopped")
+
+
+# --- 0.8.0: OCR models in automations (ADR-0023) --------------------------------------------
+
+
+async def test_an_automation_recognises_missing_text_before_the_suggestion(
+    web: TestClient, session_factory: Factory, fake: FakeProvider, settings: Settings
+) -> None:
+    from digarta.documents.ocr import OcrRunner
+    from digarta.processing.models import DocumentOcrPage, OcrRun
+
+    setup = await _setup(web, session_factory)
+    async with session_factory() as db:
+        await db.execute(
+            update(AIModel).where(AIModel.id == setup.model_id).values(ocr_enabled=True)
+        )
+        await db.commit()
+    response = web.post(
+        RULES,
+        json={
+            "name": "Scans lesen",
+            "conditions": [
+                {"kind": "api_key", "id": setup.key["id"]},
+                {"kind": "missing_text"},
+            ],
+            "actions": {"ocr": {"model_id": str(setup.model_id), "scope": "missing"}},
+        },
+        headers=_csrf(web),
+    )
+    assert response.status_code == 201, response.text
+    document_id = await _uploaded(web, session_factory, setup)
+    async with session_factory() as db:  # the page had no text layer: Tesseract read it
+        await db.execute(
+            update(DocumentText).where(DocumentText.document_id == document_id).values(source="ocr")
+        )
+        await db.commit()
+    await _clear_jobs(session_factory)
+    await _automate(session_factory, document_id)
+    state, _, status, steps = await _state(session_factory, document_id)
+    assert (state, status) == ("READY_FOR_ANALYSIS", "ocr")
+    assert steps[-1] == "ocr:started"
+    async with session_factory() as db:
+        run = await db.scalar(select(OcrRun).where(OcrRun.document_id == document_id))
+    assert run is not None
+    assert (run.origin, run.status) == ("automation", "queued")
+
+    fake.ocr_answers = ["Rechnung Nr. 4711"]
+    await _clear_jobs(session_factory)
+    await OcrRunner(
+        factory=session_factory,
+        box=None,
+        client=OutboundClient(Allowlist(), 5),
+        settings=settings,
+    ).run(run.id)
+    assert await _jobs(session_factory, "automate_document") == 1  # continues with the new text
+    await _clear_jobs(session_factory)
+    await _automate(session_factory, document_id)
+    _, _, status, steps = await _state(session_factory, document_id)
+    assert status == "done"
+    assert "ocr:done" in steps
+    assert len(fake.ocr_requests) == 1  # OCR runs once per run, not again on the second plan
+    async with session_factory() as db:
+        stored = await db.scalar(
+            select(DocumentOcrPage.text).where(DocumentOcrPage.document_id == document_id)
+        )
+    assert stored == "Rechnung Nr. 4711"
+
+
+async def test_ocr_in_automations_needs_the_permission(
+    web: TestClient, session_factory: Factory, fake: FakeProvider
+) -> None:
+    setup = await _setup(web, session_factory)
+    async with session_factory() as db:
+        await db.execute(
+            update(AIModel).where(AIModel.id == setup.model_id).values(ocr_enabled=True)
+        )
+        await db.execute(
+            update(User).where(User.id == setup.user.id).values(automation_allowed=False)
+        )
+        await db.commit()
+    refused = web.post(
+        RULES,
+        json={
+            "name": "Scans lesen",
+            "conditions": [{"kind": "api_key", "id": setup.key["id"]}],
+            "actions": {"ocr": {"model_id": str(setup.model_id)}},
+        },
+        headers=_csrf(web),
+    )
+    assert refused.status_code in (403, 409, 422), refused.text
+    assert fake.ocr_requests == []

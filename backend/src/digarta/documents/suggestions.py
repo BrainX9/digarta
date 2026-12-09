@@ -46,7 +46,6 @@ from digarta.jobs.enqueue import defer_in_transaction
 from digarta.outbound.client import OutboundClient
 from digarta.paperless.metadata import MetadataKind
 from digarta.paperless.models import PaperlessConnection, PaperlessMetadata
-from digarta.processing.models import DocumentText
 from digarta.rules import learned
 from digarta.rules import runner as automation_runner
 from digarta.rules.evaluate import resolve
@@ -110,8 +109,13 @@ async def model_row(
     return model, provider
 
 
-async def ai_denial(db: AsyncSession, model_id: uuid.UUID, document_id: uuid.UUID) -> str | None:
+async def ai_denial(
+    db: AsyncSession, model_id: uuid.UUID, document_id: uuid.UUID, *, purpose: str = "text"
+) -> str | None:
     """The central check right before document data goes to a model (FR-32, 0.5.0 ADR-0014).
+
+    ``purpose``: ``text`` (suggestions, chat) or ``ocr`` (page images, 0.8.0); a model the
+    admin has not enabled for that purpose counts as unavailable.
 
     ``None`` if allowed; otherwise model_unavailable, external_disabled, model_unclassified or
     privacy_class. Model, provider, kill switch and the document's privacy class are read fresh,
@@ -121,6 +125,8 @@ async def ai_denial(db: AsyncSession, model_id: uuid.UUID, document_id: uuid.UUI
     if row is None or not admin.usable(*row, True):
         return "model_unavailable"
     model, provider = row
+    if not (model.ocr_enabled if purpose == "ocr" else model.text_enabled):
+        return "model_unavailable"
     if not admin.usable(model, provider, await admin.external_enabled(db)):
         return "external_disabled"
     document_class = await db.scalar(
@@ -179,13 +185,10 @@ async def load_entries(
 
 
 async def load_pages(db: AsyncSession, document_id: uuid.UUID) -> list[str]:
-    return list(
-        await db.scalars(
-            select(DocumentText.text)
-            .where(DocumentText.document_id == document_id)
-            .order_by(DocumentText.page)
-        )
-    )
+    """The text per page; an OCR model's text replaces the page's own (0.8.0, ADR-0023)."""
+    from digarta.documents.ocr import page_texts  # ocr imports this module
+
+    return await page_texts(db, document_id)
 
 
 def limits(model: AIModel) -> ModelLimits:
@@ -286,6 +289,10 @@ async def start_suggestion(
         raise ObjectNotFoundError
     if DocumentState(document.state) not in STARTABLE:
         raise SuggestionError("wrong_state")
+    from digarta.documents.ocr import active_run
+
+    if await active_run(db, document.id) is not None:
+        raise SuggestionError("ocr_running")  # the text is still being recognised (0.8.0)
     denial = await ai_denial(db, model_id, document.id)
     if denial is not None:
         await audit_denial(db, principal.user_id, document.id, model_id, denial)

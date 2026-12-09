@@ -233,7 +233,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "purged": "The content of this document was deleted after the retention period (original, text and metadata). Only a minimal record remains, so duplicates are still recognised.",
-      "pageError": "Page {{number}} could not be shown. The file itself is unchanged."
+      "pageError": "Page {{number}} could not be shown. The file itself is unchanged.",
+      "ocrModel": "OCR model"
     },
     "retry": {
       "button": "Try again",
@@ -396,7 +397,8 @@
       "chat_busy": "The AI is still answering the previous message.",
       "too_many_messages": "This chat has reached its maximum length.",
       "privacy_class": "This AI model does not meet the document's privacy class; nothing was sent.",
-      "model_unclassified": "This AI model is not classified yet; nothing was sent."
+      "model_unclassified": "This AI model is not classified yet; nothing was sent.",
+      "ocr_running": "Text recognition is running. Start the suggestion when it has finished."
     },
     "fieldErrors": {
       "required": "Please enter a title.",
@@ -524,7 +526,8 @@
       "model": "Model",
       "limits": "Limits",
       "actions": "Actions",
-      "privacy": "Privacy class"
+      "privacy": "Privacy class",
+      "usage": "Use"
     },
     "limits": "{{contextSize}} context, {{output}} output tokens, {{timeout}} s",
     "change": "Change",
@@ -579,7 +582,14 @@
     },
     "keyTooLong": "The key is too long (at most {{max}} characters). It was not saved.",
     "keyLength_one": "{{count}} character",
-    "keyLength_other": "{{count}} characters"
+    "keyLength_other": "{{count}} characters",
+    "usage": {
+      "text_enabled": "Suggestions and chat",
+      "ocr_enabled": "Text recognition (OCR, image input)",
+      "test": "Test OCR",
+      "testOk": "Recognised: “{{text}}”",
+      "testMissed": "Test number not recognised: “{{text}}”"
+    }
   },
   "chat": {
     "title": "Refine in a chat",
@@ -1165,7 +1175,8 @@
       "file_kind": "File kind",
       "title_contains": "Title or file name contains",
       "text_contains": "Text contains",
-      "sender": "E-mail sender is"
+      "sender": "E-mail sender is",
+      "missing_text": "Pages without a text layer"
     },
     "source": {
       "api": "API (e.g. Shortcuts)",
@@ -1209,14 +1220,17 @@
       "rules": "suggestion from rules",
       "ai": "AI suggestion with {{name}}",
       "approve": "approve automatically",
-      "export": "transfer automatically"
+      "export": "transfer automatically",
+      "missing_text": "at least one page without a text layer",
+      "ocr": "recognise the text with {{name}}"
     },
     "problem": {
       "unknown_api_key": "The API key is not yours or is revoked.",
       "model_unavailable": "The AI model does not exist or is switched off.",
       "not_connected": "You have no connection to this instance.",
       "metadata_unavailable": "The instance's metadata is still missing.",
-      "invalid_rule": "The rule is invalid."
+      "invalid_rule": "The rule is invalid.",
+      "ocr_model_unavailable": "The OCR model is not available or not enabled for text recognition."
     },
     "errors": {
       "not_allowed": "Your account needs the \"automation\" permission for:",
@@ -1231,7 +1245,8 @@
       "lower_class": "lowering the class",
       "ai": "AI suggestion",
       "approve": "automatic approval",
-      "export": "automatic transfer"
+      "export": "automatic transfer",
+      "ocr": "text recognition with an OCR model"
     },
     "test": {
       "title": "Test",
@@ -1259,6 +1274,15 @@
       "exportNo": "Transfer by hand",
       "blocked": "\"{{name}}\": {{action}} lacks the permission",
       "problems": "\"{{name}}\" has problems: {{problems}}"
+    },
+    "missingTextHint": "At least one page has no text layer of its own (for example a scan).",
+    "ocr": {
+      "label": "Text recognition with an OCR model",
+      "enable": "Recognise the text with an OCR model before the suggestion",
+      "model": "OCR model",
+      "scope": "Scope",
+      "hint": "Page images go only to the chosen model and only if its privacy class allows it.",
+      "none": "No OCR model is set up yet (Administration → AI providers)."
     }
   },
   "automationLog": {
@@ -1269,20 +1293,23 @@
       "ready": "suggestion ready",
       "approval_wait": "waiting for your approval, then it is transferred",
       "done": "finished",
-      "stopped": "stopped"
+      "stopped": "stopped",
+      "ocr": "recognising text"
     },
     "step": {
       "intake": "Upload",
       "plan": "Rules evaluated",
       "suggest": "Suggestion",
       "approve": "Approval",
-      "export": "Transfer"
+      "export": "Transfer",
+      "ocr": "Text recognition (OCR model)"
     },
     "result": {
       "done": "done",
       "started": "started",
       "skipped": "skipped",
-      "stopped": "stopped"
+      "stopped": "stopped",
+      "partial": "partly"
     },
     "class": "class {{value}}",
     "reason": {
@@ -1306,7 +1333,16 @@
       "ai_rejected": "the AI refused",
       "ai_invalid_output": "the AI's answer was unusable",
       "ai_output_truncated": "the AI's answer was too long",
-      "wrong_state": "the state changed"
+      "wrong_state": "the state changed",
+      "ocr_unavailable": "OCR model not reachable",
+      "ocr_timeout": "text recognition timed out",
+      "ocr_rejected": "text recognition rejected by the provider",
+      "ocr_invalid_output": "invalid answer from the OCR model",
+      "ocr_output_truncated": "answer of the OCR model cut off",
+      "nothing_to_recognise": "no page without a text layer",
+      "not_pdf": "PDF documents only",
+      "refused": "nothing was sent",
+      "ocr_interrupted": "interrupted (for example a restart)"
     }
   },
   "defaultTag": {
@@ -1345,5 +1381,46 @@
     "byMe": "by you",
     "failed": "failed: {{code}}",
     "fields": "Fields: {{fields}}"
+  },
+  "ocr": {
+    "title": "Text recognition with an OCR model",
+    "intro": "Recognises the text of the pages again with an OCR model, for example for scans that are hard to read. The file stays unchanged; the recognised text only replaces the earlier text of these pages.",
+    "model": "OCR model",
+    "blocked": "not allowed for this privacy class",
+    "scopeLabel": "Pages",
+    "scope": {
+      "missing": "only pages without a text layer",
+      "all": "all pages"
+    },
+    "start": "Recognise text",
+    "status": {
+      "queued": "Text recognition is waiting …",
+      "running": "Recognising text: {{done}} of {{total}} pages",
+      "done": "Text of {{done}} pages recognised.",
+      "partial": "Only {{done}} of {{total}} pages recognised",
+      "failed": "Text recognition failed",
+      "refused": "Nothing was sent"
+    },
+    "errors": {
+      "error": "Text recognition could not be started.",
+      "not_pdf": "PDF documents only",
+      "wrong_state": "Not possible in the current state.",
+      "model_unavailable": "The model is not available.",
+      "external_disabled": "External AI is switched off.",
+      "model_unclassified": "The model is not classified.",
+      "privacy_class": "The model may not receive documents of this privacy class.",
+      "ocr_running": "Text recognition is already running.",
+      "nothing_to_recognise": "All pages have their own text layer. Choose “all pages” to recognise them anyway.",
+      "ocr_unavailable": "model not reachable",
+      "ocr_timeout": "timeout",
+      "ocr_rejected": "rejected by the provider",
+      "ocr_invalid_output": "invalid answer",
+      "ocr_output_truncated": "answer cut off",
+      "pdf_invalid": "pages could not be read",
+      "pdf_encrypted": "the PDF is encrypted",
+      "processing_timeout": "timeout while rendering",
+      "processing_resource_limit": "resource limit while rendering",
+      "ocr_interrupted": "interrupted (for example a restart)"
+    }
   }
 }

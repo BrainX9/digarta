@@ -19,6 +19,9 @@ dependencies = [
     "python-multipart==0.0.34",
     "ocrmypdf==17.14.2",
     "pypdf==7.2.0",
+    # Direct since 0.8.0 (page images for OCR models); already installed through ocrmypdf.
+    "pypdfium2==5.15.2",
+    "pillow==13.0.0",
     "httpx2==2.16.2",
     "cryptography==50.0.2",
 ]

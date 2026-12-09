@@ -16,7 +16,7 @@ import {
 } from "@/api/automations";
 import { usePaperless } from "@/api/paperless";
 import { useApiKeys, useCurrentUser, useDocuments } from "@/api/queries";
-import { useAIModels } from "@/api/revisions";
+import { useAIModels, useOcrModels } from "@/api/revisions";
 import { AutomationEditor } from "@/components/AutomationEditor";
 import { SELECT_CLASS } from "@/components/MetadataEditor";
 import { Button } from "@/components/ui/button";
@@ -317,6 +317,7 @@ function AutomationText({ rule }: { rule: Automation }) {
   const keys = useApiKeys().data ?? [];
   const instances = usePaperless().data?.instances ?? [];
   const models = useAIModels().data ?? [];
+  const ocrModels = useOcrModels().data ?? [];
   const when = rule.conditions
     .map((c) => {
       switch (c.kind) {
@@ -332,6 +333,8 @@ function AutomationText({ rule }: { rule: Automation }) {
           });
         case "sender":
           return t("rules.condition.text.sender", { text: c.value });
+        case "missing_text":
+          return t("automations.text.missing_text");
         default:
           return t(`rules.condition.text.${c.kind}`, { text: c.text });
       }
@@ -350,6 +353,13 @@ function AutomationText({ rule }: { rule: Automation }) {
     }
     if (a.consequences.length > 0)
       then.push(t("automations.text.metadata", { count: a.consequences.length }));
+    if (a.ocr) {
+      then.push(
+        t("automations.text.ocr", {
+          name: ocrModels.find((m) => m.id === a.ocr?.model_id)?.display_name ?? "?",
+        }),
+      );
+    }
     if (a.suggest.mode === "rules") then.push(t("automations.text.rules"));
     if (a.suggest.mode === "ai") {
       then.push(

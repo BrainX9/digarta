@@ -27,6 +27,7 @@ from digarta.rules.model import (
     CorrespondentIs,
     DocumentTypeIs,
     FileKindIs,
+    MissingTextLayer,
     RuleBody,
     SenderIs,
     SetCorrespondent,
@@ -72,6 +73,7 @@ class Facts:
     api_key_id: uuid.UUID | None = None
     file_kind: str | None = None
     has_text: bool = False  # False at upload: content conditions cannot be decided yet
+    missing_text: bool = False  # some page had no text layer of its own (0.8.0)
 
     @classmethod
     def of(
@@ -85,6 +87,7 @@ class Facts:
         source: str | None = None,
         api_key_id: uuid.UUID | None = None,
         file_kind: str | None = None,
+        missing_text: bool = False,
     ) -> Facts:
         pages = list(pages)
         text = "\n".join(pages)[:MAX_TEXT_CHARS]
@@ -98,6 +101,7 @@ class Facts:
             api_key_id=api_key_id,
             file_kind=file_kind,
             has_text=bool(pages),
+            missing_text=missing_text,
         )
 
 
@@ -109,6 +113,8 @@ def holds(condition: Condition | AutomationCondition, facts: Facts) -> bool:
             return facts.api_key_id is not None and facts.api_key_id == value
         case FileKindIs(value=value):
             return facts.file_kind == value
+        case MissingTextLayer():
+            return facts.missing_text
         case CorrespondentIs(id=value):
             return facts.correspondent == value
         case DocumentTypeIs(id=value):

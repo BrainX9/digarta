@@ -4,6 +4,7 @@ Both go through ``OutboundClient`` (SSRF checks, pinned address, no redirects, n
 size and time limits). Provider error texts are never passed on.
 """
 
+import base64
 import json
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
@@ -14,11 +15,13 @@ from digarta.ai.provider import (
     AIError,
     AIErrorCode,
     DiscoveredModel,
+    OcrRequest,
     StructuredOutput,
     StructuredRequest,
     StructuredResult,
     check_budget,
     error_for_status,
+    ocr_text,
     parse_object,
 )
 from digarta.outbound.client import OutboundClient, OutboundResponse
@@ -145,6 +148,9 @@ class OpenAICompatibleProvider:
                 models[name] = DiscoveredModel(name=name, context_tokens=_int(context))
         return sorted(models.values(), key=lambda m: m.name)
 
+    async def recognize_text(self, request: OcrRequest) -> str:
+        return await _openai_ocr(self._http(), request)
+
     async def complete_structured(self, request: StructuredRequest) -> StructuredResult:
         check_budget(request)
         body = await self._http().call(
@@ -211,6 +217,66 @@ class OpenAICompatibleProvider:
             input_tokens=_int(usage.get("prompt_tokens")),
             output_tokens=_int(usage.get("completion_tokens")),
         )
+
+
+async def _openai_ocr(http: _Http, request: OcrRequest) -> str:
+    image = "data:image/png;base64," + base64.b64encode(request.image_png).decode("ascii")
+    body = await http.call(
+        "POST",
+        "chat/completions",
+        json_body={
+            "model": request.model,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": request.prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/png;base64,{image}"},
+                        },
+                    ],
+                }
+            ],
+            "temperature": 0,
+            "max_tokens": request.max_output_tokens,
+            "stream": False,
+        },
+        timeout_seconds=request.timeout_seconds,
+    )
+    choices = body.get("choices") if isinstance(body, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    if choices[0].get("finish_reason") == "length":
+        raise AIError(AIErrorCode.OUTPUT_TRUNCATED)
+    message = choices[0].get("message")
+    return ocr_text(message.get("content") if isinstance(message, dict) else None)
+
+
+async def _ollama_ocr(http: _Http, request: OcrRequest) -> str:
+    body = await http.call(
+        "POST",
+        "api/chat",
+        json_body={
+            "model": request.model,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": request.prompt,
+                    "images": [base64.b64encode(request.image_png).decode("ascii")],
+                }
+            ],
+            "stream": False,
+            "options": {"temperature": 0, "num_predict": request.max_output_tokens},
+        },
+        timeout_seconds=request.timeout_seconds,
+    )
+    if not isinstance(body, dict):
+        raise AIError(AIErrorCode.INVALID_RESPONSE)
+    if body.get("done_reason") == "length":
+        raise AIError(AIErrorCode.OUTPUT_TRUNCATED)
+    message = body.get("message")
+    return ocr_text(message.get("content") if isinstance(message, dict) else None)
 
 
 def _openai_body(request: StructuredRequest, *, stream: bool) -> dict[str, object]:
@@ -296,6 +362,9 @@ class OllamaProvider:
             }
         )
         return [DiscoveredModel(name=n, context_tokens=await self._context(http, n)) for n in names]
+
+    async def recognize_text(self, request: OcrRequest) -> str:
+        return await _ollama_ocr(self._http(), request)
 
     async def complete_structured(self, request: StructuredRequest) -> StructuredResult:
         check_budget(request)

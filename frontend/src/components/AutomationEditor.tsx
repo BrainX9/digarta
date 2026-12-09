@@ -10,7 +10,7 @@ import type {
 import { AUTOMATION_CONDITION_KINDS } from "@/api/automations";
 import { usePaperless } from "@/api/paperless";
 import { useApiKeys, useCurrentUser } from "@/api/queries";
-import { useAIModels, usePaperlessMetadata } from "@/api/revisions";
+import { useAIModels, useOcrModels, usePaperlessMetadata } from "@/api/revisions";
 import { CONSEQUENCE_KINDS, type ConsequenceKind } from "@/api/rules";
 import { SELECT_CLASS } from "@/components/MetadataEditor";
 import {
@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type Condition = AutomationCondition;
-const CONTENT_KINDS = new Set(["title_contains", "text_contains", "sender"]);
+const CONTENT_KINDS = new Set(["title_contains", "text_contains", "sender", "missing_text"]);
 
 function newCondition(kind: Condition["kind"]): Condition {
   switch (kind) {
@@ -37,6 +37,8 @@ function newCondition(kind: Condition["kind"]): Condition {
       return { kind, value: "pdf" };
     case "sender":
       return { kind, value: "" };
+    case "missing_text":
+      return { kind };
     default:
       return { kind, text: "" };
   }
@@ -53,6 +55,7 @@ const EMPTY_ACTIONS: AutomationActions = {
   privacy_class: null,
   instance_id: null,
   consequences: [],
+  ocr: null,
   suggest: { mode: "none", model_id: null },
   auto_approve: { enabled: false, document_types: [] },
   auto_export: false,
@@ -77,6 +80,7 @@ export function AutomationEditor({
   const keys = (useApiKeys().data ?? []).filter((k) => k.status === "active");
   const instances = (usePaperless().data?.instances ?? []).filter((i) => i.connection);
   const models = useAIModels().data ?? [];
+  const ocrModels = useOcrModels().data ?? [];
   const [name, setName] = useState(initial?.name ?? "");
   const [conditions, setConditions] = useState<Condition[]>(initial?.conditions ?? []);
   const [actions, setActions] = useState<AutomationActions>(initial?.actions ?? EMPTY_ACTIONS);
@@ -94,6 +98,7 @@ export function AutomationEditor({
     conditions.every(conditionDone) &&
     actions.consequences.every(consequenceDone) &&
     (actions.suggest.mode !== "ai" || actions.suggest.model_id != null) &&
+    (actions.ocr == null || actions.ocr.model_id !== "") &&
     (actions.consequences.length === 0 || instanceId !== "");
 
   function update(changes: Partial<AutomationActions>) {
@@ -275,6 +280,65 @@ export function AutomationEditor({
 
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium text-slate-900">
+            {t("automations.ocr.label")}
+          </legend>
+          <label className="flex items-center gap-2 text-sm text-slate-900">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={actions.ocr != null}
+              disabled={!allowed || ocrModels.length === 0}
+              onChange={(event) => {
+                update({
+                  ocr: event.target.checked
+                    ? { model_id: ocrModels[0]?.id ?? "", scope: "missing" }
+                    : null,
+                });
+              }}
+            />
+            {t("automations.ocr.enable")}
+          </label>
+          {actions.ocr != null && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select
+                aria-label={t("automations.ocr.model")}
+                className={`${SELECT_CLASS} max-w-sm`}
+                value={actions.ocr.model_id}
+                onChange={(event) => {
+                  if (actions.ocr)
+                    update({ ocr: { ...actions.ocr, model_id: event.target.value } });
+                }}
+              >
+                <option value="">{t("metadata.choose")}</option>
+                {ocrModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.display_name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={t("automations.ocr.scope")}
+                className={`${SELECT_CLASS} max-w-sm`}
+                value={actions.ocr.scope}
+                onChange={(event) => {
+                  if (actions.ocr)
+                    update({
+                      ocr: { ...actions.ocr, scope: event.target.value as "missing" | "all" },
+                    });
+                }}
+              >
+                <option value="missing">{t("ocr.scope.missing")}</option>
+                <option value="all">{t("ocr.scope.all")}</option>
+              </select>
+            </div>
+          )}
+          <p className="text-xs text-slate-600">
+            {t(ocrModels.length === 0 ? "automations.ocr.none" : "automations.ocr.hint")}
+          </p>
+        </fieldset>
+
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-medium text-slate-900">
             {t("automations.suggest.label")}
           </legend>
           {(["none", "rules", "ai"] as const).map((mode) => (
@@ -453,6 +517,12 @@ function ConditionInput({
             </option>
           ))}
         </select>
+      );
+    case "missing_text":
+      return (
+        <p id={id} className="py-2 text-sm text-slate-700">
+          {t("automations.missingTextHint")}
+        </p>
       );
     case "sender":
       return (

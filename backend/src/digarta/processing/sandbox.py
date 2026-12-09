@@ -163,8 +163,16 @@ def main(argv: list[str]) -> int:
     apply_limits(request["limits"])
     work_dir = Path(request["work_dir"])
     try:
-        if request.get("mode") == "eml":
-            result: dict[str, Any] = extract_email(
+        if request.get("mode") == "render":
+            result: dict[str, Any] = render(
+                Path(request["input"]),
+                work_dir,
+                [int(page) for page in request["pages"]],
+                dpi=int(request["dpi"]),
+                max_side=int(request["max_side"]),
+            )
+        elif request.get("mode") == "eml":
+            result = extract_email(
                 Path(request["input"]),
                 work_dir,
                 max_pages=request["max_pages"],
@@ -184,6 +192,31 @@ def main(argv: list[str]) -> int:
         result = {"error": "processing_resource_limit"}
     (work_dir / RESULT_FILE).write_text(json.dumps(result), encoding="utf-8")
     return 0
+
+
+def render(
+    input_path: Path, work_dir: Path, pages: list[int], *, dpi: int, max_side: int
+) -> dict[str, Any]:
+    """Page images for an OCR model (0.8.0, ADR-0023): ``page-<n>.png`` per requested page,
+    at ``dpi`` and at most ``max_side`` pixels on the longer side. The PDF is not changed."""
+    import pypdfium2 as pdfium  # type: ignore[import-untyped]  # after the limits, like every parser
+
+    try:
+        pdf = pdfium.PdfDocument(input_path)
+    except pdfium.PdfiumError as exc:
+        code = "pdf_encrypted" if "password" in str(exc).lower() else "pdf_invalid"
+        raise SandboxError(code) from None
+    rendered = []
+    for number in pages:
+        if not 1 <= number <= len(pdf):
+            continue
+        image = pdf[number - 1].render(scale=dpi / 72).to_pil().convert("RGB")
+        if max(image.size) > max_side:
+            image.thumbnail((max_side, max_side))
+        image.save(work_dir / f"page-{number}.png", "PNG", optimize=True)
+        rendered.append(number)
+    pdf.close()
+    return {"rendered": rendered}
 
 
 if __name__ == "__main__":

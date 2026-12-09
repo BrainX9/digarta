@@ -215,6 +215,7 @@ describe("automations", () => {
         privacy_class: 3,
         instance_id: INSTANCE,
         consequences: [{ kind: "add_tags", ids: [4] }],
+        ocr: null,
         suggest: { mode: "rules", model_id: null },
         auto_approve: { enabled: false, document_types: [] },
         auto_export: false,

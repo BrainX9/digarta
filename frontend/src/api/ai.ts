@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type DiscoveredModelInfo, type ModelInfo, type ProviderInfo } from "./client";
+import type { components } from "./schema";
 
 export const aiProvidersQueryKey = ["admin", "ai-providers"] as const;
 
@@ -110,12 +111,28 @@ export function updateModel(
     enabled?: boolean;
     privacy_class?: 1 | 2 | 3;
     unclassify?: boolean;
+    text_enabled?: boolean;
+    ocr_enabled?: boolean;
   },
 ): Promise<AIResult<ModelInfo>> {
   return attempt(() =>
     api.PATCH("/api/v1/admin/ai-providers/{provider_id}/models/{model_id}", {
       params: { path: { provider_id: providerId, model_id: modelId } },
       body: changes,
+    }),
+  );
+}
+
+export type OcrTestResult = components["schemas"]["OcrTestResult"];
+
+/** Sends a synthetic test image (never a document) to an OCR model (0.8.0). */
+export function testOcrModel(
+  providerId: string,
+  modelId: string,
+): Promise<AIResult<OcrTestResult>> {
+  return attempt(() =>
+    api.POST("/api/v1/admin/ai-providers/{provider_id}/models/{model_id}/ocr-test", {
+      params: { path: { provider_id: providerId, model_id: modelId } },
     }),
   );
 }

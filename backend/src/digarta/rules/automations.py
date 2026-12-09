@@ -109,6 +109,16 @@ async def problems(db: AsyncSession, owner_id: uuid.UUID, body: AutomationBody) 
             if key is None:
                 found.append("unknown_api_key")
     actions = body.actions
+    if actions.ocr is not None:
+        row = (
+            await db.execute(
+                select(AIModel, AIProviderRecord)
+                .join(AIProviderRecord)
+                .where(AIModel.id == actions.ocr.model_id)
+            )
+        ).one_or_none()
+        if row is None or not row[0].ocr_enabled or not admin.usable(row[0], row[1], True):
+            found.append("ocr_model_unavailable")
     if actions.suggest.model_id is not None:
         row = (
             await db.execute(
@@ -338,6 +348,7 @@ class TestReport:
 
 async def test(db: AsyncSession, principal: Principal, document_id: uuid.UUID) -> TestReport:
     """Dry run against a real document of the user: no change, no AI call, no transfer."""
+    from digarta.documents import ocr
     from digarta.rules.learned import pages_of, sender_for
 
     document = await db.scalar(
@@ -355,6 +366,7 @@ async def test(db: AsyncSession, principal: Principal, document_id: uuid.UUID) -
         source=document.source,
         api_key_id=document.api_key_id,
         file_kind=document.kind,
+        missing_text=bool(await ocr.pages_for(db, document.id, "missing")),
     )
     may = await allowed(db, principal.user_id)
     base = await admin.default_document_class(db)

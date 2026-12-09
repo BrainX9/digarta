@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAutomationRun } from "@/api/automations";
 import type { DocumentInfo } from "@/api/client";
 
-const STEPS = ["intake", "plan", "suggest", "approve", "export"] as const;
+const STEPS = ["intake", "plan", "ocr", "suggest", "approve", "export"] as const;
 
 /** What the owner's automation did with this document (0.7.0, ADR-0019); only steps,
  * statuses and reasons, never content. Nothing is shown without an automation. */

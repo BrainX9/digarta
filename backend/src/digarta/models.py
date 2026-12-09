@@ -27,7 +27,7 @@ from digarta.paperless.models import (
     PaperlessInstance,
     PaperlessMetadata,
 )
-from digarta.processing.models import DocumentText
+from digarta.processing.models import DocumentOcrPage, DocumentText, OcrRun
 from digarta.rules.models import AutomationRule, AutomationRun, LearnedRule, RevisionCorrection
 from digarta.users.models import User
 
@@ -44,6 +44,7 @@ __all__ = [
     "DocumentChatLock",
     "DocumentChatMessage",
     "DocumentExport",
+    "DocumentOcrPage",
     "DocumentRevision",
     "DocumentText",
     "EmailAttachment",
@@ -54,6 +55,7 @@ __all__ = [
     "InvoiceSync",
     "LearnedRule",
     "LoginThrottle",
+    "OcrRun",
     "PaperlessCheckThrottle",
     "PaperlessConnection",
     "PaperlessInstance",

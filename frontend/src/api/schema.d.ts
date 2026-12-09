@@ -95,6 +95,27 @@ export interface paths {
         patch: operations["update_model_api_v1_admin_ai_providers__provider_id__models__model_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/ai-providers/{provider_id}/models/{model_id}/ocr-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Ocr Model
+         * @description Send a synthetic image with a known number (never a user's document) and check that
+         *     the model reads it (0.8.0). Counts against the outbound check limit.
+         */
+        post: operations["test_ocr_model_api_v1_admin_ai_providers__provider_id__models__model_id__ocr_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/paperless-instances": {
         parameters: {
             query?: never;
@@ -308,6 +329,27 @@ export interface paths {
          *     document (ADR-0014). Only a hint for the UI: every transfer is checked again on the server.
          */
         get: operations["available_models_api_v1_ai_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/ocr-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Available Ocr Models
+         * @description OCR models every user may choose (0.8.0); with ``document_id`` each says whether the
+         *     privacy policy lets it receive that document's page images.
+         */
+        get: operations["available_ocr_models_api_v1_ai_ocr_models_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -601,6 +643,30 @@ export interface paths {
          * @description Transfer the approved revision to Paperless-ngx; the state shows the progress.
          */
         post: operations["start_export_api_v1_documents__document_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Ocr
+         * @description The document's latest OCR run, or null.
+         */
+        get: operations["latest_ocr_api_v1_documents__document_id__ocr_get"];
+        put?: never;
+        /**
+         * Start Ocr
+         * @description Recognise the text of the pages with an OCR model; the original stays unchanged.
+         */
+        post: operations["start_ocr_api_v1_documents__document_id__ocr_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1434,6 +1500,7 @@ export interface components {
             consequences: (components["schemas"]["SetCorrespondent"] | components["schemas"]["SetDocumentType"] | components["schemas"]["AddTags"] | components["schemas"]["SetCustomField"] | components["schemas"]["SetTask"])[];
             /** Instance Id */
             instance_id?: string | null;
+            ocr?: components["schemas"]["OcrAction"] | null;
             /** Privacy Class */
             privacy_class?: number | null;
             /**
@@ -1589,7 +1656,7 @@ export interface components {
         AutomationBody: {
             actions: components["schemas"]["Actions"];
             /** Conditions */
-            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[];
+            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"] | components["schemas"]["MissingTextLayer"])[];
             /** Name */
             name: string;
         };
@@ -1598,7 +1665,7 @@ export interface components {
             /** @description None if the stored rule is no longer valid */
             actions: components["schemas"]["Actions"] | null;
             /** Conditions */
-            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[];
+            conditions: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"] | components["schemas"]["MissingTextLayer"])[];
             /**
              * Created At
              * Format: date-time
@@ -1816,7 +1883,7 @@ export interface components {
         ChangeAutomation: {
             actions?: components["schemas"]["Actions"] | null;
             /** Conditions */
-            conditions?: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"])[] | null;
+            conditions?: (components["schemas"]["TitleContains"] | components["schemas"]["TextContains"] | components["schemas"]["SenderIs"] | components["schemas"]["SourceIs"] | components["schemas"]["ApiKeyIs"] | components["schemas"]["FileKindIs"] | components["schemas"]["MissingTextLayer"])[] | null;
             /** Enabled */
             enabled?: boolean | null;
             /** Name */
@@ -2028,9 +2095,19 @@ export interface components {
             max_output_tokens?: number | null;
             /** Name */
             name: string;
+            /**
+             * Ocr Enabled
+             * @description Text recognition from page images (needs image input)
+             */
+            ocr_enabled?: boolean | null;
             /** @description Confirmed by the admin for exactly this connection */
             privacy_class?: components["schemas"]["PrivacyClass"] | null;
             structured_output?: components["schemas"]["StructuredOutput"] | null;
+            /**
+             * Text Enabled
+             * @description Suggestions and chat
+             */
+            text_enabled?: boolean | null;
             /** Timeout Seconds */
             timeout_seconds?: number | null;
             /**
@@ -2715,6 +2792,17 @@ export interface components {
              */
             refreshing: boolean;
         };
+        /**
+         * MissingTextLayer
+         * @description At least one page has no text layer of its own (0.8.0): Tesseract had to recognise it.
+         */
+        MissingTextLayer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "missing_text";
+        };
         /** ModelInfo */
         ModelInfo: {
             /** Context Tokens */
@@ -2732,9 +2820,21 @@ export interface components {
             max_output_tokens: number;
             /** Name */
             name: string;
+            /**
+             * Ocr Enabled
+             * @description Used for text recognition (0.8.0)
+             * @default false
+             */
+            ocr_enabled: boolean;
             /** @description 1 green (strict) to 3 red; null = not classified: no document data */
             privacy_class: components["schemas"]["PrivacyClass"] | null;
             structured_output: components["schemas"]["StructuredOutput"];
+            /**
+             * Text Enabled
+             * @description Used for suggestions and chat
+             * @default true
+             */
+            text_enabled: boolean;
             /** Timeout Seconds */
             timeout_seconds: number;
         };
@@ -2748,9 +2848,19 @@ export interface components {
             enabled?: boolean | null;
             /** Max Output Tokens */
             max_output_tokens?: number | null;
+            /**
+             * Ocr Enabled
+             * @description Text recognition from page images (needs image input)
+             */
+            ocr_enabled?: boolean | null;
             /** @description Confirmed by the admin for exactly this connection */
             privacy_class?: components["schemas"]["PrivacyClass"] | null;
             structured_output?: components["schemas"]["StructuredOutput"] | null;
+            /**
+             * Text Enabled
+             * @description Suggestions and chat
+             */
+            text_enabled?: boolean | null;
             /** Timeout Seconds */
             timeout_seconds?: number | null;
             /**
@@ -2817,6 +2927,92 @@ export interface components {
              */
             notes: components["schemas"]["NoteInfo"][];
         };
+        /**
+         * OcrAction
+         * @description Recognise the text with an OCR model (0.8.0, ADR-0023) before the suggestion:
+         *     ``missing``: only pages without a text layer; ``all``: every page.
+         */
+        OcrAction: {
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+            /**
+             * Scope
+             * @default missing
+             * @enum {string}
+             */
+            scope: "missing" | "all";
+        };
+        /** OcrConflict */
+        OcrConflict: {
+            /** Detail */
+            detail: string;
+        };
+        /** OcrRunInfo */
+        OcrRunInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Id */
+            model_id: string | null;
+            /**
+             * Origin
+             * @description manual or automation
+             */
+            origin: string;
+            /** Pages Done */
+            pages_done: number;
+            /** Pages Total */
+            pages_total: number;
+            /** Scope */
+            scope: string;
+            /**
+             * Status
+             * @description queued, running, done, partial, failed or refused
+             */
+            status: string;
+        };
+        /** OcrStartRequest */
+        OcrStartRequest: {
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+            /**
+             * Scope
+             * @description missing: pages without a text layer; all: every page
+             * @default missing
+             * @enum {string}
+             */
+            scope: "missing" | "all";
+        };
+        /** OcrTestResult */
+        OcrTestResult: {
+            /**
+             * Ok
+             * @description The model read the test number from a synthetic image
+             */
+            ok: boolean;
+            /**
+             * Text
+             * @description What the model recognised (first 200 characters)
+             */
+            text: string;
+        };
         /** OpenTotal */
         OpenTotal: {
             /**
@@ -2841,7 +3037,11 @@ export interface components {
         PageText: {
             /** Page */
             page: number;
-            source: components["schemas"]["TextSource"];
+            /**
+             * Source
+             * @description native (text layer), ocr (Tesseract) or ocr_model (an OCR model, 0.8.0)
+             */
+            source: components["schemas"]["TextSource"] | "ocr_model";
             /** Text */
             text: string;
         };
@@ -4180,6 +4380,71 @@ export interface operations {
             };
         };
     };
+    test_ocr_model_api_v1_admin_ai_providers__provider_id__models__model_id__ocr_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrTestResult"];
+                };
+            };
+            /** @description Unknown provider or model */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken, model_exists, key_unreadable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_url, invalid_limits */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many outbound checks */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unreachable, timeout, invalid_response, rate_limited */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description encryption_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_instances_api_v1_admin_paperless_instances_get: {
         parameters: {
             query?: never;
@@ -4728,6 +4993,44 @@ export interface operations {
         };
     };
     available_models_api_v1_ai_models_get: {
+        parameters: {
+            query?: {
+                document_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableModel"][];
+                };
+            };
+            /** @description document_id is unknown or not the user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    available_ocr_models_api_v1_ai_ocr_models_get: {
         parameters: {
             query?: {
                 document_id?: string | null;
@@ -5584,6 +5887,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    latest_ocr_api_v1_documents__document_id__ocr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrRunInfo"] | null;
+                };
+            };
+            /** @description Unknown document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_ocr_api_v1_documents__document_id__ocr_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OcrStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrRunInfo"];
+                };
+            };
+            /** @description Unknown document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_pdf, wrong_state, model_unavailable, external_disabled, model_unclassified, privacy_class, ocr_running or nothing_to_recognise */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrConflict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

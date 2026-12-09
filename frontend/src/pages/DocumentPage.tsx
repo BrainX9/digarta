@@ -8,6 +8,7 @@ import { api, type DocumentInfo } from "@/api/client";
 import { DOCUMENT_POLL_MS, IN_PROGRESS_STATES } from "@/api/queries";
 import { EmailAttachments } from "@/components/EmailAttachments";
 import { EDITABLE_STATES, MetadataEditor } from "@/components/MetadataEditor";
+import { OcrPanel } from "@/components/OcrPanel";
 import { PdfPreview } from "@/components/PdfPreview";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RetryButton } from "@/components/RetryButton";
@@ -152,6 +153,7 @@ function DocumentView({ document }: { document: DocumentInfo }) {
             <h2 className="mb-3 text-lg font-semibold text-slate-900">
               {t("documents.detail.text")}
             </h2>
+            <OcrPanel document={document} />
             <DocumentTexts documentId={document.id} ready={!processing} />
           </Card>
         </div>
@@ -194,6 +196,11 @@ function DocumentTexts({ documentId, ready }: { documentId: string; ready: boole
             {page.source === "ocr" && (
               <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-900">
                 {t("documents.detail.ocr")}
+              </span>
+            )}
+            {page.source === "ocr_model" && (
+              <span className="ml-2 rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">
+                {t("documents.detail.ocrModel")}
               </span>
             )}
           </h3>
