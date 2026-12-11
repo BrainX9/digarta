@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+Update: back up as usual (database, data volume and the key file), set `DIGARTA_VERSION=0.8.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migrations 0032 to 0034 run automatically:
+
+- purged documents no longer block a new upload of the same file;
+- existing AI models stay used for suggestions and chat and do no OCR until an admin enables it;
+- chat proposals can be rejected.
+
+Please note before updating:
+
+- **API clients:** `POST /api/v1/documents/upload` answers **201** for a new document and **200** with `"duplicate": true` for a file you already uploaded (was 202 and 409). Scripts that check for exactly 202 or 409 must be adapted; the Apple Shortcuts from the guide keep working. Scan apps such as ScanPush now get an unambiguous confirmation (`docs/guides/scan-apps.md`).
+- **Long AI provider keys** that were cut at 512 characters before cannot be recovered: enter them again under Administration → AI providers.
+- **OCR models** are optional and need no extra container; without them nothing changes (`docs/guides/ocr-models.md`).
+- Previews of scans that stayed empty work again without reprocessing.
+
 ### Added
 
 - **OCR models** (ADR-0023): models of your AI providers with image input, for example in LM Studio on a Mac, in Ollama or at an LLM host, can recognise the text of scanned pages much better than Tesseract. No extra container is needed.
