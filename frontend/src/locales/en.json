@@ -472,7 +472,9 @@
       "rulesTitle_one": "From {{count}} learned rule",
       "rulesTitle_other": "From {{count}} learned rules",
       "tagsByRule": "Added by rules: {{names}}"
-    }
+    },
+    "titleAlternative": "AI suggestion for the title: “{{title}}”",
+    "useTitle": "Use it"
   },
   "ai": {
     "title": "AI providers",
@@ -617,9 +619,21 @@
       "wrong_state": "The document cannot be changed in its current state.",
       "revision_outdated": "The document changed meanwhile; please try again.",
       "too_many_revisions": "The document has too many revisions.",
-      "invalid_metadata": "The current metadata no longer match Paperless-ngx; please correct them in the form."
+      "invalid_metadata": "The current metadata no longer match Paperless-ngx; please correct them in the form.",
+      "rejected": "This proposal was rejected."
     },
-    "model": "AI model for the chat"
+    "model": "AI model for the chat",
+    "reject": "Reject",
+    "status": {
+      "open": "open",
+      "applied": "applied (revision {{revision}})",
+      "rejected": "rejected"
+    },
+    "columns": {
+      "field": "Field",
+      "before": "before",
+      "after": "new"
+    }
   },
   "invoices": {
     "title": "Invoices",

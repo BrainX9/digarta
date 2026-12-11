@@ -49,6 +49,9 @@ class ChatMessageInfo(BaseModel):
     report: list[FieldErrorInfo] = Field(default_factory=list)
     error_code: str | None = None
     applied_revision: int | None = None
+    rejected_at: datetime | None = Field(
+        default=None, description="The owner declined the proposal (0.8.0)"
+    )
     instance_id: uuid.UUID | None = Field(
         default=None, description="The Paperless-ngx instance the answer refers to"
     )
@@ -67,6 +70,7 @@ class ChatMessageInfo(BaseModel):
             report=[FieldErrorInfo(**r) for r in message.report or []],
             error_code=message.error_code,
             applied_revision=message.applied_revision,
+            rejected_at=message.rejected_at,
             instance_id=message.instance_id,
         )
 
@@ -190,7 +194,7 @@ async def send_chat_message(
         200: {"model": SavedRevisionInfo, "description": "Unchanged: the current revision"},
         409: {
             "model": MetadataProblem,
-            "description": "no_proposal, already_applied, outdated, wrong_state, "
+            "description": "no_proposal, already_applied, rejected, outdated, wrong_state, "
             "revision_outdated, too_many_revisions, or invalid_metadata with field errors "
             "(the current revision no longer matches the Paperless-ngx metadata)",
         },
@@ -222,3 +226,28 @@ async def apply_chat_proposal(
     if not saved.created:
         return JSONResponse(status_code=status.HTTP_200_OK, content=info.model_dump(mode="json"))
     return info
+
+
+@router.post(
+    "/{document_id}/chat/{message_id}/reject",
+    response_model=ChatMessageInfo,
+    responses={
+        **_ERRORS,
+        409: {"model": MetadataProblem, "description": "no_proposal or already_applied"},
+    },
+)
+async def reject_chat_proposal(
+    document_id: uuid.UUID,
+    message_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    now: Now,
+) -> ChatMessageInfo | JSONResponse:
+    """Decline the answer's proposal (0.8.0); the metadata stay as they are."""
+    try:
+        message = await chat.reject_proposal(db, principal, document_id, message_id, now=now)
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found") from None
+    except chat.ChatError as exc:
+        return problem(exc.reason, [], status.HTTP_409_CONFLICT)
+    return ChatMessageInfo.of(message)

@@ -307,7 +307,8 @@ function SuggestionNotice({
       item.field !== "text" &&
       item.field !== "task" &&
       item.code !== "new_correspondent" &&
-      item.code !== "rule_conflict",
+      item.code !== "rule_conflict" &&
+      item.code !== "alternative",
   );
   const conflicts = revision.report.filter((item) => item.code === "rule_conflict");
   const newCorrespondent = revision.report.find((item) => item.code === "new_correspondent");
@@ -507,6 +508,10 @@ function MetadataForm({
       : (current?.instance_id ?? (instances.length === 1 ? (instances[0]?.id ?? "") : "")),
   );
   const [draft, setDraft] = useState<Draft>(initial);
+  // 0.8.0: the AI's title when the current one was kept (meaningful file name or own title).
+  const titleAlternative = current?.report.find(
+    (item) => item.field === "title" && item.code === "alternative",
+  )?.name;
   const [errors, setErrors] = useState<FieldErrorInfo[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -614,6 +619,21 @@ function MetadataForm({
               update({ title });
             }}
           />
+          {titleAlternative && titleAlternative !== draft.title && (
+            <p className="-mt-2 flex flex-wrap items-center gap-2 text-sm text-violet-900">
+              {t("metadata.titleAlternative", { title: titleAlternative })}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  update({ title: titleAlternative });
+                }}
+              >
+                {t("metadata.useTitle")}
+              </Button>
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               id="meta-created"

@@ -424,6 +424,8 @@ async def apply_proposal(
         raise ChatError("no_proposal")
     if message.applied_revision is not None:
         raise ChatError("already_applied")
+    if message.rejected_at is not None:
+        raise ChatError("rejected")
     current = await _current(db, document)
     if current is not None and current.instance_id != message.instance_id:
         raise ChatError("outdated")
@@ -444,3 +446,34 @@ async def apply_proposal(
     message.applied_revision = saved.revision.number
     await db.commit()
     return saved
+
+
+async def reject_proposal(
+    db: AsyncSession,
+    principal: Principal,
+    document_id: uuid.UUID,
+    message_id: uuid.UUID,
+    *,
+    now: datetime,
+) -> DocumentChatMessage:
+    """Decline an answer's proposal (0.8.0): nothing changes in the metadata, and the
+    proposal can no longer be applied. Repeating it is harmless."""
+    document = await _owned(db, principal, document_id)
+    message = await db.scalar(
+        select(DocumentChatMessage)
+        .where(
+            DocumentChatMessage.id == message_id,
+            DocumentChatMessage.document_id == document.id,
+        )
+        .with_for_update()
+    )
+    if message is None:
+        raise ObjectNotFoundError
+    if message.role != ChatRole.ASSISTANT.value or not message.proposal:
+        raise ChatError("no_proposal")
+    if message.applied_revision is not None:
+        raise ChatError("already_applied")
+    if message.rejected_at is None:
+        message.rejected_at = now
+        await db.commit()
+    return message

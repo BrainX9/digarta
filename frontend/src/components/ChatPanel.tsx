@@ -1,17 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   applyChatProposal,
   chatQueryKey,
+  rejectChatProposal,
   sendChatMessage,
   useChat,
   type ChatMessageInfo,
 } from "@/api/chat";
-import type { DocumentInfo, PaperlessMetadataView } from "@/api/client";
-import { useAIModels, usePaperlessMetadata } from "@/api/revisions";
+import type { DocumentInfo, PaperlessMetadataView, RevisionContent } from "@/api/client";
+import { useAIModels, usePaperlessMetadata, useRevisions } from "@/api/revisions";
 import { ModelPicker, preselect, rememberModel } from "@/components/Privacy";
 import { NewCorrespondent } from "@/components/NewCorrespondent";
 import { TaskReason } from "@/components/TaskReason";
@@ -52,9 +53,18 @@ export function ChatPanel({
   const [message, setMessage] = useState<string | null>(null);
   const instance = currentInstance ?? instanceId;
   const metadata = usePaperlessMetadata(instance);
+  const revisions = useRevisions(document.id, document.revision);
+  const currentContent = revisions.data?.[0]?.content;
+  const scroller = useRef<HTMLOListElement>(null);
 
   const messages = history.data ?? [];
   const canChat = CHATTABLE.has(document.state) && (models.data?.length ?? 0) > 0;
+
+  // Keep the newest message in view (0.8.0).
+  useEffect(() => {
+    const element = scroller.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [messages.length, pending, streamed]);
   if (!canChat && messages.length === 0) return null;
   const chosen = preselect(models.data ?? [], modelId);
 
@@ -97,13 +107,18 @@ export function ChatPanel({
       </h3>
       <p className="text-xs text-slate-600">{t("chat.intro")}</p>
       {(messages.length > 0 || pending) && (
-        <ol className="space-y-2" aria-label={t("chat.history")}>
+        <ol
+          ref={scroller}
+          className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-md bg-slate-50 p-3"
+          aria-label={t("chat.history")}
+        >
           {messages.map((entry) => (
             <ChatEntry
               key={entry.id}
               entry={entry}
               document={document}
               metadata={metadata.data}
+              current={currentContent}
               canApply={CHATTABLE.has(document.state) || document.state === "APPROVED"}
               instanceName={instances.find((i) => i.id === entry.instance_id)?.name}
               onError={setMessage}
@@ -111,14 +126,8 @@ export function ChatPanel({
           ))}
           {pending && (
             <>
-              <li className="ml-8 rounded-md bg-blue-50 p-2 text-sm whitespace-pre-wrap text-slate-900">
-                {pending}
-              </li>
-              <li
-                className="mr-8 rounded-md bg-slate-50 p-2 text-sm whitespace-pre-wrap text-slate-900"
-                aria-live="polite"
-                aria-busy={busy}
-              >
+              <li className={USER_BUBBLE}>{pending}</li>
+              <li className={ASSISTANT_BUBBLE} aria-live="polite" aria-busy={busy}>
                 {streamed || t("chat.thinking")}
               </li>
             </>
@@ -181,10 +190,16 @@ export function ChatPanel({
   );
 }
 
+const USER_BUBBLE =
+  "max-w-[85%] self-end rounded-2xl rounded-br-sm bg-blue-800 px-3 py-2 text-sm whitespace-pre-wrap text-white";
+const ASSISTANT_BUBBLE =
+  "max-w-[85%] self-start rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3 py-2 text-sm whitespace-pre-wrap text-slate-900";
+
 function ChatEntry({
   entry,
   document,
   metadata,
+  current,
   canApply,
   instanceName,
   onError,
@@ -192,6 +207,7 @@ function ChatEntry({
   entry: ChatMessageInfo;
   document: DocumentInfo;
   metadata: PaperlessMetadataView | undefined;
+  current: RevisionContent | undefined;
   canApply: boolean;
   instanceName: string | undefined;
   onError: (message: string | null) => void;
@@ -202,18 +218,19 @@ function ChatEntry({
 
   if (entry.role === "user") {
     return (
-      <li className="ml-8 rounded-md bg-blue-50 p-2 text-sm whitespace-pre-wrap text-slate-900">
+      <li className={USER_BUBBLE}>
         <span className="sr-only">{t("chat.you")}: </span>
         {entry.content}
       </li>
     );
   }
-  const changes = entry.proposal ? describe(t, entry.proposal, metadata) : [];
+  const changes = entry.proposal ? describe(t, entry.proposal, metadata, current) : [];
   const dropped = (entry.report ?? []).filter(
     (item) => item.field !== "text" && item.field !== "task" && item.code !== "new_correspondent",
   );
   const newCorrespondent = (entry.report ?? []).find((item) => item.code === "new_correspondent");
   const task = (entry.report ?? []).find((item) => item.field === "task");
+  const status = entry.applied_revision ? "applied" : entry.rejected_at ? "rejected" : "open";
 
   async function onApply() {
     setBusy(true);
@@ -226,55 +243,98 @@ function ChatEntry({
     await queryClient.invalidateQueries({ queryKey: ["documents"] });
   }
 
+  async function onReject() {
+    setBusy(true);
+    onError(null);
+    const ok = await rejectChatProposal(document.id, entry.id);
+    setBusy(false);
+    if (!ok) onError(t("metadata.conflicts.error"));
+    await queryClient.invalidateQueries({ queryKey: chatQueryKey(document.id) });
+  }
+
   return (
-    <li className="mr-8 space-y-1 rounded-md bg-slate-50 p-2 text-sm text-slate-900">
-      <span className="sr-only">{t("chat.assistant")}: </span>
-      {entry.error_code ? (
-        <p className="text-red-800">
-          {t(`documents.errors.${entry.error_code}`, { defaultValue: t("chat.failed") })}
-        </p>
-      ) : (
-        <p className="whitespace-pre-wrap">{entry.content}</p>
-      )}
-      {entry.ai_external && <p className="text-xs text-amber-900">{t("chat.external")}</p>}
+    <li className="flex flex-col gap-2 self-start sm:max-w-[85%]">
+      <div className={`${ASSISTANT_BUBBLE} max-w-full`}>
+        <span className="sr-only">{t("chat.assistant")}: </span>
+        {entry.error_code ? (
+          <p className="text-red-800">
+            {t(`documents.errors.${entry.error_code}`, { defaultValue: t("chat.failed") })}
+          </p>
+        ) : (
+          <p>{entry.content}</p>
+        )}
+        {entry.ai_external && <p className="mt-1 text-xs text-amber-900">{t("chat.external")}</p>}
+      </div>
       {changes.length > 0 && (
-        <div className="rounded border border-violet-200 bg-violet-50 p-2">
-          <p className="font-medium text-violet-900">{t("chat.proposal")}</p>
-          <ul className="list-disc pl-5 text-violet-900">
-            {changes.map(([label, value]) => (
-              <li key={label}>
-                {label}: {value}
-              </li>
-            ))}
-          </ul>
+        <section
+          aria-label={t("chat.proposal")}
+          className={`rounded-lg border bg-white p-3 text-sm text-slate-900 ${CARD_BORDER[status]}`}
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-medium">{t("chat.proposal")}</h4>
+            <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${BADGE[status]}`}>
+              {status === "applied"
+                ? t("chat.status.applied", { revision: entry.applied_revision })
+                : t(`chat.status.${status}`)}
+            </span>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-slate-600">
+              <tr>
+                <th scope="col" className="pr-3 pb-1 font-normal">
+                  {t("chat.columns.field")}
+                </th>
+                <th scope="col" className="pr-3 pb-1 font-normal">
+                  {t("chat.columns.before")}
+                </th>
+                <th scope="col" className="pb-1 font-normal">
+                  {t("chat.columns.after")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {changes.map(([label, before, after]) => (
+                <tr key={label} className="border-t border-slate-100 align-top">
+                  <th scope="row" className="py-1 pr-3 font-normal text-slate-600">
+                    {label}
+                  </th>
+                  <td className="py-1 pr-3 break-words text-slate-600">{before}</td>
+                  <td
+                    className={`py-1 break-words ${before === after ? "" : "font-medium text-violet-900"}`}
+                  >
+                    {after}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {task && (
             <div className="mt-1 text-xs text-violet-900">
               <TaskReason reason={task.reason} />
             </div>
           )}
           {dropped.length > 0 && (
-            <p className="mt-1 text-xs text-violet-900">
+            <p className="mt-1 text-xs text-slate-600">
               {t("chat.dropped", { fields: dropped.map((item) => item.field).join(", ") })}
             </p>
           )}
-          {entry.applied_revision ? (
-            <p className="mt-1 text-xs text-green-800">
-              {t("chat.applied", { revision: entry.applied_revision })}
-            </p>
-          ) : (
-            canApply && (
+          {status === "open" && canApply && (
+            <div className="mt-2 flex gap-2">
+              <Button type="button" size="sm" disabled={busy} onClick={() => void onApply()}>
+                {t("chat.apply")}
+              </Button>
               <Button
                 type="button"
                 size="sm"
-                className="mt-2"
+                variant="outline"
                 disabled={busy}
-                onClick={() => void onApply()}
+                onClick={() => void onReject()}
               >
-                {t("chat.apply")}
+                {t("chat.reject")}
               </Button>
-            )
+            </div>
           )}
-        </div>
+        </section>
       )}
       {newCorrespondent && canApply && document.revision > 0 && entry.instance_id && (
         <NewCorrespondent
@@ -289,51 +349,70 @@ function ChatEntry({
   );
 }
 
+const BADGE = {
+  open: "bg-blue-100 text-blue-900",
+  applied: "bg-green-100 text-green-900",
+  rejected: "bg-slate-200 text-slate-700",
+} as const;
+const CARD_BORDER = {
+  open: "border-blue-300",
+  applied: "border-green-300",
+  rejected: "border-slate-300",
+} as const;
+
 function asText(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
 }
 
-/** Readable "field: new value" lines of a proposal, with names from Paperless-ngx. */
+/** Rows "field | before | after" of a proposal, with names from Paperless-ngx (0.8.0). */
 function describe(
   t: TFunction,
   proposal: Record<string, unknown>,
   metadata: PaperlessMetadataView | undefined,
-): [string, string][] {
+  current: RevisionContent | undefined,
+): [string, string, string][] {
   const name = (items: { id: number; name: string }[] | undefined, id: unknown) =>
     id === null || id === undefined
       ? t("metadata.none")
       : (items?.find((item) => item.id === id)?.name ?? `#${asText(id)}`);
-  const lines: [string, string][] = [];
-  if ("title" in proposal) lines.push([t("metadata.title"), asText(proposal.title)]);
+  const text = (value: unknown) =>
+    value === null || value === undefined || value === "" ? "–" : asText(value);
+  const tags = (ids: unknown) =>
+    Array.isArray(ids) && ids.length > 0
+      ? ids.map((id) => name(metadata?.tags, id)).join(", ")
+      : t("metadata.none");
+  const rows: [string, string, string][] = [];
+  if ("title" in proposal)
+    rows.push([t("metadata.title"), text(current?.title), text(proposal.title)]);
   if ("created" in proposal)
-    lines.push([t("metadata.created"), proposal.created ? asText(proposal.created) : "–"]);
+    rows.push([t("metadata.created"), text(current?.created), text(proposal.created)]);
   if ("correspondent" in proposal)
-    lines.push([
+    rows.push([
       t("metadata.correspondent"),
+      name(metadata?.correspondents, current?.correspondent),
       name(metadata?.correspondents, proposal.correspondent),
     ]);
   if ("document_type" in proposal)
-    lines.push([
+    rows.push([
       t("metadata.documentType"),
+      name(metadata?.document_types, current?.document_type),
       name(metadata?.document_types, proposal.document_type),
     ]);
   if (Array.isArray(proposal.tags))
-    lines.push([
-      t("chat.tags"),
-      proposal.tags.map((id) => name(metadata?.tags, id)).join(", ") || t("metadata.none"),
-    ]);
+    rows.push([t("chat.tags"), tags(current?.tags), tags(proposal.tags)]);
   const fields = proposal.custom_fields;
   if (fields && typeof fields === "object") {
     for (const [id, value] of Object.entries(fields as Record<string, unknown>)) {
       const field = metadata?.custom_fields.find((f) => String(f.id) === id);
-      const option = field?.select_options.find((o) => o.id === value);
-      lines.push([
-        field?.name ?? `#${id}`,
-        option ? option.label : value === null ? "–" : asText(value),
-      ]);
+      const show = (raw: unknown) => {
+        const option = field?.select_options.find((o) => o.id === raw);
+        return option ? option.label : text(raw);
+      };
+      const before = current?.custom_fields.find((f) => String(f.field) === id)?.value;
+      rows.push([field?.name ?? `#${id}`, show(before), show(value)]);
     }
   }
-  return lines;
+  return rows;
 }

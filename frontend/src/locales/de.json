@@ -472,7 +472,9 @@
       "rulesTitle_one": "Aus {{count}} gelernten Regel",
       "rulesTitle_other": "Aus {{count}} gelernten Regeln",
       "tagsByRule": "Von Regeln ergänzt: {{names}}"
-    }
+    },
+    "titleAlternative": "KI-Vorschlag für den Titel: „{{title}}“",
+    "useTitle": "Übernehmen"
   },
   "ai": {
     "title": "KI-Anbieter",
@@ -617,9 +619,21 @@
       "wrong_state": "Das Dokument kann in seinem jetzigen Zustand nicht geändert werden.",
       "revision_outdated": "Das Dokument wurde inzwischen geändert; bitte erneut versuchen.",
       "too_many_revisions": "Das Dokument hat zu viele Revisionen.",
-      "invalid_metadata": "Die aktuellen Metadaten passen nicht mehr zu Paperless-ngx; bitte im Formular korrigieren."
+      "invalid_metadata": "Die aktuellen Metadaten passen nicht mehr zu Paperless-ngx; bitte im Formular korrigieren.",
+      "rejected": "Dieser Vorschlag wurde abgelehnt."
     },
-    "model": "KI-Modell für den Chat"
+    "model": "KI-Modell für den Chat",
+    "reject": "Ablehnen",
+    "status": {
+      "open": "offen",
+      "applied": "übernommen (Revision {{revision}})",
+      "rejected": "abgelehnt"
+    },
+    "columns": {
+      "field": "Feld",
+      "before": "bisher",
+      "after": "neu"
+    }
   },
   "invoices": {
     "title": "Rechnungen",

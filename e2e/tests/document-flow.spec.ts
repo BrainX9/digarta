@@ -1,5 +1,7 @@
 // Upload → OCR → AI suggestion → chat → manual review → approval → transfer, against the real
 // stack with a real Paperless-ngx and a simulated AI provider (#36, ADR-0003).
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
 
 const PAPERLESS = process.env.E2E_PAPERLESS_URL ?? "http://127.0.0.1:8033";
@@ -88,12 +90,17 @@ test("a document goes from upload to Paperless-ngx only with explicit approval",
   await page.getByRole("link", { name: "Dokumente" }).click();
   await page
     .locator('input[type="file"]')
-    .setInputFiles("fixtures/rechnung-musterbank.pdf");
+    // Uploaded under a generic scanner name: the AI title replaces it (0.8.0, ADR-0024).
+    .setInputFiles({
+      name: "scan_0001.pdf",
+      mimeType: "application/pdf",
+      buffer: readFileSync("fixtures/rechnung-musterbank.pdf"),
+    });
   await expect(page.getByText("Bereit zur Analyse").first()).toBeVisible({
     timeout: 120_000,
   });
   await page
-    .getByRole("link", { name: "rechnung-musterbank.pdf" })
+    .getByRole("link", { name: "scan_0001.pdf" })
     .first()
     .click();
   await expect(page.getByText("RECHNUNG Nr. 4711")).toBeVisible(); // extracted text
@@ -145,9 +152,12 @@ test("a document goes from upload to Paperless-ngx only with explicit approval",
   expect(states.size).toBeGreaterThan(1);
   for (const state of states) expect(reply.startsWith(state)).toBe(true);
   await expect(chat.getByText(reply)).toBeVisible();
-  await expect(chat.getByText("Status: Offen")).toBeVisible();
-  await chat.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(chat.getByText("Als Revision 2 übernommen.")).toBeVisible();
+  // The proposal card (0.8.0): one row per field with the previous and the new value.
+  const card = chat.getByRole("region", { name: "Vorgeschlagene Änderungen" });
+  await expect(card.getByRole("row", { name: /^Status/ })).toContainText("Offen");
+  await expect(card.getByText("offen", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(card.getByText("übernommen (Revision 2)")).toBeVisible();
 
   // A manual change → revision 3; the history shows what changed.
   await form

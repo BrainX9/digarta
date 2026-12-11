@@ -194,12 +194,16 @@ describe("chat", () => {
     const history = within(panel).getByRole("list", { name: "Chat history" });
     expect(within(history).getByText("Korrespondent ist die Musterbank")).toBeInTheDocument();
     release();
-    expect(await within(panel).findByText("Proposed changes")).toBeInTheDocument();
-    expect(within(panel).getByText("Correspondent: Musterbank")).toBeInTheDocument();
-    expect(within(panel).getByText("Title: Rechnung Musterbank")).toBeInTheDocument();
-    expect(within(panel).getByText("Tags: Steuer")).toBeInTheDocument();
-    expect(within(panel).getByText("Status: Offen")).toBeInTheDocument();
-    expect(within(panel).getByText("Betrag: EUR12.50")).toBeInTheDocument();
+    const card = await within(panel).findByRole("region", { name: "Proposed changes" });
+    expect(within(card).getByText("open")).toBeInTheDocument(); // status badge (0.8.0)
+    // One row per field: field | before | new.
+    const row = (field: string) => within(card).getByRole("row", { name: new RegExp(`^${field}`) });
+    expect(row("Correspondent")).toHaveTextContent(/Musterbank$/);
+    expect(row("Title")).toHaveTextContent(/Rechnung Musterbank$/);
+    expect(row("Tags")).toHaveTextContent(/Steuer$/);
+    expect(row("Status")).toHaveTextContent(/Offen$/);
+    expect(row("Betrag")).toHaveTextContent(/EUR12\.50$/);
+    expect(within(card).getByRole("button", { name: "Reject" })).toBeEnabled();
     expect(within(panel).getByText(/Left out because not valid: tags\[1\]/)).toBeInTheDocument();
     const post = requests.find((r) => r.url.endsWith("/chat") && r.method === "POST");
     expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
@@ -211,8 +215,9 @@ describe("chat", () => {
     expect(within(panel).getByLabelText("Your message")).toHaveValue("");
 
     await user.click(within(panel).getByRole("button", { name: "Apply" }));
-    expect(await within(panel).findByText("Applied as revision 2.")).toBeInTheDocument();
+    expect(await within(panel).findByText("applied (revision 2)")).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
   });
 
   it("shows the live text while it streams", async () => {
@@ -295,6 +300,42 @@ describe("chat", () => {
     await user.type(within(panel).getByLabelText("Your message"), "Nochmal");
     await user.click(within(panel).getByRole("button", { name: "Send" }));
     expect(await within(panel).findByText(/Something went wrong/)).toBeInTheDocument();
+  });
+
+  it("shows the previous value next to the new one and can reject a proposal (0.8.0)", async () => {
+    const proposal = message({
+      id: "c9",
+      content: "Neuer Titel und Korrespondent",
+      instance_id: INSTANCE,
+      proposal: { title: "Rechnung Musterbank", correspondent: 1 },
+    });
+    const state = { doc: doc(), chat: [proposal] };
+    const requests = api(state, {
+      [`POST ${DOC_URL}/chat/c9/reject`]: () => {
+        state.chat = [{ ...proposal, rejected_at: "2026-12-09T10:00:00Z" }];
+        return json(state.chat[0]);
+      },
+    });
+    await renderApp(`/documents/${ID}`);
+    const card = await screen.findByRole("region", { name: "Proposed changes" });
+    const title = within(card).getByRole("row", { name: /^Title/ });
+    expect(
+      within(title)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Rechnung", "Rechnung Musterbank"]);
+    const correspondent = within(card).getByRole("row", { name: /^Correspondent/ });
+    expect(
+      within(correspondent)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    ).toEqual(["– none –", "Musterbank"]);
+    const user = userEvent.setup();
+    await user.click(within(card).getByRole("button", { name: "Reject" }));
+    expect(await within(card).findByText("rejected")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    const post = requests.find((r) => r.url.endsWith("/reject"));
+    expect(post?.headers.get(CSRF_HEADER)).toBe("csrf-123");
   });
 
   it("is hidden without models and history, and read-only when not editable", async () => {

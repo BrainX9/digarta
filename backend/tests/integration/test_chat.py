@@ -612,3 +612,31 @@ async def test_chat_reason_only_where_the_answer_sets_the_task(
     second = _events(_send(web, document_id, model_id, "Titel Neu"))[-1][1]
     assert second["proposal"] == {"title": "Neu"}
     assert second["report"] == []
+
+
+async def test_a_declined_proposal_can_no_longer_be_applied(
+    web: TestClient,
+    session_factory: Factory,
+    engine: AsyncEngine,
+    fake: FakeProvider,
+    settings: Settings,
+) -> None:
+    """0.8.0: "Reject" keeps the metadata and closes the proposal."""
+    document_id, _ = await _ready(web, session_factory, engine)
+    model_id = await _model(session_factory)
+    fake.answers = [{"reply": "Neuer Titel?", "metadata": {"title": "Kontoauszug"}}]
+    answer = _events(_send(web, document_id, model_id, "Besserer Titel"))[-1][1]
+    url = f"{DOCS}/{document_id}/chat/{answer['id']}/reject"
+    assert web.post(url).status_code == 403  # CSRF
+    with _client(settings, Clock(datetime.now(UTC))) as other:
+        await _signed_in(other, session_factory)
+        assert other.post(url, headers=_csrf(other)).status_code == 404
+    rejected = web.post(url, headers=_csrf(web))
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["rejected_at"] is not None
+    assert web.post(url, headers=_csrf(web)).json()["rejected_at"] == rejected.json()["rejected_at"]
+    applied = _apply(web, document_id, answer["id"])
+    assert (applied.status_code, applied.json()["detail"]) == (409, "rejected")
+    assert web.get(f"{DOCS}/{document_id}").json()["revision"] == 0
+    history = web.get(f"{DOCS}/{document_id}/chat").json()
+    assert history[-1]["rejected_at"] == rejected.json()["rejected_at"]
