@@ -233,7 +233,7 @@ async def _openai_ocr(http: _Http, request: OcrRequest) -> str:
                         {"type": "text", "text": request.prompt},
                         {
                             "type": "image_url",
-                            "image_url": {"url": f"data:image/png;base64,{image}"},
+                            "image_url": {"url": image},
                         },
                     ],
                 }

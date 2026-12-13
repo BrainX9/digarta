@@ -4,6 +4,7 @@ The same scenarios run against ``FakeProvider`` and both adapters, each behind a
 server, so business logic can rely on identical behaviour whichever provider is chosen.
 """
 
+import base64
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from digarta.ai.provider import (
     DiscoveredModel,
     FakeProvider,
     ModelLimits,
+    OcrRequest,
     StructuredOutput,
     StructuredRequest,
 )
@@ -355,3 +357,33 @@ async def test_unexpected_integrity_errors_are_raised() -> None:
 
     with pytest.raises(IntegrityError):
         await admin._commit(Session(), "name_taken")  # type: ignore[arg-type]
+
+
+PNG = b"\x89PNG\r\n\x1a\nsynthetic"
+
+
+def _ocr() -> OcrRequest:
+    return OcrRequest(model="vision", image_png=PNG, max_output_tokens=64, timeout_seconds=9)
+
+
+async def test_openai_ocr_sends_one_valid_data_uri() -> None:
+    seen: list[httpx2.Request] = []
+    answer = {"choices": [{"message": {"content": "4711"}, "finish_reason": "stop"}]}
+    provider = OpenAICompatibleProvider(_answering(answer, seen), "http://llm:8000/v1")
+    assert await provider.recognize_text(_ocr()) == "4711"
+    body = json.loads(seen[0].read())
+    parts = body["messages"][0]["content"]
+    url = next(p["image_url"]["url"] for p in parts if p["type"] == "image_url")
+    prefix = "data:image/png;base64,"
+    assert url.startswith(prefix)
+    assert base64.b64decode(url.removeprefix(prefix), validate=True) == PNG
+    assert (body["model"], body["max_tokens"]) == ("vision", 64)
+
+
+async def test_ollama_ocr_sends_raw_base64() -> None:
+    seen: list[httpx2.Request] = []
+    answer = {"message": {"content": "4711"}, "done_reason": "stop"}
+    provider = OllamaProvider(_answering(answer, seen), "http://llm:11434")
+    assert await provider.recognize_text(_ocr()) == "4711"
+    body = json.loads(seen[0].read())
+    assert base64.b64decode(body["messages"][0]["images"][0], validate=True) == PNG
