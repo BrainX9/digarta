@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- OCR with OpenAI-compatible providers (LM Studio, IONOS and other hosters): the page image was sent with a doubled `data:image/png;base64,` prefix, so providers rejected the request ("The provider rejected the request") and the OCR test failed. Ollama was not affected.
+
 ## [0.8.0] - 2026-12-11
 
 Update: back up as usual (database, data volume and the key file), set `DIGARTA_VERSION=0.8.0` (or keep `latest`), then `docker compose pull && docker compose up -d`; `compose.yaml` is unchanged. Migrations 0032 to 0034 run automatically:
