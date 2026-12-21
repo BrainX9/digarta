@@ -6,23 +6,23 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "fastapi==0.165.0",
+    "fastapi==0.168.0",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
-    "uvicorn==0.55.0",
+    "pydantic-settings==2.16.4",
+    "uvicorn==0.56.0",
     "structlog==26.1.0",
-    "sqlalchemy[asyncio]==2.1.9",
-    "psycopg[binary,pool]==3.3.9",
+    "sqlalchemy[asyncio]==2.1.10",
+    "psycopg[binary,pool]==3.3.10",
     "alembic==1.20.1",
     "argon2-cffi==25.1.0",
     "procrastinate==3.12.0",
     "python-multipart==0.0.34",
-    "ocrmypdf==17.14.2",
-    "pypdf==7.2.0",
+    "ocrmypdf==17.15.1",
+    "pypdf==7.3.1",
     # Direct since 0.8.0 (page images for OCR models); already installed through ocrmypdf.
     "pypdfium2==5.15.2",
     "pillow==13.0.0",
-    "httpx2==2.16.2",
+    "httpx2==2.18.1",
     "cryptography==50.0.2",
 ]
 
@@ -34,10 +34,10 @@ dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "mypy==2.4.1",
     "testcontainers[postgres]==4.15.0",
-    "hypothesis==6.170.26",
+    "hypothesis==6.173.3",
 ]
 # CI security tooling; never part of the runtime image (see TESTING.md).
 security = [
