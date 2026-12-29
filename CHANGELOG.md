@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
+Update: back up as usual, set `DIGARTA_VERSION=0.9.0` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migrations, `compose.yaml` is unchanged. Every user starts with the status filter "All" on the invoice list; from then on, their last choice is kept.
+
 ### Added
 
 - The invoice list remembers the last chosen status filter (all, open, paid) per user, across reloads and sign-ins. Choosing "All" resets it and is remembered too. New users start with "All" as before. If saving fails, the filter still applies and a short note says it was not saved.
