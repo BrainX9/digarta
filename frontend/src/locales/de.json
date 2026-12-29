@@ -697,7 +697,8 @@
       "overdue": "Überfällig",
       "today": "Heute fällig",
       "upcoming": "Noch nicht fällig",
-      "none": "Ohne Zahlungsziel"
+      "none": "Ohne Zahlungsziel",
+      "statusNotSaved": "Der Statusfilter gilt, konnte aber nicht für den nächsten Besuch gespeichert werden."
     },
     "columns": {
       "title": "Titel",

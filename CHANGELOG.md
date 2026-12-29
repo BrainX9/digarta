@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The invoice list remembers the last chosen status filter (all, open, paid) per user, across reloads and sign-ins. Choosing "All" resets it and is remembered too. New users start with "All" as before. If saving fails, the filter still applies and a short note says it was not saved.
+- API: `GET /api/v1/invoices/view` additionally returns `status`; new `PUT /api/v1/invoices/view/status` stores it for the signed-in user.
+
 ## [0.8.1] - 2026-12-13
 
 Update: back up as usual, set `DIGARTA_VERSION=0.8.1` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migrations, `compose.yaml` is unchanged.

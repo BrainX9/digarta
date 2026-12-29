@@ -97,3 +97,59 @@ async def test_unknown_column_in_module(session_factory: Factory, web: TestClien
     async with session_factory() as db:
         with pytest.raises(view.ViewError):
             await view.save(db, me.id, ["title", "nope"])
+
+
+STATUS_URL = "/api/v1/invoices/view/status"
+
+
+def _put_status(web: TestClient, value: object) -> typing.Any:
+    return web.put(STATUS_URL, json={"status": value}, headers=_csrf(web))
+
+
+async def test_status_filter_per_user(
+    web: TestClient, other: TestClient, session_factory: Factory
+) -> None:
+    """0.9.0: the last status filter is kept per user; "all" is the default and the reset."""
+    me = await _signed_in(web, session_factory)
+    await _signed_in(other, session_factory, role=Role.ADMIN)
+    assert web.get(URL).json()["status"] == "all"  # new users
+
+    saved = _put_status(web, "open")
+    assert (saved.status_code, saved.json()["status"]) == (200, "open")
+    assert web.get(URL).json()["status"] == "open"
+    assert other.get(URL).json()["status"] == "all"  # admins included: only their own
+    assert _put_status(other, "paid").json()["status"] == "paid"
+    assert web.get(URL).json()["status"] == "open"
+
+    # Columns and status are independent settings of the same user.
+    assert _put(web, ["title", "amount"]).json()["status"] == "open"
+    assert _put_status(web, "paid").json()["columns"] == ["title", "amount"]
+    assert _put(web, None).json()["status"] == "paid"
+
+    assert _put_status(web, "all").json()["status"] == "all"  # a reset is stored too
+    async with session_factory() as db:
+        stored = (await db.get_one(User, me.id, populate_existing=True)).preferences
+    assert stored["invoice_status"] == "all"
+
+    for bad in ("bogus", "", None, 1, ["open"]):
+        assert _put_status(web, bad).status_code == 422
+    assert web.put(STATUS_URL, json={}, headers=_csrf(web)).status_code == 422
+    assert web.put(STATUS_URL, json={"status": "open"}).status_code == 403  # CSRF
+    assert web.get(URL).json()["status"] == "all"
+
+    # Unknown stored values (a later version, manual edits) mean "all", never an error.
+    for stored_value in ("overdue", 3, None, {"a": 1}):
+        async with session_factory() as db:
+            await db.execute(
+                update(User)
+                .where(User.id == me.id)
+                .values(preferences={"invoice_status": stored_value})
+            )
+            await db.commit()
+        assert web.get(URL).json()["status"] == "all"
+    assert _put_status(web, "open").json()["status"] == "open"
+
+
+def test_status_filter_needs_a_session(web: TestClient) -> None:
+    assert web.get(URL).status_code == 401
+    assert web.put(STATUS_URL, json={"status": "open"}).status_code in (401, 403)

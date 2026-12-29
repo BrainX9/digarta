@@ -95,3 +95,12 @@ DIGARTA reads the user's cached invoices in one query and filters, sums and page
 - **Live queries instead of a cache:** slower, with limited filters.
 - **`bulk_edit` with `modify_custom_fields`:** keeps other fields, but cannot change the correspondent in the same call, and has no per-document result. PATCH with the complete list is simpler to verify.
 - **Writing through a worker job:** the user would not see a conflict right away.
+
+## Addendum 0.9.0: remembered status filter
+
+- The last chosen status filter of the invoice list (`all`, `open`, `paid`) is stored per user in `users.preferences` under `invoice_status`, next to the column choice (0.4.0). No migration is needed.
+- `GET /api/v1/invoices/view` returns it as `status`; `PUT /api/v1/invoices/view/status` stores it for the signed-in user only (no user ID is accepted, CSRF as for every write). Choosing "all" is the reset and is stored too.
+- The write is one atomic JSONB merge, so a parallel column change of the same user is not lost.
+- New users, and unknown or invalid stored values (for example from a later version), get `all`, the list's previous default. The frontend checks the value again before using it.
+- The list waits for the stored value before it loads, so it is not requested twice.
+- The invoice list has no filter URL parameters. Should they be added later, an explicit URL filter wins over the stored value and is not stored.

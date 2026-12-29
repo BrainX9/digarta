@@ -3390,6 +3390,11 @@
           "is_default": {
             "title": "Is Default",
             "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaidFilter",
+            "default": "all",
+            "description": "The last chosen status filter (0.9.0); \"all\" if none or unknown"
           }
         },
         "required": [
@@ -4961,6 +4966,19 @@
           "custom_fields"
         ],
         "title": "SaveInvoice",
+        "type": "object"
+      },
+      "SaveInvoiceStatus": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PaidFilter",
+            "description": "all, open or paid; \"all\" is the reset"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SaveInvoiceStatus",
         "type": "object"
       },
       "SaveInvoiceView": {
@@ -9778,6 +9796,48 @@
           }
         },
         "summary": "Save Invoice View",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoices/view/status": {
+      "put": {
+        "description": "Remember the current user's status filter of the invoice list (only theirs).",
+        "operationId": "save_invoice_status_api_v1_invoices_view_status_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInvoiceStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceViewInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Invoice Status",
         "tags": [
           "invoices"
         ]

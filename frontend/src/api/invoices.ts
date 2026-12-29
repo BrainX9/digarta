@@ -106,10 +106,11 @@ export function localToday(now: Date = new Date()): string {
 
 export const invoicesQueryKey = ["invoices"] as const;
 
-export function useInvoices(filter: InvoiceQuery) {
+export function useInvoices(filter: InvoiceQuery, enabled = true) {
   const today = localToday();
   return useQuery({
     queryKey: [...invoicesQueryKey, filter, today],
+    enabled,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<InvoiceList> => {
       const query = {
@@ -284,6 +285,18 @@ export function useInvoiceView() {
     },
     staleTime: Infinity,
   });
+}
+
+/** Remember the status filter (0.9.0, "all" is the reset); the new view or ``null`` on failure. */
+export async function saveInvoiceStatus(
+  status: InvoiceFilter["paid"],
+): Promise<InvoiceView | null> {
+  try {
+    const { data } = await api.PUT("/api/v1/invoices/view/status", { body: { status } });
+    return data ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Save the columns (``null`` restores the default); the new view or ``null`` on failure. */

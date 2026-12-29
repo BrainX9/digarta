@@ -6,7 +6,9 @@ import { Link } from "react-router";
 import {
   DUE_FILTERS,
   invoicesQueryKey,
+  invoiceViewQueryKey,
   PAGE_SIZES,
+  saveInvoiceStatus,
   syncInvoices,
   useInvoices,
   useInvoiceView,
@@ -15,6 +17,7 @@ import {
   type InvoiceItem,
   type InvoiceColumn,
   type InvoiceList,
+  type InvoiceView,
   type PageSize,
 } from "@/api/invoices";
 import {
@@ -47,6 +50,13 @@ const DEFAULT_COLUMNS: InvoiceColumn[] = [
   "method",
   "instance",
 ];
+
+const STATUSES: readonly InvoiceFilter["paid"][] = ["all", "open", "paid"];
+
+/** The remembered status filter; anything unknown (or no answer) means "all". */
+function savedStatus(view: InvoiceView | undefined): InvoiceFilter["paid"] {
+  return STATUSES.find((status) => status === view?.status) ?? "all";
+}
 
 function storedPageSize(): PageSize {
   const value = Number(window.localStorage.getItem(PAGE_SIZE_KEY));
@@ -113,20 +123,30 @@ function DueCell({ item, format }: { item: InvoiceItem; format: (date: string) =
 export function InvoicesPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  const [filter, setFilterState] = useState<InvoiceFilter>({ paid: "all", due: "all" });
+  // Until the user picks a status here, the one they chose last time applies (0.9.0).
+  const [chosen, setFilterState] = useState<Partial<InvoiceFilter>>({ due: "all" });
   const [sortChoice, setSort] = useState<"created" | "due">("created");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(storedPageSize);
+  const [statusNotSaved, setStatusNotSaved] = useState(false);
   const view = useInvoiceView();
+  const filter: InvoiceFilter = { ...chosen, paid: chosen.paid ?? savedStatus(view.data) };
   const columns = view.data?.columns ?? DEFAULT_COLUMNS;
   // No sorting by a column that is not shown: without "due" the list is sorted by date.
   const sort = columns.includes("due") ? sortChoice : "created";
-  const invoices = useInvoices({ ...filter, sort, page, page_size: pageSize });
+  // Wait for the saved status, so the list is not loaded twice; without it the default applies.
+  const invoices = useInvoices({ ...filter, sort, page, page_size: pageSize }, !view.isPending);
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   function setFilter(next: InvoiceFilter) {
     setFilterState(next);
     setSelection(EMPTY_SELECTION); // a new filter is a new scope
     setPage(1); // a new filter starts on the first page
+  }
+  async function setStatus(paid: InvoiceFilter["paid"]) {
+    setFilter({ ...filter, paid });
+    const saved = await saveInvoiceStatus(paid);
+    setStatusNotSaved(saved === null); // the filter applies anyway, only not remembered
+    if (saved) queryClient.setQueryData(invoiceViewQueryKey, saved);
   }
   const [syncFailed, setSyncFailed] = useState(false);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
@@ -242,7 +262,7 @@ export function InvoicesPage() {
               className={SELECT_CLASS}
               value={filter.paid}
               onChange={(event) => {
-                setFilter({ ...filter, paid: event.target.value as InvoiceFilter["paid"] });
+                void setStatus(event.target.value as InvoiceFilter["paid"]);
               }}
             >
               <option value="all">{t("invoices.filter.all")}</option>
@@ -314,6 +334,11 @@ export function InvoicesPage() {
             </div>
           )}
         </div>
+      )}
+      {statusNotSaved && (
+        <p role="status" className="mt-2 text-xs text-amber-900">
+          {t("invoices.filter.statusNotSaved")}
+        </p>
       )}
       {data && syncs.length > 0 && <OpenTotals data={data} />}
       {data && syncs.length > 0 && (
