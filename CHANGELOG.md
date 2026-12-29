@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Invoices and tasks use more of large screens: their pages grow with the window up to 1920 px (header and footer follow), with smaller side margins. Filters sit side by side as far as they fit, long titles wrap instead of widening the table. All other pages keep their width.
+- The main navigation wraps on narrow screens instead of running off the side of phones.
+
 ## [0.8.1] - 2026-12-13
 
 Update: back up as usual, set `DIGARTA_VERSION=0.8.1` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migrations, `compose.yaml` is unchanged.
