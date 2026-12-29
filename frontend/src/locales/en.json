@@ -697,7 +697,8 @@
       "overdue": "Overdue",
       "today": "Due today",
       "upcoming": "Not yet due",
-      "none": "No due date"
+      "none": "No due date",
+      "statusNotSaved": "The status filter applies but could not be saved for your next visit."
     },
     "columns": {
       "title": "Title",

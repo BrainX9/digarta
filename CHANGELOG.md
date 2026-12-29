@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The invoice list remembers the last chosen status filter (all, open, paid) per user, across reloads and sign-ins. Choosing "All" resets it and is remembered too. New users start with "All" as before. If saving fails, the filter still applies and a short note says it was not saved.
+- API: `GET /api/v1/invoices/view` additionally returns `status`; new `PUT /api/v1/invoices/view/status` stores it for the signed-in user.
+
 ### Changed
 
 - Invoices and tasks use more of large screens: their pages grow with the window up to 1920 px (header and footer follow), with smaller side margins. Filters sit side by side as far as they fit, long titles wrap instead of widening the table. All other pages keep their width.

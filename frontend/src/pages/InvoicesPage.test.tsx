@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InvoiceItem, InvoiceList } from "@/api/invoices";
 import { CSRF_HEADER } from "@/api/csrf";
@@ -63,6 +63,8 @@ function api(list: (query: URLSearchParams) => InvoiceList, extra = {}) {
     "GET /api/v1/meta": () => json(META),
     "GET /api/v1/invoices": (request) => json(list(new URL(request.url).searchParams)),
     "GET /api/v1/invoices/view": () => json(view()),
+    "PUT /api/v1/invoices/view/status": async (request: Request) =>
+      json(view(DEFAULTS, ((await request.json()) as { status: string }).status)),
     ...extra,
   });
 }
@@ -81,12 +83,13 @@ const ALL_COLUMNS = [
 ] as const;
 const DEFAULTS = ALL_COLUMNS.filter((c) => c !== "paid_on");
 
-function view(columns: readonly string[] = DEFAULTS) {
+function view(columns: readonly string[] = DEFAULTS, status = "all") {
   return {
     columns,
     is_default: columns === DEFAULTS,
     default_columns: DEFAULTS,
     available: ALL_COLUMNS,
+    status,
   };
 }
 
@@ -461,5 +464,83 @@ describe("invoices page", () => {
     expect(formatMoney("12.5", "en")).toBe("12.50");
     expect(formatMoney("odd", "en")).toBe("odd");
     expect(formatMoney(null, "en")).toBe("–");
+  });
+});
+
+describe("remembered status filter (0.9.0)", () => {
+  function statusApi(stored: unknown, fail = false) {
+    const saved: unknown[] = [];
+    const requests = api(() => page([item(1)], [SYNCED]), {
+      "GET /api/v1/invoices/view": () => json({ ...view(), status: stored }),
+      "PUT /api/v1/invoices/view/status": async (request: Request) => {
+        const body = (await request.json()) as { status: string };
+        saved.push(body.status);
+        if (fail) return json({ detail: "x" }, 500);
+        stored = body.status;
+        return json(view(DEFAULTS, body.status));
+      },
+    });
+    const lists = () =>
+      requests
+        .filter((r) => r.method === "GET" && new URL(r.url).pathname === "/api/v1/invoices")
+        .map((r) => new URL(r.url).searchParams.get("paid"));
+    return { requests, saved, lists };
+  }
+
+  it("restores the saved status and loads the list only once with it", async () => {
+    const { lists, saved } = statusApi("open");
+    await renderApp("/invoices");
+    expect(await screen.findByRole("link", { name: "Rechnung 1" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
+    expect(lists()).toEqual(["open"]);
+    expect(saved).toEqual([]); // restoring is not a change
+  });
+
+  it("saves a change and a reset, with CSRF, and keeps it for the next visit", async () => {
+    const { requests, saved, lists } = statusApi("all");
+    const { router } = await renderApp("/invoices");
+    const user = userEvent.setup();
+    await screen.findByRole("link", { name: "Rechnung 1" });
+    await user.selectOptions(screen.getByLabelText("Status"), "paid");
+    await vi.waitFor(() => {
+      expect(saved).toEqual(["paid"]);
+    });
+    const put = requests.find((r) => r.method === "PUT");
+    expect(put?.headers.get(CSRF_HEADER)).toBe("csrf-123");
+    expect(lists().at(-1)).toBe("paid");
+
+    // Leaving and coming back (same app session) shows the remembered status.
+    await router.navigate("/");
+    await router.navigate("/invoices");
+    expect(await screen.findByLabelText("Status")).toHaveValue("paid");
+
+    await user.selectOptions(screen.getByLabelText("Status"), "all");
+    await vi.waitFor(() => {
+      expect(saved).toEqual(["paid", "all"]);
+    });
+    expect(lists().at(-1)).toBe("all");
+    expect(screen.queryByText(/could not be saved/)).not.toBeInTheDocument();
+  });
+
+  it.each([["overdue"], [null], [undefined]])(
+    "falls back to all for an unusable stored value (%s)",
+    async (stored) => {
+      const { lists } = statusApi(stored);
+      await renderApp("/invoices");
+      await screen.findByRole("link", { name: "Rechnung 1" });
+      expect(screen.getByLabelText("Status")).toHaveValue("all");
+      expect(lists()).toEqual(["all"]);
+    },
+  );
+
+  it("still filters when saving fails and says so", async () => {
+    const { lists } = statusApi("all", true);
+    await renderApp("/invoices");
+    const user = userEvent.setup();
+    await screen.findByRole("link", { name: "Rechnung 1" });
+    await user.selectOptions(screen.getByLabelText("Status"), "open");
+    expect(await screen.findByText(/could not be saved/)).toBeInTheDocument();
+    expect(lists().at(-1)).toBe("open");
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
   });
 });

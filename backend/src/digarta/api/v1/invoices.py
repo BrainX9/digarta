@@ -680,6 +680,10 @@ class InvoiceViewInfo(BaseModel):
     is_default: bool
     default_columns: list[InvoiceColumn]
     available: list[InvoiceColumn] = Field(description="Every column that can be chosen")
+    status: listing.PaidFilter = Field(
+        default=listing.PaidFilter.ALL,
+        description='The last chosen status filter (0.9.0); "all" if none or unknown',
+    )
 
 
 class SaveInvoiceView(BaseModel):
@@ -695,6 +699,7 @@ async def _view_info(db: DbSession, user_id: uuid.UUID) -> InvoiceViewInfo:
         is_default=is_default,
         default_columns=cast("list[InvoiceColumn]", list(invoice_view.DEFAULT_COLUMNS)),
         available=cast("list[InvoiceColumn]", list(invoice_view.COLUMNS)),
+        status=await invoice_view.status(db, user_id),
     )
 
 
@@ -717,4 +722,17 @@ async def save_invoice_view(
         await invoice_view.save(db, principal.user_id, body.columns)
     except invoice_view.ViewError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.reason) from None
+    return await _view_info(db, principal.user_id)
+
+
+class SaveInvoiceStatus(BaseModel):
+    status: listing.PaidFilter = Field(description='all, open or paid; "all" is the reset')
+
+
+@view_router.put("/view/status", response_model=InvoiceViewInfo)
+async def save_invoice_status(
+    body: SaveInvoiceStatus, principal: CurrentPrincipal, db: DbSession
+) -> InvoiceViewInfo:
+    """Remember the current user's status filter of the invoice list (only theirs)."""
+    await invoice_view.save_status(db, principal.user_id, body.status)
     return await _view_info(db, principal.user_id)

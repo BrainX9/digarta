@@ -979,6 +979,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/view/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Invoice Status
+         * @description Remember the current user's status filter of the invoice list (only theirs).
+         */
+        put: operations["save_invoice_status_api_v1_invoices_view_status_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices/{instance_id}/{paperless_id}": {
         parameters: {
             query?: never;
@@ -2724,6 +2744,11 @@ export interface components {
             default_columns: ("title" | "correspondent" | "type" | "date" | "amount" | "due" | "status" | "method" | "paid_on" | "instance")[];
             /** Is Default */
             is_default: boolean;
+            /**
+             * @description The last chosen status filter (0.9.0); "all" if none or unknown
+             * @default all
+             */
+            status: components["schemas"]["PaidFilter"];
         };
         JsonValue: unknown;
         /** LearnedRuleInfo */
@@ -3366,6 +3391,11 @@ export interface components {
             custom_fields: components["schemas"]["CustomFieldValue"][];
             /** Modified */
             modified: string;
+        };
+        /** SaveInvoiceStatus */
+        SaveInvoiceStatus: {
+            /** @description all, open or paid; "all" is the reset */
+            status: components["schemas"]["PaidFilter"];
         };
         /** SaveInvoiceView */
         SaveInvoiceView: {
@@ -6737,6 +6767,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    save_invoice_status_api_v1_invoices_view_status_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInvoiceStatus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceViewInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
