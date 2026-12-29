@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The invoice list remembers the last chosen status filter (all, open, paid) per user, across reloads and sign-ins. Choosing "All" resets it and is remembered too. New users start with "All" as before. If saving fails, the filter still applies and a short note says it was not saved.
 - API: `GET /api/v1/invoices/view` additionally returns `status`; new `PUT /api/v1/invoices/view/status` stores it for the signed-in user.
 
+### Security
+
+- Dependency audit: CVE-2026-137940 in Pillow 13.0.0 (crash in `ImageMath` integer division, no fixed version yet) is accepted until a fix is released. DIGARTA does not use `ImageMath`.
+
 ## [0.8.1] - 2026-12-13
 
 Update: back up as usual, set `DIGARTA_VERSION=0.8.1` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migrations, `compose.yaml` is unchanged.

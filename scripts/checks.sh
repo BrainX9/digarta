@@ -206,7 +206,12 @@ check_audit() {
   # Runtime dependencies exactly as locked, with hashes.
   uv export --frozen --no-dev --no-emit-project --format requirements-txt \
     --output-file "$requirements" --quiet
+  # Accepted findings (PO approval required; remove as soon as a fixed version exists):
+  # - CVE-2026-137940 (Pillow 13.0.0, no fix yet): crash in ImageMath integer divide/modulo
+  #   with INT32_MIN / -1. DIGARTA never uses ImageMath (Pillow only draws the admin test image
+  #   and the OCR self-test). Approved 2026-12-29.
   uv run --frozen --group security pip-audit --strict --require-hashes --disable-pip \
+    --ignore-vuln CVE-2026-137940 \
     --requirement "$requirements"
 }
 
