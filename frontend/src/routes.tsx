@@ -1,6 +1,6 @@
 import type { RouteObject } from "react-router";
 
-import { AppLayout } from "@/components/AppLayout";
+import { AppLayout, type RouteHandle } from "@/components/AppLayout";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Navigate } from "react-router";
 
@@ -39,6 +39,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/tasks",
+        handle: { wide: true } satisfies RouteHandle,
         element: (
           <RequireAuth>
             <TasksPage />
@@ -63,6 +64,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/invoices",
+        handle: { wide: true } satisfies RouteHandle,
         element: (
           <RequireAuth>
             <InvoicesPage />

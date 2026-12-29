@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { NavLink, Outlet, useMatches, useNavigate } from "react-router";
 
 import { logout } from "@/api/queries";
 import { meQueryKey, useCurrentUser } from "@/api/queries";
 import { Footer } from "@/components/Footer";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
+import { containerClass } from "@/lib/layout";
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return isActive
@@ -14,11 +15,22 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
     : "text-slate-700 hover:text-blue-900";
 }
 
+/** Route ``handle``: ``wide`` lets list pages with wide tables use more of the screen (0.9.0). */
+export interface RouteHandle {
+  wide?: boolean;
+}
+
+function useWide(): boolean {
+  return useMatches().some((match) => (match.handle as RouteHandle | undefined)?.wide === true);
+}
+
 export function AppLayout() {
   const { t } = useTranslation();
   const { data: user } = useCurrentUser();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const wide = useWide();
+  const width = containerClass(wide);
 
   async function handleLogout() {
     await logout();
@@ -28,12 +40,14 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="border-b border-slate-200 bg-white px-6 py-3">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
+      <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div
+          className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-x-4 gap-y-2`}
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="text-lg font-semibold text-blue-900">{t("app.name")}</span>
             {user && (
-              <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
+              <nav aria-label={t("nav.main")} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 <NavLink to="/" end className={navLinkClass}>
                   {t("nav.documents")}
                 </NavLink>
@@ -70,10 +84,16 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main
+        className={
+          wide
+            ? `mx-auto w-full ${width} flex-1 px-4 py-6 sm:px-6 lg:px-8`
+            : "mx-auto w-full max-w-5xl flex-1 px-6 py-10"
+        }
+      >
         <Outlet />
       </main>
-      <Footer />
+      <Footer wide={wide} />
     </div>
   );
 }

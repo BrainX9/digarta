@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/format";
+import { FILTER_GRID_CLASS, TITLE_CELL_CLASS } from "@/lib/layout";
 
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900";
@@ -234,7 +235,7 @@ export function InvoicesPage() {
         ))}
       </ul>
       {syncs.length > 0 && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className={`mt-4 ${FILTER_GRID_CLASS}`}>
           <div className="space-y-1">
             <Label htmlFor="filter-paid">{t("invoices.filter.paid")}</Label>
             <select
@@ -381,7 +382,7 @@ export function InvoicesPage() {
                   {visible.map((column) => (
                     <td
                       key={column}
-                      className={`py-2 pr-4 ${NOWRAP.has(column) ? "whitespace-nowrap" : ""}`}
+                      className={`py-2 pr-4 ${NOWRAP.has(column) ? "whitespace-nowrap" : ""} ${column === "title" ? TITLE_CELL_CLASS : ""}`}
                     >
                       {cell(column, item)}
                     </td>

@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { FILTER_GRID_CLASS, TITLE_CELL_CLASS } from "@/lib/layout";
 
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900";
@@ -174,7 +175,7 @@ export function TasksPage() {
         <p className="mt-3 text-sm text-slate-700">{t("tasks.notConfigured")}</p>
       )}
       {syncs.length > 0 && (
-        <div className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className={`mt-4 ${FILTER_GRID_CLASS} items-end`}>
           <div className="space-y-1">
             <Label htmlFor="task-filter-status">{t("tasks.status.label")}</Label>
             <select
@@ -313,7 +314,7 @@ export function TasksPage() {
                   key={itemKey(item)}
                   className={`border-b border-slate-100 ${item.status !== "done" && item.due_state === "overdue" ? "bg-red-50" : ""}`}
                 >
-                  <td className="py-2 pr-4">
+                  <td className={`py-2 pr-4 ${TITLE_CELL_CLASS}`}>
                     <span className="inline-flex items-baseline gap-1.5">
                       <Link
                         className="text-blue-900 underline"
