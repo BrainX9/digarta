@@ -26,6 +26,7 @@ from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
 from digarta.invoices import editing, history
 from digarta.invoices.editing import Context, Current, DocumentChanges, InvoiceEditError
+from digarta.invoices.listing import is_invoice
 from digarta.invoices.models import InvoiceDocument
 from digarta.invoices.sync import is_configured, request_sync
 from digarta.outbound.client import OutboundClient
@@ -132,9 +133,7 @@ def _detail(ctx: Context, current: Current, preview: Preview) -> TaskDetail:
         locked_fields=sorted(set(values) - shown_ids),
         task_field=task_field,
         due_field=settings.due_on_field_id if settings else None,
-        is_invoice=bool(
-            settings and document_type is not None and document_type in settings.document_type_ids
-        ),
+        is_invoice=bool(settings and is_invoice(settings, document_type, list(shown))),
         is_open=task_field is not None and values.get(task_field) is True,
         preview=preview,
     )

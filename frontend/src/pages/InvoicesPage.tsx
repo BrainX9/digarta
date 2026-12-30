@@ -349,7 +349,7 @@ export function InvoicesPage() {
         <p className="mt-4 text-sm text-slate-700">{t("invoices.empty")}</p>
       )}
       {items.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
+        <div className="relative mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-600">
               <tr>

@@ -48,7 +48,8 @@ export function InvoiceEditPage() {
   }
   // 0.10.0: invoice details and the document side by side on wide screens, stacked below.
   return (
-    <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+    // min-w-0: a wide PDF page scrolls inside its card instead of widening the page.
+    <div className="grid gap-6 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
       <InvoiceForm
         key={data.modified}
         invoice={data}
@@ -197,7 +198,9 @@ function InvoiceForm({ invoice, onReload }: { invoice: InvoiceDetail; onReload: 
         </div>
         {FIELD_ROLES.map((role) => {
           const id = invoice.invoice_fields[role];
-          return typeof id === "number" ? field(id, t(`invoices.fields.${role}`)) : null;
+          if (typeof id !== "number") return null;
+          // The invoice field (0.10.0) keeps the name the admin gave it in Paperless-ngx.
+          return role === "invoice" ? field(id) : field(id, t(`invoices.fields.${role}`));
         })}
       </div>
       {others.length > 0 && (

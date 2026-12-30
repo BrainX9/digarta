@@ -38,6 +38,8 @@ class InvoiceSettings(Base):
     due_on_field_id: Mapped[int | None]
     # Boolean field: true marks a document as a task (0.6.0, ADR-0015).
     task_field_id: Mapped[int | None]
+    # Boolean field: true marks a document as an invoice besides its type (0.10.0, ADR-0025).
+    invoice_field_id: Mapped[int | None]
     updated_at: Mapped[datetime | None]
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

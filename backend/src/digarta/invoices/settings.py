@@ -35,6 +35,7 @@ class FieldRole(StrEnum):
     PAID_ON = "paid_on"
     DUE_ON = "due_on"
     TASK = "task"  # 0.6.0: true = the document needs an action
+    INVOICE = "invoice"  # 0.10.0: true = the document is an invoice, whatever its type
 
 
 DATA_TYPES: Final = {
@@ -44,6 +45,7 @@ DATA_TYPES: Final = {
     FieldRole.PAID_ON: "date",
     FieldRole.DUE_ON: "date",
     FieldRole.TASK: "boolean",
+    FieldRole.INVOICE: "boolean",
 }
 COLUMNS: Final = {
     FieldRole.PAID: "paid_field_id",
@@ -52,8 +54,10 @@ COLUMNS: Final = {
     FieldRole.PAID_ON: "paid_on_field_id",
     FieldRole.DUE_ON: "due_on_field_id",
     FieldRole.TASK: "task_field_id",
+    FieldRole.INVOICE: "invoice_field_id",
 }
-# Created fields (decided by the PO): names, select options and the default currency.
+# Created fields (decided by the PO): names, select options and the default currency. The
+# invoice field (0.10.0) is never created: admins choose their own field, its name is theirs.
 NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
     FieldRole.PAID: {"name": "Bezahlt", "data_type": "boolean"},
     FieldRole.PAYMENT_METHOD: {
@@ -78,8 +82,8 @@ NEW_FIELDS: Final[dict[FieldRole, dict[str, object]]] = {
 
 
 class InvoiceSettingsError(Exception):
-    """``reason``: not_connected, unknown_document_type, wrong_field, field_exists,
-    encryption_unavailable,
+    """``reason``: not_connected, unknown_document_type, wrong_field, same_field,
+    field_exists, not_creatable, encryption_unavailable,
     token_unreadable, or a Paperless-ngx error code when creating a field."""
 
     def __init__(self, reason: str) -> None:
@@ -93,6 +97,23 @@ class SettingsView:
     connected: bool
     document_types: list[PaperlessMetadata]
     custom_fields: list[PaperlessMetadata]
+
+    def field_problems(self) -> dict[FieldRole, str]:
+        """Mapped fields the admin's cache no longer has ("missing", deleted in Paperless-ngx or
+        not visible), or with another type ("wrong_type"). A renamed field keeps its ID."""
+        by_id = {i.paperless_id: i for i in self.custom_fields}
+        problems: dict[FieldRole, str] = {}
+        if not self.connected:
+            return problems
+        for role in FieldRole:
+            chosen = field_id(self.settings, role)
+            if chosen is None:
+                continue
+            if chosen not in by_id:
+                problems[role] = "missing"
+            elif by_id[chosen].details.get("data_type") != DATA_TYPES[role]:
+                problems[role] = "wrong_type"
+        return problems
 
 
 def field_id(settings: InvoiceSettings, role: FieldRole) -> int | None:
@@ -143,6 +164,13 @@ async def update(
             chosen not in by_id or by_id[chosen].details.get("data_type") != DATA_TYPES[role]
         ):
             raise InvoiceSettingsError("wrong_field")
+    invoice_field = fields.get(FieldRole.INVOICE)
+    if invoice_field is not None and invoice_field in {
+        fields.get(FieldRole.PAID),
+        fields.get(FieldRole.TASK),
+    }:
+        # One yes/no field cannot mean "invoice" and "paid" (or "task") at the same time.
+        raise InvoiceSettingsError("same_field")
     settings = current.settings
     settings.document_type_ids = sorted(set(document_type_ids))
     settings.only_open = only_open
@@ -174,6 +202,8 @@ async def create_field(
     now: datetime,
 ) -> SettingsView:
     """Create the field in Paperless-ngx with the admin's own token and map it."""
+    if role not in NEW_FIELDS:
+        raise InvoiceSettingsError("not_creatable")
     current = await view(db, principal, instance_id)
     own = await cache.load(db, principal.user_id, instance_id) if current.connected else None
     if own is None:

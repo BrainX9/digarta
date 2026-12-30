@@ -195,7 +195,12 @@ function PdfPage({ pdf, number, scale }: { pdf: PDFDocumentProxy; number: number
 
   return (
     <figure aria-label={t("documents.detail.page", { number })}>
-      <canvas ref={canvas} aria-hidden="true" className="mx-auto block bg-white shadow" />
+      <canvas
+        ref={canvas}
+        aria-hidden="true"
+        // Shrinks with the screen (a phone turned upright) until the page is drawn again.
+        className="mx-auto block h-auto max-w-full bg-white shadow"
+      />
       {broken && (
         <figcaption role="alert" className="mt-1 text-center text-sm text-red-800">
           {t("documents.detail.pageError", { number })}

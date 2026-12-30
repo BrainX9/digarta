@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   createInvoiceField,
+  CREATABLE_ROLES,
   FIELD_ROLES,
   FIELD_TYPES,
   invoiceSettingsQueryKey,
@@ -64,10 +65,8 @@ export function AdminInvoices() {
         </p>
       )}
       {settings.data && (
-        <SettingsForm
-          key={`${instanceId}-${settings.data.updated_at ?? ""}`}
-          data={settings.data}
-        />
+        // Keyed by instance only: a save updates the form itself, so its message stays visible.
+        <SettingsForm key={instanceId} data={settings.data} />
       )}
     </Card>
   );
@@ -161,12 +160,19 @@ function SettingsForm({ data }: { data: InvoiceSettingsInfo }) {
         {FIELD_ROLES.map((role) => {
           const id = `invoice-${data.instance_id}-${role}`;
           const options = data.custom_fields.filter((f) => f.data_type === FIELD_TYPES[role]);
+          const problem = data.field_problems?.[role];
           return (
-            <div key={role} className="space-y-1">
+            <div key={role} className={`space-y-1 ${role === "invoice" ? "sm:col-span-2" : ""}`}>
               <Label htmlFor={id}>{t(`invoices.fields.${role}`)}</Label>
+              {role === "invoice" && (
+                <p id={`${id}-hint`} className="text-xs text-slate-600">
+                  {t("invoices.settings.invoiceFieldHint")}
+                </p>
+              )}
               <div className="flex gap-2">
                 <select
                   id={id}
+                  aria-describedby={role === "invoice" ? `${id}-hint` : undefined}
                   className={SELECT_CLASS}
                   value={fields[role] ?? ""}
                   onChange={(event) => {
@@ -183,16 +189,23 @@ function SettingsForm({ data }: { data: InvoiceSettingsInfo }) {
                     </option>
                   ))}
                 </select>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void onCreate(role)}
-                >
-                  {t("invoices.settings.create")}
-                </Button>
+                {CREATABLE_ROLES.includes(role) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void onCreate(role)}
+                  >
+                    {t("invoices.settings.create")}
+                  </Button>
+                )}
               </div>
+              {problem && (
+                <p role="alert" className="text-xs text-amber-900">
+                  {t(`invoices.settings.problems.${problem}`, { id: fields[role] })}
+                </p>
+              )}
             </div>
           );
         })}

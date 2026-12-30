@@ -132,6 +132,7 @@ async def test_load_and_save(
         "paid_on": 10,
         "due_on": None,
         "task": None,
+        "invoice": None,
     }
     assert {d["id"]: d["data_type"] for d in detail["field_definitions"]}[9] == "monetary"
     method = next(d for d in detail["field_definitions"] if d["id"] == 8)

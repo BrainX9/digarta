@@ -24,14 +24,19 @@ from digarta.core.crypto import SecretBox, generate_key, read_key_file
 from digarta.core.deps import get_now
 from digarta.documents import export as export_module
 from digarta.ingestion.models import Document
+from digarta.invoices import sync as invoice_sync
+from digarta.invoices.models import InvoiceSettings
 from digarta.invoices.notes import parse_notes
 from digarta.main import create_app
 from digarta.paperless import cache
 from digarta.paperless.api import (
+    MAX_DOCUMENT_BYTES,
     current_user_id,
+    get_file,
     get_image,
     get_json,
     image_type,
+    is_pdf,
     send_json,
 )
 from digarta.paperless.models import PaperlessConnection, PaperlessInstance
@@ -284,6 +289,60 @@ async def test_export_applies_the_approved_metadata(
         None,
         0,
     )
+
+    # 0.10.0 (ADR-0025): the invoice document and the invoice field against the real API.
+    number = document.paperless_document_id
+    assert number is not None
+    pdf = await get_file(
+        client, base, f"documents/{number}/preview/", token, max_bytes=MAX_DOCUMENT_BYTES
+    )
+    assert is_pdf(pdf)
+    marked = paperless.api(
+        "POST", "custom_fields/", {"name": "Zahlungsaufforderung", "data_type": "boolean"}
+    )["id"]
+    paid = paperless.api("POST", "custom_fields/", {"name": "Bezahlt", "data_type": "boolean"})[
+        "id"
+    ]
+    kept = [
+        {"field": ids["amount"], "value": "EUR12.50"},
+        {"field": ids["status"], "value": ids["open"]},
+    ]
+
+    def mark(invoice: object, is_paid: object) -> None:
+        paperless.api(
+            "PATCH",
+            f"documents/{number}/",
+            {
+                "custom_fields": [
+                    *kept,
+                    {"field": marked, "value": invoice},
+                    {"field": paid, "value": is_paid},
+                ]
+            },
+        )
+
+    open_by_field = InvoiceSettings(
+        document_type_ids=[],
+        only_open=True,
+        paid_field_id=paid,
+        task_field_id=None,
+        invoice_field_id=marked,
+    )
+
+    async def found() -> list[object]:
+        result = await invoice_sync.fetch(client, base, token, open_by_field)
+        return [item["paperless_id"] for item in result.items]
+
+    mark(True, False)
+    assert await found() == [number]  # nested AND/OR is accepted and filters
+    mark(True, None)
+    assert await found() == [number]  # an empty paid field is open
+    mark(True, True)
+    assert await found() == []  # paid
+    mark(False, False)
+    assert await found() == []  # no is never an invoice
+    mark(None, False)
+    assert await found() == []  # neither is an empty value
 
 
 async def test_duplicate_is_completed_as_already_present(

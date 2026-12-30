@@ -138,7 +138,15 @@ def _path(instance_id: str) -> str:
     return f"{ADMIN}/{instance_id}/invoice-settings"
 
 
-FIELDS = {"paid": 7, "payment_method": 8, "amount": 9, "paid_on": 10, "due_on": 10, "task": 7}
+FIELDS = {
+    "paid": 7,
+    "payment_method": 8,
+    "amount": 9,
+    "paid_on": 10,
+    "due_on": 10,
+    "task": 7,
+    "invoice": None,
+}
 
 
 async def test_configure(admin: TestClient, session_factory: Factory) -> None:
@@ -279,3 +287,76 @@ async def test_without_key(
             await db.commit()
         response = admin.post(f"{_path(instance_id)}/fields/paid", headers=_csrf(admin))
         assert response.json()["detail"] == "encryption_unavailable"
+
+
+async def test_invoice_field(admin: TestClient, session_factory: Factory) -> None:
+    """0.10.0 (ADR-0025): a yes/no field chosen by ID, with any name, never created."""
+    instance_id = await _setup(admin, session_factory)
+    async with session_factory() as db:
+        connection = await db.scalar(select(PaperlessMetadata.connection_id))
+        db.add_all(
+            PaperlessMetadata(
+                connection_id=connection,
+                kind="custom_field",
+                paperless_id=pid,
+                name=name,
+                details={"data_type": "boolean"},
+            )
+            for pid, name in ((21, "Zahlungsaufforderung"), (22, "Task"))
+        )
+        await db.commit()
+    body = {"document_type_ids": [], "fields": {"paid": 7, "task": 22, "invoice": 21}}
+    saved = admin.put(_path(instance_id), json=body, headers=_csrf(admin))
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["fields"]["invoice"] == 21
+    assert saved.json()["field_problems"] == {}
+    assert saved.json()["document_type_ids"] == []  # the field alone is a valid configuration
+
+    for fields, reason in (
+        ({"invoice": 9}, "wrong_field"),  # monetary
+        ({"invoice": 99}, "wrong_field"),  # unknown ID (a typed-in or foreign ID)
+        ({"invoice": 7, "paid": 7}, "same_field"),
+        ({"invoice": 22, "task": 22}, "same_field"),
+    ):
+        refused = admin.put(
+            _path(instance_id),
+            json={"document_type_ids": [], "fields": fields},
+            headers=_csrf(admin),
+        )
+        assert (refused.status_code, refused.json()["detail"]) == (409, reason)
+    for bad in (True, -1, 1.5, "x"):
+        refused = admin.put(
+            _path(instance_id),
+            json={"document_type_ids": [], "fields": {"invoice": bad}},
+            headers=_csrf(admin),
+        )
+        assert refused.status_code in (409, 422)
+    assert admin.get(_path(instance_id)).json()["fields"]["invoice"] == 21
+
+    creating = admin.post(f"{_path(instance_id)}/fields/invoice", headers=_csrf(admin))
+    assert (creating.status_code, creating.json()["detail"]) == (409, "not_creatable")
+
+    # Renamed in Paperless-ngx: the ID stays, nothing to do.
+    async with session_factory() as db:
+        await db.execute(
+            update(PaperlessMetadata)
+            .where(PaperlessMetadata.paperless_id == 21)
+            .values(name="Rechnung?")
+        )
+        await db.commit()
+    assert admin.get(_path(instance_id)).json()["field_problems"] == {}
+    # Another type, then deleted: the admin sees it, the mapping is kept until changed.
+    async with session_factory() as db:
+        await db.execute(
+            update(PaperlessMetadata)
+            .where(PaperlessMetadata.paperless_id == 21)
+            .values(details={"data_type": "string"})
+        )
+        await db.commit()
+    assert admin.get(_path(instance_id)).json()["field_problems"] == {"invoice": "wrong_type"}
+    async with session_factory() as db:
+        await db.execute(delete(PaperlessMetadata).where(PaperlessMetadata.paperless_id == 21))
+        await db.commit()
+    info = admin.get(_path(instance_id)).json()
+    assert info["field_problems"] == {"invoice": "missing"}
+    assert info["fields"]["invoice"] == 21

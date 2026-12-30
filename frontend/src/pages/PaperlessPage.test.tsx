@@ -386,7 +386,9 @@ describe("invoice settings", () => {
 
   it("saves document types, the open filter and fields", async () => {
     const requests = settingsApi({
-      [`PUT ${SETTINGS_URL}`]: () => json({ ...BASE, document_type_ids: [2] }),
+      // A real save changes updated_at; the confirmation must stay visible anyway.
+      [`PUT ${SETTINGS_URL}`]: () =>
+        json({ ...BASE, document_type_ids: [2], updated_at: "2026-12-30T10:00:00Z" }),
     });
     await renderApp("/admin/invoices");
     const user = userEvent.setup();
@@ -431,6 +433,56 @@ describe("invoice settings", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("may not create custom fields");
     await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("wrong type");
+  });
+
+  it("chooses a yes/no invoice field of any name, never creates it (0.10.0)", async () => {
+    const withField = {
+      ...BASE,
+      custom_fields: [
+        ...BASE.custom_fields,
+        { id: 21, name: "Zahlungsaufforderung", data_type: "boolean" },
+        { id: 22, name: "Notiz", data_type: "string" },
+      ],
+    };
+    let answer: () => Response = () =>
+      json({ ...withField, fields: { ...withField.fields, invoice: 21 } });
+    const requests = settingsApi({ [`PUT ${SETTINGS_URL}`]: () => answer() }, withField);
+    await renderApp("/admin/invoices");
+    const user = userEvent.setup();
+    const select = await screen.findByLabelText("Invoice field (yes/no)");
+    expect(select).toHaveAccessibleDescription(/OR this field is yes/);
+    // Only yes/no fields are offered; the text field is not.
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["– none –", "Bezahlt (#7)", "Zahlungsaufforderung (#21)"]);
+    // Seven field roles, but only six can be created in Paperless-ngx.
+    expect(screen.getAllByRole("button", { name: "Create in Paperless" })).toHaveLength(6);
+    await user.selectOptions(select, "21");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+    const put = requests.find((r) => r.method === "PUT");
+    expect(((await put?.json()) as { fields: { invoice: number } }).fields.invoice).toBe(21);
+
+    answer = () => json({ detail: "same_field" }, 409);
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("cannot be the same field");
+  });
+
+  it("warns about a deleted or retyped field", async () => {
+    settingsApi(
+      {},
+      {
+        ...BASE,
+        fields: { ...BASE.fields, invoice: 21, amount: 9 },
+        field_problems: { invoice: "missing", amount: "wrong_type" },
+      },
+    );
+    await renderApp("/admin/invoices");
+    expect(await screen.findByText(/#21\) is no longer visible/)).toBeInTheDocument();
+    expect(screen.getByText(/invoices are recognised by document type only/)).toBeInTheDocument();
+    expect(screen.getByText(/#9\) now has another type/)).toBeInTheDocument();
   });
 
   it("asks for an own connection first, and reports load errors", async () => {
