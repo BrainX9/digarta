@@ -23,7 +23,7 @@ dependencies = [
     "pypdfium2==5.15.2",
     "pillow==13.0.0",
     "httpx2==2.16.2",
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
 ]
 
 [project.scripts]
