@@ -44,6 +44,7 @@ The web interface is then available at `http://127.0.0.1:8030` (API docs at `/do
 | [docs/licensing.md](docs/licensing.md) | Dependency licence review |
 | [docs/operations/](docs/operations/) | Docker Compose operation, resource measurements |
 | [docs/guides/apple-shortcuts.md](docs/guides/apple-shortcuts.md) | Uploading from iPhone and iPad with Apple Shortcuts |
+| [docs/guides/invoices.md](docs/guides/invoices.md) | Invoice configuration, invoice field and the invoice page |
 | [docs/releasing.md](docs/releasing.md) | Version scheme and release steps |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 

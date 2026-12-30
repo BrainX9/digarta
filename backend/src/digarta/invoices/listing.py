@@ -283,6 +283,20 @@ async def list_invoices(
     )
 
 
+def is_invoice(
+    settings: InvoiceSettings, document_type_id: int | None, fields: list[dict[str, object]]
+) -> bool:
+    """An invoice by its type OR by its invoice field set to yes (0.10.0, ADR-0025).
+
+    No, an empty value, a missing field or no field configured never count as yes.
+    """
+    if document_type_id is not None and document_type_id in settings.document_type_ids:
+        return True
+    return settings.invoice_field_id is not None and (
+        _value(fields, settings.invoice_field_id) is True
+    )
+
+
 async def invoice_rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list[InvoiceRow]:
     """The rows of the invoice list: exactly what the invoice rules fetch (unchanged in 0.6.0)."""
     return [r for r in await all_rows(db, user_id, today) if r.invoice]
@@ -313,7 +327,7 @@ async def all_rows(db: AsyncSession, user_id: uuid.UUID, today: dt.date) -> list
             _value(fields, settings.paid_on_field_id),
         )
         due_on = due_date(_value(fields, settings.due_on_field_id))
-        invoice = document.document_type_id in settings.document_type_ids and not (
+        invoice = is_invoice(settings, document.document_type_id, fields) and not (
             settings.only_open and settings.paid_field_id is not None and is_paid
         )
         result.append(

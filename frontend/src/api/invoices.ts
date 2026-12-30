@@ -13,7 +13,10 @@ export const FIELD_ROLES: FieldRole[] = [
   "paid_on",
   "due_on",
   "task",
+  "invoice",
 ];
+/** Roles DIGARTA can create in Paperless-ngx; the invoice field (0.10.0) is the admin's own. */
+export const CREATABLE_ROLES: readonly FieldRole[] = FIELD_ROLES.filter((r) => r !== "invoice");
 export const FIELD_TYPES: Record<FieldRole, string> = {
   paid: "boolean",
   payment_method: "select",
@@ -21,6 +24,7 @@ export const FIELD_TYPES: Record<FieldRole, string> = {
   paid_on: "date",
   due_on: "date",
   task: "boolean",
+  invoice: "boolean",
 };
 
 export const invoiceSettingsQueryKey = (instanceId: string) =>

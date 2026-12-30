@@ -2504,7 +2504,7 @@ export interface components {
          * FieldRole
          * @enum {string}
          */
-        FieldRole: "paid" | "payment_method" | "amount" | "paid_on" | "due_on" | "task";
+        FieldRole: "paid" | "payment_method" | "amount" | "paid_on" | "due_on" | "task" | "invoice";
         /** FieldValueInfo */
         FieldValueInfo: {
             /** Field */
@@ -2600,6 +2600,11 @@ export interface components {
             amount?: number | null;
             /** Due On */
             due_on?: number | null;
+            /**
+             * Invoice
+             * @description Boolean field marking invoices besides their type (0.10.0): a document is an invoice if its type is chosen OR this field is yes
+             */
+            invoice?: number | null;
             /** Paid */
             paid?: number | null;
             /** Paid On */
@@ -2724,6 +2729,13 @@ export interface components {
              * @description From the admin's own cache
              */
             document_types: components["schemas"]["NamedOption"][];
+            /**
+             * Field Problems
+             * @description Mapped fields the admin's cache does not have (deleted or not visible) or that have another type (0.10.0)
+             */
+            field_problems?: {
+                [key: string]: "missing" | "wrong_type";
+            };
             fields: components["schemas"]["InvoiceFields"];
             /**
              * Instance Id
@@ -4771,7 +4783,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, same_field, field_exists, not_creatable, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4820,7 +4832,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, same_field, field_exists, not_creatable, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4866,7 +4878,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_connected, unknown_document_type, wrong_field, field_exists, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
+            /** @description not_connected, unknown_document_type, wrong_field, same_field, field_exists, not_creatable, encryption_unavailable, token_unreadable, or a Paperless-ngx error code (permission_denied, rejected, token_rejected, …) */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -44,6 +44,11 @@ class InvoiceFields(BaseModel):
     paid_on: int | None = None
     due_on: int | None = None
     task: int | None = Field(default=None, description="Boolean field marking tasks (0.6.0)")
+    invoice: int | None = Field(
+        default=None,
+        description="Boolean field marking invoices besides their type (0.10.0): a document is "
+        "an invoice if its type is chosen OR this field is yes",
+    )
 
 
 class InvoiceSettingsInfo(BaseModel):
@@ -54,6 +59,11 @@ class InvoiceSettingsInfo(BaseModel):
     fields: InvoiceFields
     document_types: list[NamedOption] = Field(description="From the admin's own cache")
     custom_fields: list[FieldOption] = Field(description="From the admin's own cache")
+    field_problems: dict[FieldRole, Literal["missing", "wrong_type"]] = Field(
+        default_factory=dict,
+        description="Mapped fields the admin's cache does not have (deleted or not visible) or "
+        "that have another type (0.10.0)",
+    )
     updated_at: datetime | None = None
 
     @classmethod
@@ -74,6 +84,9 @@ class InvoiceSettingsInfo(BaseModel):
                 )
                 for i in data.custom_fields
             ],
+            field_problems=cast(
+                "dict[FieldRole, Literal['missing', 'wrong_type']]", data.field_problems()
+            ),
             updated_at=s.updated_at,
         )
 
@@ -81,7 +94,8 @@ class InvoiceSettingsInfo(BaseModel):
 _ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"description": "Unknown instance"},
     409: {
-        "description": "not_connected, unknown_document_type, wrong_field, field_exists, "
+        "description": "not_connected, unknown_document_type, wrong_field, same_field, "
+        "field_exists, not_creatable, "
         "encryption_unavailable, token_unreadable, or a Paperless-ngx error code "
         "(permission_denied, rejected, token_rejected, …)"
     },

@@ -27,7 +27,8 @@ from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
 from digarta.paperless.api import PaperlessError, PaperlessErrorCode, clean_text, get_json
 from digarta.paperless.connections import TOKEN_UNREADABLE, decrypt_token
-from digarta.paperless.models import PaperlessConnection, PaperlessInstance
+from digarta.paperless.metadata import MetadataKind
+from digarta.paperless.models import PaperlessConnection, PaperlessInstance, PaperlessMetadata
 
 log = structlog.get_logger(__name__)
 
@@ -108,6 +109,15 @@ def parse_document(raw: object) -> dict[str, object] | None:
     }
 
 
+def _open(settings: InvoiceSettings) -> list[object] | None:
+    """The "open only" condition, if wanted: not paid, or the field is missing or empty."""
+    if not settings.only_open or settings.paid_field_id is None:
+        return None
+    paid = settings.paid_field_id
+    # Verified against 3.5.1 (ADR-0013).
+    return ["OR", [[paid, "exact", False], [paid, "exists", False], [paid, "isnull", True]]]
+
+
 def query(settings: InvoiceSettings) -> dict[str, str | int]:
     """Filter parameters: the invoice types and, if wanted, open invoices only."""
     params: dict[str, str | int] = {
@@ -115,13 +125,22 @@ def query(settings: InvoiceSettings) -> dict[str, str | int]:
         "fields": FIELDS,
         "page_size": PAGE_SIZE,
     }
-    if settings.only_open and settings.paid_field_id is not None:
-        paid = settings.paid_field_id
-        # Open: not paid, or the field is missing or empty (verified against 3.5.1, ADR-0013).
-        params["custom_field_query"] = json.dumps(
-            ["OR", [[paid, "exact", False], [paid, "exists", False], [paid, "isnull", True]]]
-        )
+    if (open_only := _open(settings)) is not None:
+        params["custom_field_query"] = json.dumps(open_only)
     return params
+
+
+def invoice_field_query(settings: InvoiceSettings) -> dict[str, str | int] | None:
+    """Documents whose invoice field is yes (0.10.0, ADR-0025), of any type.
+
+    Only ``true`` counts: no, an empty value and a missing field never make an invoice.
+    """
+    if settings.invoice_field_id is None:
+        return None
+    marked: list[object] = [settings.invoice_field_id, "exact", True]
+    open_only = _open(settings)
+    condition = marked if open_only is None else ["AND", [marked, open_only]]
+    return {"custom_field_query": json.dumps(condition), "fields": FIELDS, "page_size": PAGE_SIZE}
 
 
 def task_query(settings: InvoiceSettings) -> dict[str, str | int] | None:
@@ -135,23 +154,36 @@ def task_query(settings: InvoiceSettings) -> dict[str, str | int] | None:
     }
 
 
-def queries(settings: InvoiceSettings) -> list[dict[str, str | int]]:
-    """Invoices and tasks are fetched separately and kept once per document (ADR-0015)."""
+def queries(settings: InvoiceSettings, *, invoice_field: bool = True) -> list[dict[str, str | int]]:
+    """Invoices by type, invoices by field (0.10.0) and tasks are fetched separately and kept
+    once per document (ADR-0015, ADR-0025): a document found twice is one cache row.
+
+    ``invoice_field`` False leaves out the field query (the field is unknown to the user's
+    connection, see ``sync``), so the other queries still work.
+    """
     result = [query(settings)] if settings.document_type_ids else []
+    marked = invoice_field_query(settings) if invoice_field else None
     tasks = task_query(settings)
-    return result + ([tasks] if tasks else [])
+    return result + ([marked] if marked else []) + ([tasks] if tasks else [])
 
 
 def is_configured(settings: InvoiceSettings | None) -> bool:
-    return settings is not None and bool(settings.document_type_ids or settings.task_field_id)
+    return settings is not None and bool(
+        settings.document_type_ids or settings.task_field_id or settings.invoice_field_id
+    )
 
 
 async def fetch(
-    client: OutboundClient, base_url: str, token: str, settings: InvoiceSettings
+    client: OutboundClient,
+    base_url: str,
+    token: str,
+    settings: InvoiceSettings,
+    *,
+    invoice_field: bool = True,
 ) -> FetchResult:
     result = FetchResult()
     seen: set[int] = set()
-    for params in queries(settings):
+    for params in queries(settings, invoice_field=invoice_field):
         if await _fetch_query(client, base_url, token, params, result, seen):
             break
     return result
@@ -220,6 +252,9 @@ async def sync(
     if row is None:
         return
     connection, base_url, settings = row
+    invoice_field = settings is not None and await _knows_invoice_field(
+        factory, connection_id, settings
+    )
     error: str | None = None
     result = FetchResult()
     if settings is not None and is_configured(settings):
@@ -234,7 +269,9 @@ async def sync(
         if token is not None:
             try:
                 async with asyncio.timeout(SYNC_TIMEOUT_SECONDS):
-                    result = await fetch(client, base_url, token, settings)
+                    result = await fetch(
+                        client, base_url, token, settings, invoice_field=invoice_field
+                    )
             except PaperlessError as exc:
                 error = exc.code
             except Exception as exc:  # never leave the sync pending forever
@@ -274,6 +311,36 @@ async def sync(
     )
 
 
+async def _knows_invoice_field(
+    factory: Factory, connection_id: uuid.UUID, settings: InvoiceSettings
+) -> bool:
+    """Whether the connection's metadata cache has the invoice field as a yes/no field.
+
+    Paperless-ngx refuses a query with an unknown field (deleted, or not visible to this
+    user's token), which would stop the whole sync. Without it, invoices are found by type
+    only and a warning is logged; admins see the problem in the invoice settings.
+    """
+    if settings.invoice_field_id is None:
+        return False
+    async with factory() as db:
+        details = await db.scalar(
+            select(PaperlessMetadata.details).where(
+                PaperlessMetadata.connection_id == connection_id,
+                PaperlessMetadata.kind == MetadataKind.CUSTOM_FIELD.value,
+                PaperlessMetadata.paperless_id == settings.invoice_field_id,
+            )
+        )
+    usable = isinstance(details, dict) and details.get("data_type") == "boolean"
+    if not usable:
+        await log.awarning(
+            "invoice field not usable, invoices found by type only",
+            connection_id=str(connection_id),
+            field_id=settings.invoice_field_id,
+            reason="wrong_type" if details is not None else "missing",
+        )
+    return usable
+
+
 async def request_sync(db: AsyncSession, connection_id: uuid.UUID, *, now: datetime) -> None:
     """Mark and enqueue a sync in the caller's transaction; a waiting one is not duplicated."""
     from digarta.invoices.tasks import sync_invoices  # tasks import this module
@@ -298,12 +365,17 @@ async def request_sync(db: AsyncSession, connection_id: uuid.UUID, *, now: datet
 async def configured_connections(
     db: AsyncSession, user_id: uuid.UUID | None = None
 ) -> Sequence[PaperlessConnection]:
-    """Connections whose instance has invoice types or a task field (optionally of one user)."""
+    """Connections whose instance has invoice types, an invoice or a task field (optionally of
+    one user)."""
     query_ = (
         select(PaperlessConnection)
         .join(InvoiceSettings, InvoiceSettings.instance_id == PaperlessConnection.instance_id)
         .where(
-            or_(InvoiceSettings.document_type_ids != [], InvoiceSettings.task_field_id.is_not(None))
+            or_(
+                InvoiceSettings.document_type_ids != [],
+                InvoiceSettings.task_field_id.is_not(None),
+                InvoiceSettings.invoice_field_id.is_not(None),
+            )
         )
     )
     if user_id is not None:

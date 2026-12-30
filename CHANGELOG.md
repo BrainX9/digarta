@@ -6,10 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Migration 0035 adds the invoice field to the invoice settings; existing settings keep recognising invoices by type only.
+
 ### Added
 
 - Invoice page: the invoice document is shown next to the invoice details, so both can be checked without switching to Paperless-ngx. Every page, zoom and full screen as in the document preview; side by side from 1280 px, stacked on smaller screens. DIGARTA loads the PDF from Paperless-ngx with the user's own connection and stores nothing; if admins chose "link only" for previews, only the link to Paperless-ngx is shown (ADR-0025).
+- Invoices can also be recognised by a yes/no custom field of Paperless-ngx (for example "Zahlungsaufforderung"; any name). Admins choose it per instance under "Invoices and tasks". A document is an invoice if its document type is chosen OR this field is yes; no, an empty value or a missing field never count. A document that matches both is listed once. Without the field, everything works as before (ADR-0025).
 - API: `GET /api/v1/invoices/{instance_id}/{paperless_id}/document` (PDF), and the field `preview` in the invoice detail.
+- API: field role `invoice` in the invoice settings and the invoice detail, `field_problems` in the invoice settings (mapped fields that were deleted or changed type in Paperless-ngx).
+
+### Fixed
+
+- Invoice settings: "Settings saved." vanished right after saving (the form was rebuilt with the new save time), so admins got no confirmation. Present since 0.2.0.
+- Tasks and invoices on phones: with entries in the list, the page could be scrolled sideways (a hidden column label escaped the table's scroll area). The 0.9.0 check saw only empty lists.
+- Document previews: pages already drawn shrink with the screen (for example a phone turned upright) instead of widening the page.
 
 ## [0.9.0] - 2026-12-29
 

@@ -646,7 +646,8 @@
       "amount": "Amount",
       "paid_on": "Paid on",
       "due_on": "Due date",
-      "task": "Task (marks documents that need an action)"
+      "task": "Task (marks documents that need an action)",
+      "invoice": "Invoice field (yes/no)"
     },
     "settings": {
       "title": "Configure invoices",
@@ -670,10 +671,17 @@
         "token_rejected": "Paperless-ngx rejected your token.",
         "token_unreadable": "Your stored token cannot be decrypted; save it again.",
         "encryption_unavailable": "The server has no key for stored tokens.",
-        "error": "That did not work."
+        "error": "That did not work.",
+        "same_field": "The invoice field cannot be the same field as Paid or Task.",
+        "not_creatable": "DIGARTA does not create this field. Create it in Paperless-ngx and choose it here."
       },
-      "intro": "Choose per Paperless-ngx instance which document types count as invoices and which custom fields are Paid, Payment method, Amount, Paid on and Due date, and which boolean field marks tasks. The choices use your own connection to the instance.",
-      "noInstances": "Add an instance under “Paperless-ngx instances” first."
+      "intro": "Choose per Paperless-ngx instance which document types count as invoices, optionally which yes/no field also marks invoices, which custom fields are Paid, Payment method, Amount, Paid on and Due date, and which boolean field marks tasks. The choices use your own connection to the instance.",
+      "noInstances": "Add an instance under “Paperless-ngx instances” first.",
+      "invoiceFieldHint": "Optional. A document is an invoice if its document type is chosen above OR this field is yes. No, an empty value or a missing field never count as yes. The field can have any name.",
+      "problems": {
+        "missing": "The chosen field (#{{id}}) is no longer visible in Paperless-ngx (deleted or no permission). Until it is fixed, invoices are recognised by document type only.",
+        "wrong_type": "The chosen field (#{{id}}) now has another type in Paperless-ngx. Please choose a suitable field."
+      }
     },
     "sync": "Sync with Paperless",
     "syncing": "Syncing…",

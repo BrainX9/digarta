@@ -646,7 +646,8 @@
       "amount": "Betrag",
       "paid_on": "Bezahlt am",
       "due_on": "Zahlungsziel",
-      "task": "Aufgabe (markiert Dokumente, die noch bearbeitet werden müssen)"
+      "task": "Aufgabe (markiert Dokumente, die noch bearbeitet werden müssen)",
+      "invoice": "Rechnungsfeld (Ja/Nein)"
     },
     "settings": {
       "title": "Rechnungen konfigurieren",
@@ -670,10 +671,17 @@
         "token_rejected": "Paperless-ngx hat dein Token abgelehnt.",
         "token_unreadable": "Dein gespeichertes Token kann nicht entschlüsselt werden; speichere es neu.",
         "encryption_unavailable": "Der Server hat keinen Schlüssel für gespeicherte Tokens.",
-        "error": "Das hat nicht geklappt."
+        "error": "Das hat nicht geklappt.",
+        "same_field": "Das Rechnungsfeld darf nicht dasselbe Feld wie Bezahlt oder Aufgabe sein.",
+        "not_creatable": "Dieses Feld legt DIGARTA nicht an. Lege es in Paperless-ngx an und wähle es hier aus."
       },
-      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnung zählen und welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag, Bezahlt am und Zahlungsziel sind und welches Ja/Nein-Feld Aufgaben markiert. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
-      "noInstances": "Lege zuerst unter „Paperless-Instanzen“ eine Instanz an."
+      "intro": "Lege je Paperless-ngx-Instanz fest, welche Dokumenttypen als Rechnung zählen, optional welches Ja/Nein-Feld zusätzlich Rechnungen markiert, welche benutzerdefinierten Felder Bezahlt, Zahlungsart, Betrag, Bezahlt am und Zahlungsziel sind und welches Ja/Nein-Feld Aufgaben markiert. Die Auswahl nutzt deine eigene Verbindung zur Instanz.",
+      "noInstances": "Lege zuerst unter „Paperless-Instanzen“ eine Instanz an.",
+      "invoiceFieldHint": "Optional. Ein Dokument gilt als Rechnung, wenn sein Dokumenttyp oben gewählt ist ODER dieses Feld auf Ja steht. Nein, ein leerer Wert oder ein fehlendes Feld zählen nie als Ja. Der Name des Felds ist frei wählbar.",
+      "problems": {
+        "missing": "Das gewählte Feld (#{{id}}) ist in Paperless-ngx nicht mehr sichtbar (gelöscht oder keine Berechtigung). Bis zur Korrektur werden Rechnungen nur über den Dokumenttyp erkannt.",
+        "wrong_type": "Das gewählte Feld (#{{id}}) hat in Paperless-ngx inzwischen einen anderen Typ. Bitte ein passendes Feld wählen."
+      }
     },
     "sync": "Mit Paperless abgleichen",
     "syncing": "Wird abgeglichen…",
