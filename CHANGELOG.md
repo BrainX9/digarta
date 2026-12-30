@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Migration 0035 adds the invoice field to the invoice settings; existing settings keep recognising invoices by type only.
+## [0.10.0] - 2026-12-30
+
+Update: back up as usual, set `DIGARTA_VERSION=0.10.0` (or keep `latest`), then `docker compose pull && docker compose up -d`. `compose.yaml` is unchanged. Migration 0035 runs automatically and adds the invoice field to the invoice settings; existing settings keep recognising invoices by type only until an admin chooses a field (see `docs/guides/invoices.md`).
 
 ### Added
 
