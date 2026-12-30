@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from digarta.api.v1.paperless import get_outbound_client, get_secret_box
@@ -13,7 +13,7 @@ from digarta.auth.dependencies import AdminPrincipal, CurrentPrincipal, DbSessio
 from digarta.auth.permissions import ObjectNotFoundError
 from digarta.core.crypto import SecretBox
 from digarta.documents.metadata import CustomFieldValue
-from digarta.invoices import bulk, editing, listing
+from digarta.invoices import bulk, editing, listing, taskdetail
 from digarta.invoices import settings as invoice_settings
 from digarta.invoices import sync as invoice_sync
 from digarta.invoices import view as invoice_view
@@ -341,9 +341,20 @@ class InvoiceDetailInfo(BaseModel):
     single_instance: bool = Field(
         default=False, description="The user has only one instance with invoices (hide its name)"
     )
+    preview: taskdetail.Preview = Field(
+        default=taskdetail.Preview.THUMBNAIL,
+        description="thumbnail: the document is shown next to the invoice (GET …/document); "
+        "link: only a link to Paperless-ngx (admin setting, 0.10.0)",
+    )
 
     @classmethod
-    def of(cls, d: editing.InvoiceDetail, *, single_instance: bool = False) -> InvoiceDetailInfo:
+    def of(
+        cls,
+        d: editing.InvoiceDetail,
+        *,
+        single_instance: bool = False,
+        preview: taskdetail.Preview = taskdetail.Preview.THUMBNAIL,
+    ) -> InvoiceDetailInfo:
         def options(details: dict[str, object]) -> list[SelectOptionRef]:
             raw = details.get("select_options")
             if not isinstance(raw, list):
@@ -378,6 +389,7 @@ class InvoiceDetailInfo(BaseModel):
             ],
             correspondents=[NamedRef(id=m.paperless_id, name=m.name) for m in d.correspondents],
             single_instance=single_instance,
+            preview=preview,
         )
 
 
@@ -385,7 +397,9 @@ async def _detail_info(
     db: DbSession, principal: CurrentPrincipal, detail: editing.InvoiceDetail
 ) -> InvoiceDetailInfo:
     count = len(await invoice_sync.configured_connections(db, principal.user_id))
-    return InvoiceDetailInfo.of(detail, single_instance=count <= 1)
+    return InvoiceDetailInfo.of(
+        detail, single_instance=count <= 1, preview=await taskdetail.preview_mode(db)
+    )
 
 
 class SaveInvoice(BaseModel):
@@ -469,6 +483,48 @@ async def save_invoice(
     except editing.InvoiceEditError as exc:
         raise _edit_error(exc) from None
     return await _detail_info(db, principal, detail)
+
+
+@router.get(
+    "/{instance_id}/{paperless_id}/document",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {}}},
+        404: {"description": "Not an invoice of the user, or admins allow only links"},
+        409: _EDIT_ERRORS[409],
+        415: {"description": "unsupported_format: Paperless-ngx has no PDF of the document"},
+    },
+)
+async def get_invoice_document(
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    box: Annotated[SecretBox | None, Depends(get_secret_box)],
+    client: Annotated[OutboundClient, Depends(get_outbound_client)],
+) -> Response:
+    """The invoice document as PDF from Paperless-ngx (0.10.0); never stored or cached."""
+    try:
+        body = await taskdetail.document_pdf(
+            db, principal, instance_id, paperless_id, box=box, client=client
+        )
+    except ObjectNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found") from None
+    except editing.InvoiceEditError as exc:
+        if exc.reason == taskdetail.UNSUPPORTED_FORMAT:
+            raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, exc.reason) from None
+        raise _edit_error(exc) from None
+    return Response(
+        content=body,
+        media_type="application/pdf",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            # Never rendered by the browser on DIGARTA's origin; PDF.js reads the bytes.
+            "Content-Disposition": 'attachment; filename="document.pdf"',
+        },
+    )
 
 
 # --- Bulk status change (0.4.0) --------------------------------------------------------------

@@ -8,17 +8,43 @@ import { loadPdf } from "@/lib/pdf";
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 const DEFAULT_ZOOM = 2; // index of 1 (fit to width)
 
-/** Renders every page of the document's preview PDF onto a canvas (no text or link layer). */
-export function PdfPreview({ documentId }: { documentId: string }) {
+interface PdfPreviewProps {
+  /** A DIGARTA document (``/api/v1/documents/{id}/preview``) … */
+  documentId?: string;
+  /** … or any same-origin URL that answers with a PDF (0.10.0: the invoice document). */
+  url?: string;
+  /** Offer a full screen button (0.10.0); the browser must support the Fullscreen API. */
+  fullscreen?: boolean;
+  /** The message for a failed load, by HTTP status if there was one. */
+  errorText?: (status: number | undefined) => string;
+}
+
+/** Renders every page of a preview PDF onto a canvas (no text or link layer). */
+export function PdfPreview({ documentId, url, fullscreen = false, errorText }: PdfPreviewProps) {
   const { t } = useTranslation();
+  const source = url ?? `/api/v1/documents/${documentId ?? ""}/preview`;
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ status: number | undefined } | null>(null);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const frame = useRef<HTMLDivElement>(null);
+  const [isFull, setIsFull] = useState(false);
+  const canFullscreen = fullscreen && typeof document !== "undefined" && document.fullscreenEnabled;
+
+  useEffect(() => {
+    if (!canFullscreen) return;
+    const onChange = () => {
+      setIsFull(document.fullscreenElement === frame.current && frame.current !== null);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [canFullscreen]);
 
   useEffect(() => {
     let cancelled = false;
     let task: { destroy: () => Promise<void> } | null = null;
-    void loadPdf(`/api/v1/documents/${documentId}/preview`)
+    void loadPdf(source)
       .then((loading) => {
         task = loading;
         if (cancelled) {
@@ -31,20 +57,26 @@ export function PdfPreview({ documentId }: { documentId: string }) {
         (document) => {
           if (document && !cancelled) setPdf(document);
         },
-        () => {
-          if (!cancelled) setFailed(true);
+        (error: unknown) => {
+          const status = (error as { status?: unknown } | null)?.status;
+          if (!cancelled) setFailed({ status: typeof status === "number" ? status : undefined });
         },
       );
     return () => {
       cancelled = true;
       void task?.destroy();
     };
-  }, [documentId]);
+  }, [source]);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void frame.current?.requestFullscreen();
+  }
 
   if (failed) {
     return (
       <p role="alert" className="text-sm text-red-800">
-        {t("documents.detail.previewError")}
+        {errorText ? errorText(failed.status) : t("documents.detail.previewError")}
       </p>
     );
   }
@@ -52,7 +84,7 @@ export function PdfPreview({ documentId }: { documentId: string }) {
 
   const scale = ZOOM_STEPS[zoom] ?? 1;
   return (
-    <div>
+    <div ref={frame} className={isFull ? "flex h-full flex-col bg-white p-4" : undefined}>
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Button
           size="sm"
@@ -80,10 +112,23 @@ export function PdfPreview({ documentId }: { documentId: string }) {
         <span className="ml-auto text-slate-600">
           {t("documents.detail.pages", { count: pdf.numPages })}
         </span>
+        {canFullscreen && (
+          <Button size="sm" variant="outline" onClick={toggleFullscreen}>
+            {isFull ? t("documents.detail.exitFullscreen") : t("documents.detail.fullscreen")}
+          </Button>
+        )}
       </div>
-      <div className="max-h-[80vh] space-y-4 overflow-auto rounded-md bg-slate-200 p-4">
+      <div
+        className={`space-y-4 overflow-auto rounded-md bg-slate-200 p-4 ${isFull ? "min-h-0 flex-1" : "max-h-[80vh]"}`}
+      >
         {Array.from({ length: pdf.numPages }, (_, index) => (
-          <PdfPage key={index} pdf={pdf} number={index + 1} scale={scale} />
+          // The key renders the pages again for the new width when full screen changes.
+          <PdfPage
+            key={`${String(index)}-${String(isFull)}`}
+            pdf={pdf}
+            number={index + 1}
+            scale={scale}
+          />
         ))}
       </div>
     </div>

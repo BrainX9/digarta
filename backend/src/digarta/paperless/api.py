@@ -200,6 +200,8 @@ def _username(ui_settings: object) -> str | None:
 
 # Thumbnails (0.6.5): only these image formats, recognised by their first bytes.
 MAX_IMAGE_BYTES: Final = 2 * 1024 * 1024
+# 0.10.0: the document shown next to an invoice; larger ones are opened in Paperless-ngx.
+MAX_DOCUMENT_BYTES: Final = 64 * 1024 * 1024
 _IMAGE_SIGNATURES: Final = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),
     (b"\xff\xd8\xff", "image/jpeg"),
@@ -221,12 +223,27 @@ async def get_image(client: OutboundClient, base_url: str, path: str, token: str
 
     Raises ``PaperlessError`` like ``get_json``; 404 becomes ``not_found``.
     """
+    return await get_file(client, base_url, path, token, max_bytes=MAX_IMAGE_BYTES)
+
+
+def is_pdf(body: bytes) -> bool:
+    """True if ``body`` starts like a PDF (the header may follow a few junk bytes)."""
+    return b"%PDF-" in body[:1024]
+
+
+async def get_file(
+    client: OutboundClient, base_url: str, path: str, token: str, *, max_bytes: int
+) -> bytes:
+    """GET a binary answer of at most ``max_bytes``; the caller checks what it is.
+
+    Raises ``PaperlessError`` like ``get_json``; 404 becomes ``not_found``.
+    """
     try:
         response = await client.request(
             "GET",
             api_url(base_url, path),
             headers={"Authorization": f"Token {token}", "Accept": ACCEPT},
-            max_bytes=MAX_IMAGE_BYTES,
+            max_bytes=max_bytes,
         )
     except OutboundError as exc:
         raise PaperlessError(exc.code.value) from None

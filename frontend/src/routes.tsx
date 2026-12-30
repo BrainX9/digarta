@@ -73,6 +73,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/invoices/:instanceId/:paperlessId",
+        handle: { wide: true } satisfies RouteHandle,
         element: (
           <RequireAuth>
             <InvoiceEditPage />
