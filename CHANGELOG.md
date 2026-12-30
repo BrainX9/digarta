@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Invoice page: the invoice document is shown next to the invoice details, so both can be checked without switching to Paperless-ngx. Every page, zoom and full screen as in the document preview; side by side from 1280 px, stacked on smaller screens. DIGARTA loads the PDF from Paperless-ngx with the user's own connection and stores nothing; if admins chose "link only" for previews, only the link to Paperless-ngx is shown (ADR-0025).
+- API: `GET /api/v1/invoices/{instance_id}/{paperless_id}/document` (PDF), and the field `preview` in the invoice detail.
+
 ## [0.9.0] - 2026-12-29
 
 Update: back up as usual, set `DIGARTA_VERSION=0.9.0` (or keep `latest`), then `docker compose pull && docker compose up -d`. No migrations, `compose.yaml` is unchanged. Every user starts with the status filter "All" on the invoice list; from then on, their last choice is kept.

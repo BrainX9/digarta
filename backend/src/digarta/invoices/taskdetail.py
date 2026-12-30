@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Final
 
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +30,14 @@ from digarta.invoices.models import InvoiceDocument
 from digarta.invoices.sync import is_configured, request_sync
 from digarta.outbound.client import OutboundClient
 from digarta.outbound.policy import OutboundErrorCode
-from digarta.paperless.api import PaperlessError, get_image, image_type
+from digarta.paperless.api import (
+    MAX_DOCUMENT_BYTES,
+    PaperlessError,
+    get_file,
+    get_image,
+    image_type,
+    is_pdf,
+)
 from digarta.paperless.models import PaperlessInstance
 
 
@@ -336,3 +344,40 @@ async def thumbnail(
     if media_type is None:
         raise InvoiceEditError(OutboundErrorCode.INVALID_RESPONSE.value)
     return Thumbnail(body=body, media_type=media_type)
+
+
+UNSUPPORTED_FORMAT: Final = "unsupported_format"
+
+
+async def document_pdf(
+    db: AsyncSession,
+    principal: Principal,
+    instance_id: uuid.UUID,
+    paperless_id: int,
+    *,
+    box: SecretBox | None,
+    client: OutboundClient,
+) -> bytes:
+    """The document as PDF for the invoice view (0.10.0); nothing is stored.
+
+    Paperless-ngx answers ``/preview/`` with the archived PDF, or the original if there is
+    none. Same rules as the thumbnail: only if admins allow previews through DIGARTA, only a
+    document in the user's own cache, always with the user's own token. Anything but a PDF is
+    ``unsupported_format``.
+    """
+    if await preview_mode(db) is not Preview.THUMBNAIL:
+        raise ObjectNotFoundError
+    ctx = await editing.context(db, principal.user_id, instance_id, paperless_id, box)
+    try:
+        body = await get_file(
+            client,
+            ctx.instance.base_url,
+            f"documents/{paperless_id}/preview/",
+            ctx.token,
+            max_bytes=MAX_DOCUMENT_BYTES,
+        )
+    except PaperlessError as exc:
+        raise InvoiceEditError(exc.code) from None
+    if not is_pdf(body):
+        raise InvoiceEditError(UNSUPPORTED_FORMAT)
+    return body

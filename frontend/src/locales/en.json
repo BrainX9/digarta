@@ -234,7 +234,9 @@
       "zoomOut": "Zoom out",
       "purged": "The content of this document was deleted after the retention period (original, text and metadata). Only a minimal record remains, so duplicates are still recognised.",
       "pageError": "Page {{number}} could not be shown. The file itself is unchanged.",
-      "ocrModel": "OCR model"
+      "ocrModel": "OCR model",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen"
     },
     "retry": {
       "button": "Try again",
@@ -821,6 +823,16 @@
       "cancel": "Cancel",
       "reset": "Restore default",
       "failed": "The view could not be saved."
+    },
+    "document": {
+      "title": "Document",
+      "linkOnly": "Admins turned the preview off. The document can be opened in Paperless-ngx.",
+      "open": "Open in Paperless-ngx",
+      "errors": {
+        "unsupported": "Paperless-ngx has no PDF of this document. Please open it in Paperless-ngx.",
+        "notFound": "The document is not available (deleted, no permission or not synced yet).",
+        "error": "The document could not be loaded. The invoice can still be edited."
+      }
     }
   },
   "admin": {

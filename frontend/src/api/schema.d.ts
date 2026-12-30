@@ -1023,6 +1023,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/{instance_id}/{paperless_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice Document
+         * @description The invoice document as PDF from Paperless-ngx (0.10.0); never stored or cached.
+         */
+        get: operations["get_invoice_document_api_v1_invoices__instance_id___paperless_id__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -2560,6 +2580,11 @@ export interface components {
             paperless_id: number;
             /** Paperless Url */
             paperless_url: string;
+            /**
+             * @description thumbnail: the document is shown next to the invoice (GET …/document); link: only a link to Paperless-ngx (admin setting, 0.10.0)
+             * @default thumbnail
+             */
+            preview: components["schemas"]["Preview"];
             /**
              * Single Instance
              * @description The user has only one instance with invoices (hide its name)
@@ -6883,6 +6908,59 @@ export interface operations {
             };
             /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_invoice_document_api_v1_invoices__instance_id___paperless_id__document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                paperless_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not an invoice of the user, or admins allow only links */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unsupported_format: Paperless-ngx has no PDF of the document */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

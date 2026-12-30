@@ -13,6 +13,7 @@ import {
   type FieldDefinition,
   type InvoiceDetail,
 } from "@/api/invoices";
+import { PdfPreview } from "@/components/PdfPreview";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,14 +46,65 @@ export function InvoiceEditPage() {
       </Card>
     );
   }
+  // 0.10.0: invoice details and the document side by side on wide screens, stacked below.
   return (
-    <InvoiceForm
-      key={data.modified}
-      invoice={data}
-      onReload={() =>
-        void queryClient.invalidateQueries({ queryKey: invoiceQueryKey(instanceId, paperlessId) })
-      }
-    />
+    <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+      <InvoiceForm
+        key={data.modified}
+        invoice={data}
+        onReload={() =>
+          void queryClient.invalidateQueries({
+            queryKey: invoiceQueryKey(instanceId, paperlessId),
+          })
+        }
+      />
+      {/* Outside the form: saving or reloading the invoice does not load the document again. */}
+      <InvoiceDocument invoice={data} />
+    </div>
+  );
+}
+
+/** The invoice document from Paperless-ngx next to the form (0.10.0). */
+function InvoiceDocument({ invoice }: { invoice: InvoiceDetail }) {
+  const { t } = useTranslation();
+  const link = (
+    <a
+      className="text-sm text-blue-900 underline"
+      href={invoice.paperless_url}
+      target="_blank"
+      rel="noreferrer noopener"
+    >
+      {t("invoices.document.open")}
+    </a>
+  );
+  return (
+    <Card aria-labelledby="invoice-document" className="xl:sticky xl:top-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="invoice-document" className="text-lg font-semibold text-slate-900">
+          {t("invoices.document.title")}
+        </h2>
+        {link}
+      </div>
+      <div className="mt-3">
+        {invoice.preview === "link" ? (
+          <p className="text-sm text-slate-700">{t("invoices.document.linkOnly")}</p>
+        ) : (
+          <PdfPreview
+            url={`/api/v1/invoices/${invoice.instance_id}/${String(invoice.paperless_id)}/document`}
+            fullscreen
+            errorText={(status) =>
+              t(
+                status === 415
+                  ? "invoices.document.errors.unsupported"
+                  : status === 404
+                    ? "invoices.document.errors.notFound"
+                    : "invoices.document.errors.error",
+              )
+            }
+          />
+        )}
+      </div>
+    </Card>
   );
 }
 

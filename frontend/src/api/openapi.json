@@ -2880,6 +2880,11 @@
             "title": "Paperless Url",
             "type": "string"
           },
+          "preview": {
+            "$ref": "#/components/schemas/Preview",
+            "default": "thumbnail",
+            "description": "thumbnail: the document is shown next to the invoice (GET …/document); link: only a link to Paperless-ngx (admin setting, 0.10.0)"
+          },
           "single_instance": {
             "default": false,
             "description": "The user has only one instance with invoices (hide its name)",
@@ -9964,6 +9969,64 @@
           }
         },
         "summary": "Save Invoice",
+        "tags": [
+          "invoices"
+        ]
+      }
+    },
+    "/api/v1/invoices/{instance_id}/{paperless_id}/document": {
+      "get": {
+        "description": "The invoice document as PDF from Paperless-ngx (0.10.0); never stored or cached.",
+        "operationId": "get_invoice_document_api_v1_invoices__instance_id___paperless_id__document_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paperless_id",
+            "required": true,
+            "schema": {
+              "title": "Paperless Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not an invoice of the user, or admins allow only links"
+          },
+          "409": {
+            "description": "conflict (changed in Paperless-ngx meanwhile), invalid_metadata with errors, not_connected, metadata_unavailable, encryption_unavailable, token_unreadable, or a Paperless-ngx code"
+          },
+          "415": {
+            "description": "unsupported_format: Paperless-ngx has no PDF of the document"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Invoice Document",
         "tags": [
           "invoices"
         ]

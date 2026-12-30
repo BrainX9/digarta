@@ -234,7 +234,9 @@
       "zoomOut": "Verkleinern",
       "purged": "Die Inhalte dieses Dokuments wurden nach Ablauf der Aufbewahrungsfrist gelöscht (Original, Text und Metadaten). Es bleibt nur ein minimaler Eintrag, damit Duplikate weiter erkannt werden.",
       "pageError": "Seite {{number}} konnte nicht angezeigt werden. Die Datei selbst ist unverändert.",
-      "ocrModel": "OCR-Modell"
+      "ocrModel": "OCR-Modell",
+      "fullscreen": "Vollbild",
+      "exitFullscreen": "Vollbild beenden"
     },
     "retry": {
       "button": "Erneut versuchen",
@@ -821,6 +823,16 @@
       "cancel": "Abbrechen",
       "reset": "Standard wiederherstellen",
       "failed": "Die Ansicht konnte nicht gespeichert werden."
+    },
+    "document": {
+      "title": "Dokument",
+      "linkOnly": "Die Vorschau ist von Administratoren abgeschaltet. Das Dokument lässt sich in Paperless-ngx öffnen.",
+      "open": "In Paperless-ngx öffnen",
+      "errors": {
+        "unsupported": "Paperless-ngx hat zu diesem Dokument kein PDF. Bitte in Paperless-ngx öffnen.",
+        "notFound": "Das Dokument ist nicht verfügbar (gelöscht, keine Berechtigung oder noch nicht synchronisiert).",
+        "error": "Das Dokument konnte nicht geladen werden. Die Rechnung lässt sich trotzdem bearbeiten."
+      }
     }
   },
   "admin": {
